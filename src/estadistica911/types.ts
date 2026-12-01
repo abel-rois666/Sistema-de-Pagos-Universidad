@@ -173,7 +173,7 @@ export interface Resultado911 {
   incidencias: string[];
 }
 export const valorRespuesta = (r?: Respuesta911): Valor911 => r?.declarado !== undefined ? r.declarado : r?.calculado ?? null;
-export const ROLES911 = ['ADMINISTRADOR', 'COORDINADOR CONTROL ESCOLAR', 'COORDINADOR ACADEMICO', 'COORDINADOR RECURSOS HUMANOS', 'COORDINADOR FINANCIERO'];
+export const ROLES911 = ['ADMINISTRADOR', 'COORDINADOR CONTROL ESCOLAR', 'COORDINADOR RECURSOS HUMANOS', 'COORDINADOR FINANCIERO'];
 export const CONFIG_INICIAL911: Config911 = {
   edicion: '2026-2027',
   plantel: '09PSU0509Q',

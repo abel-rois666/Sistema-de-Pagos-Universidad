@@ -69,7 +69,7 @@ for(const [nombre,rol,ruta] of elegidos)for(const width of anchos)for(const dark
       assert.ok(Math.abs(cobertura.x)<1&&Math.abs(cobertura.y)<1&&Math.abs(cobertura.width-cobertura.w)<1&&Math.abs(cobertura.height-cobertura.h)<1,'El importador cubre la ventana');
       await p.getByRole('button',{name:'Cancelar',exact:true}).click();
     }
-    const operaciones=tablero.getByRole('button',{name:'Operaciones Financieras',exact:true});
+    const operaciones=tablero.getByRole('button',{name:'Operaciones financieras',exact:true});
     await operaciones.click();assert.equal(await operaciones.getAttribute('aria-expanded'),'false');
     await operaciones.click();await tablero.getByRole('button',{name:/Plan de Pagos/}).waitFor();
     const ciclo=tablero.getByRole('button',{name:'Ciclo del tablero',exact:true});

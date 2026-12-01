@@ -31,5 +31,5 @@ test('la sección activa cubre subrutas, configuración y destinos secundarios s
   assert.equal(menuActivo(menu,'/rh/evaluacion')?.name,'Recursos Humanos');
   assert.equal(menuActivo(menu,'/horarios')?.name,'Control Académico');
   assert.equal(menuActivo(menu,'/usuarios-inexistentes'),undefined);
-  assert.equal(menuActivo(menuAplicacion('COORDINADOR ACADEMICO'),'/calificaciones')?.name,'Control Académico');
+  assert.equal(menuActivo(menuAplicacion('COORDINADOR ACADEMICO'),'/calificaciones')?.name,'Control Escolar');
 });

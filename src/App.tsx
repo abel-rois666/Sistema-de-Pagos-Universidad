@@ -3,6 +3,7 @@ import { rutaInicialUsuario,usaInicioFinanciero } from './app/inicioUsuario';
 import InicioArea from './app/InicioArea';
 import HerramientasEscolares from './components/certificacion/HerramientasEscolares';
 import AccesoRuta from './app/AccesoRuta';
+import { ROL_COORDINACION_ACADEMICA } from './app/capacidades';
 import PaginaNoEncontrada from './app/PaginaNoEncontrada';
 import notificar from 'react-hot-toast';
 import LimiteError from './app/LimiteError';
@@ -39,7 +40,6 @@ const CalendarioAcademico = lazy(() => import('./components/calendario/Calendari
 const ComunicadosEscolares = lazy(() => import('./components/comunicados/ComunicadosEscolares'));
 const Estadistica911 = lazy(() => import('./components/estadistica911/Estadistica911'));
 const InscripcionesCiclo = lazy(() => import('./components/inscripciones/InscripcionesCiclo'));
-import { ROLES911 } from './estadistica911/types';
 const Dashboard = lazy(() => import('./components/Dashboard'));
 const CalificacionesModule = lazy(() => import('./components/CalificacionesModule'));
 const EvaluacionNom035 = lazy(() => import('./components/EvaluacionNom035'));
@@ -327,16 +327,15 @@ export default function App() {
               ? <PageWrapper keyStr="comunicados"><ComunicadosEscolares /></PageWrapper>
               : <Navigate to="/" replace />
           } />
-          <Route path="/estadistica-911" element={ROLES911.includes(currentUser.rol)
-            ? <PageWrapper keyStr="estadistica-911"><Estadistica911 /></PageWrapper>
-            : <Navigate to="/" replace />} />
+          <Route path="/estadistica-911" element={<PageWrapper keyStr="estadistica-911"><Estadistica911 /></PageWrapper>} />
           <Route path="/inscripciones" element={['ADMINISTRADOR','COORDINADOR CONTROL ESCOLAR'].includes(currentUser.rol)
             ? <PageWrapper keyStr="inscripciones"><InscripcionesCiclo /></PageWrapper>
             : <Navigate to="/" replace />} />
           <Route path="/herramientas-escolares/*" element={<HerramientasEscolares />} />
           <Route path="/control-escolar" element={<InicioArea area="escolar" />} />
 
-          <Route path="/control-academico" element={<InicioArea area="academico" />} />
+          <Route path="/control-academico" element={currentUser.rol === ROL_COORDINACION_ACADEMICA
+            ? <Navigate to="/control-escolar" replace /> : <InicioArea area="academico" />} />
 
           <Route path="/certificacion" element={<PageWrapper keyStr="certificacion"><WizardLayoutDGAIR /></PageWrapper>} />
           <Route path="/titulacion" element={<PageWrapper keyStr="titulacion"><WizardLayoutTitulacion /></PageWrapper>} />
@@ -385,11 +384,7 @@ export default function App() {
               <GruposConfig />
             </PageWrapper>
           } />
-          <Route path="/calendarios" element={
-            currentUser.rol === 'ADMINISTRADOR' || currentUser.rol === 'COORDINADOR CONTROL ESCOLAR'
-              ? <PageWrapper keyStr="calendarios"><CalendarioAcademico /></PageWrapper>
-              : <Navigate to="/" replace />
-          } />
+          <Route path="/calendarios" element={<PageWrapper keyStr="calendarios"><CalendarioAcademico /></PageWrapper>} />
           <Route path="/calificaciones" element={
             <PageWrapper keyStr="calificaciones">
               <CalificacionesModule />

@@ -273,7 +273,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
           <div className="flex min-w-0 items-center gap-3">
              <div className="sm:hidden shrink-0">{appConfig?.logoUrl?<img src={appConfig.logoUrl} alt="Institución" className="h-7 w-7 object-contain"/>:<span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 text-sm font-bold text-blue-600 dark:bg-blue-900/30 dark:text-blue-300">U</span>}</div>
              <h2 className="truncate text-base sm:text-lg font-semibold text-[#222222] dark:text-gray-100" style={{ fontFamily: 'var(--font-display)' }}>
-                {tituloRuta(location.pathname, currentUser.rol)}
+                {tituloRuta(location.pathname + location.search, currentUser.rol)}
              </h2>
           </div>
 

@@ -129,7 +129,7 @@ export default function Dashboard() {
         <section className="tablero-panel" aria-labelledby="tablero-operaciones-titulo">
           <button type="button" onClick={() => setSectionOperaciones(p => !p)} className="tablero-encabezado tablero-desplegar"
             aria-expanded={sectionOperaciones} aria-controls="tablero-operaciones">
-            <span id="tablero-operaciones-titulo" style={{ fontFamily: 'var(--font-mid)' }}><Wallet size={18}/>Operaciones Financieras</span>
+            <span id="tablero-operaciones-titulo" className="ui-seccion"><Wallet size={18}/>Operaciones financieras</span>
             <ChevronDown size={18} aria-hidden="true" className={sectionOperaciones ? 'tablero-flecha-abierta' : ''}/>
           </button>
           <AnimatePresence initial={false}>
@@ -139,7 +139,7 @@ export default function Dashboard() {
                 <AccesoDashboardFinanciero horizontal titulo="Plan de Pagos" icono={<FileText size={28}/>}
                   descripcion="Visualiza y edita el plan detallado por alumno para el ciclo en curso."
                   onClick={() => navigate('/plan-pagos')}/>
-                <AccesoDashboardFinanciero horizontal titulo={currentUser.rol === 'CAJERO' ? 'Registrar Cobro' : 'Control de Ingresos'} icono={<Wallet size={28}/>}
+                <AccesoDashboardFinanciero horizontal titulo={currentUser.rol === 'CAJERO' ? 'Registrar Cobro' : 'Control de ingresos'} icono={<Wallet size={28}/>}
                   descripcion={currentUser.rol === 'CAJERO' ? 'Registra cobros y emite comprobantes adicionales.' : 'Registra cobros, emite comprobantes y consulta el historial de pagos.'}
                   onClick={() => navigate('/control-ingresos')}/>
               </div>
@@ -150,14 +150,14 @@ export default function Dashboard() {
         <section className="tablero-panel" aria-labelledby="tablero-reportes-titulo">
           <button type="button" onClick={() => setSectionReportes(p => !p)} className="tablero-encabezado tablero-desplegar"
             aria-expanded={sectionReportes} aria-controls="tablero-reportes">
-            <span id="tablero-reportes-titulo" style={{ fontFamily: 'var(--font-mid)' }}><BarChart3 size={18}/>Consultas y Reportes</span>
+            <span id="tablero-reportes-titulo" className="ui-seccion"><BarChart3 size={18}/>Consultas y reportes</span>
             <ChevronDown size={18} aria-hidden="true" className={sectionReportes ? 'tablero-flecha-abierta' : ''}/>
           </button>
           <AnimatePresence initial={false}>
             {sectionReportes && <motion.div id="tablero-reportes" initial={{height:0,opacity:0}} animate={{height:'auto',opacity:1}}
               exit={{height:0,opacity:0}} transition={{duration:.25,ease:'easeInOut'}} className="tablero-bloque-animado">
               <div className="tablero-reportes-grid">
-                <AccesoDashboardFinanciero titulo="Ficha del Alumno" icono={<User size={24}/>}
+                <AccesoDashboardFinanciero titulo="Ficha del alumno" icono={<User size={24}/>}
                   descripcion="Resumen compacto del estado financiero y becas." onClick={() => navigate('/ficha-alumno')}/>
                 {currentUser.rol !== 'CAJERO' && <>
                   <AccesoDashboardFinanciero titulo="Estadísticas" icono={<BarChart3 size={24}/>}

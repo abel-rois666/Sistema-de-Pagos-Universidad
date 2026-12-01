@@ -7,6 +7,7 @@ import toast from 'react-hot-toast';
 import { Alumno, CicloEscolar, PaymentPlan, Catalogos, PlantillaPlan, Usuario, Carrera, PlanEstudio } from '../types';
 import { MultiSelectFilter } from './MultiSelectFilter';
 import { useNavigate } from 'react-router-dom';
+import { ROL_COORDINACION_ACADEMICA } from '../app/capacidades';
 import CabeceraGestionAlumnos from './alumnos/CabeceraGestionAlumnos';
 import MenuOperaciones from './alumnos/MenuOperaciones';
 import TarjetasAlumnos from './alumnos/TarjetasAlumnos';
@@ -116,6 +117,7 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
     || currentUser.rol === 'COORDINADOR RECURSOS HUMANOS'
     || currentUser.rol === 'COORDINADOR ACADEMICO';
   const isCoordinador = isCoord;
+  const puedeGestionar = currentUser.rol !== ROL_COORDINACION_ACADEMICA;
   const canPromote = currentUser.rol === 'ADMINISTRADOR' || currentUser.rol === 'COORDINADOR CONTROL ESCOLAR';
   const [editForm, setEditForm] = useState<Partial<Alumno> & { assignPlanType?: 'none' | 'blank' | 'template'; templateId?: string; plan_id?: string }>({});
 
@@ -949,18 +951,18 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
 
   const accionesAlumno = (alumno: Alumno) => <div className="alumnos-acciones-fila">
     {onViewFicha&&<button type="button" className="alumnos-ver-ficha" onClick={()=>onViewFicha(alumno.id)}>Ver ficha</button>}
-    <MenuOperaciones textoBoton="Acciones" etiqueta={`Acciones de ${toTitleCase(alumno.nombre_completo)}`} opciones={[
+    {puedeGestionar && <MenuOperaciones textoBoton="Acciones" etiqueta={`Acciones de ${toTitleCase(alumno.nombre_completo)}`} opciones={[
       {texto:'Crear plan de pagos',ejecutar:()=>setOperacionAlumno({alumno,tipo:'plan'}),disabled:saving},
       ...(canPromote?[{texto:'Promover / concluir programa',ejecutar:()=>setOperacionAlumno({alumno,tipo:'promocion'}),disabled:saving}]:[]),
       {texto:'Editar alumno',ejecutar:()=>handleEdit(alumno),disabled:saving},
       ...(currentUser.rol!=='CAJERO'?[{texto:'Eliminar alumno',ejecutar:()=>handleDelete(alumno),peligro:true,disabled:saving}]:[]),
-    ]}/>
+    ]}/>}
   </div>;
 
   return (
     <div className="gestion-alumnos">
       <div className="max-w-6xl mx-auto">
-        <CabeceraGestionAlumnos onBack={onBack} onNuevo={handleAddNew} ocupado={editingId!==null||saving} busqueda={searchTerm} onBusqueda={setSearchTerm}
+        <CabeceraGestionAlumnos onBack={onBack} onNuevo={puedeGestionar?handleAddNew:undefined} ocupado={editingId!==null||saving} busqueda={searchTerm} onBusqueda={setSearchTerm}
           onFiltros={()=>setShowFilters(v=>!v)} filtrosAbiertos={showFilters} total={filteredAlumnos.length}
           filtros={[
             ...filterLicenciaturas.map(v=>({etiqueta:`Programa: ${v}`,quitar:()=>setFilterLicenciaturas(filterLicenciaturas.filter(x=>x!==v))})),
@@ -968,12 +970,12 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
             ...filterTurnos.map(v=>({etiqueta:`Turno: ${v}`,quitar:()=>setFilterTurnos(filterTurnos.filter(x=>x!==v))})),
             ...filterEstatusList.map(v=>({etiqueta:`Estatus: ${v}`,quitar:()=>setFilterEstatusList(filterEstatusList.filter(x=>x!==v))})),
           ]}
-          herramientas={[
+          herramientas={puedeGestionar ? [
             {texto:'Sincronizar desde GES 4',ejecutar:()=>setShowSyncModal(true),disabled:!alumnos.length},
             {texto:'Sincronizar Kardex',ejecutar:()=>setShowKardexModal(true),disabled:!alumnos.length},
             ...(canPromote?[{texto:'Promoción masiva',ejecutar:()=>{setResultadoPromocion(null);setConfirmarBulk(false);setBulkIncluirConPlan(false);setShowBulkModal(true);},disabled:!filteredAlumnos.length}]:[]),
             {texto:'Pagos y adeudos del padrón filtrado',ejecutar:()=>navigate('/pagos-adeudos-alumnos',{state:{desdeAlumnos:true,filtrosPadron}})},
-          ]}/>
+          ] : []}/>
 
         <RevisionEliminacionAlumnos flujo={eliminacionAlumnos} administrador={currentUser.rol === 'ADMINISTRADOR'} />
         {notification && (
@@ -994,7 +996,7 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
                 id="filtros-padron" className="overflow-visible border-b border-[#f2f3f5] dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 relative z-10"
               >
                 <div className="p-4 px-6 flex flex-wrap gap-4 items-center">
-                  <span className="text-xs font-semibold text-[#8e8e93] uppercase tracking-wider mr-1">Filtrar por:</span>
+                  <span className="text-xs font-semibold ui-texto-tenue uppercase tracking-wider mr-1">Filtrar por:</span>
 
                   <MultiSelectFilter
                     label="Licenciatura"
@@ -1025,7 +1027,7 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
                   {hasActiveFilters && (
                     <button
                       onClick={() => { setFilterLicenciaturas([]); setFilterGrados([]); setFilterTurnos([]); setFilterEstatusList([]); }}
-                      className="px-4 py-2 text-sm font-semibold text-[#8e8e93] hover:text-red-600 transition-colors flex items-center gap-1 ml-auto"
+                      className="px-4 py-2 text-sm font-semibold ui-texto-tenue hover:text-red-600 transition-colors flex items-center gap-1 ml-auto"
                     >
                       <X size={16} /> Limpiar
                     </button>
@@ -1038,10 +1040,10 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
           <div className="alumnos-tabla overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead className="bg-[#eef2ff] dark:bg-[rgba(255,255,255,0.04)] border-b border-[#e5e7eb] dark:border-[rgba(255,255,255,0.08)]">
-                <tr className="text-[#45515e] dark:text-[#8e8e93] text-xs uppercase tracking-wider font-semibold">
-                  <th className="py-2.5 px-3 w-8 text-center border-r border-[#e5e7eb]/50 dark:border-white/5">
+                <tr className="text-[#45515e] dark:text-[var(--ui-tenue)] text-sm font-semibold">
+                  {puedeGestionar && <th className="py-2.5 px-3 w-8 text-center border-r border-[#e5e7eb]/50 dark:border-white/5">
                     <SeleccionVisible seleccion={[...mainTableSelected]} visibles={paginatedAlumnos.map(a=>a.id)} onChange={e=>toggleAllMainTable(e.target.checked)} etiqueta="Seleccionar esta página" className="w-4 h-4 cursor-pointer"/>
-                  </th>
+                  </th>}
                   <th className="py-2.5 px-3 cursor-pointer hover:bg-[#e0e7ff] dark:hover:bg-[rgba(255,255,255,0.06)] transition-colors select-none group border-r border-[#e5e7eb]/50 dark:border-white/5" scope="col" aria-sort={sortField==='nombre_completo'?(sortDirection==='asc'?'ascending':'descending'):'none'}>
                     <button type="button" className="flex items-center justify-between gap-1 w-full text-left" onClick={()=>handleSort('nombre_completo')}>
                       <span>Nombre Completo</span>
@@ -1054,13 +1056,13 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
                       {sortField === 'licenciatura' ? (sortDirection === 'asc' ? <ChevronUp size={13} className="text-[#1456f0]" /> : <ChevronDown size={13} className="text-[#1456f0]" />) : <ChevronDown size={13} className="text-transparent group-hover:text-blue-300 transition-colors" />}
                     </button>
                   </th>
-                  <th className="py-2.5 px-3 cursor-pointer hover:bg-[#e0e7ff] dark:hover:bg-[rgba(255,255,255,0.06)] transition-colors select-none group border-r border-[#e5e7eb]/50 dark:border-white/5" scope="col" aria-sort={sortField==='grado_actual'?(sortDirection==='asc'?'ascending':'descending'):'none'}>
+                  <th className="alumnos-columna-compacta py-2.5 px-3 cursor-pointer hover:bg-[#e0e7ff] dark:hover:bg-[rgba(255,255,255,0.06)] transition-colors select-none group border-r border-[#e5e7eb]/50 dark:border-white/5" scope="col" aria-sort={sortField==='grado_actual'?(sortDirection==='asc'?'ascending':'descending'):'none'}>
                     <button type="button" className="flex items-center justify-between gap-1 w-full text-left" onClick={()=>handleSort('grado_actual')}>
                       <span>Grado</span>
                       {sortField === 'grado_actual' ? (sortDirection === 'asc' ? <ChevronUp size={13} className="text-[#1456f0]" /> : <ChevronDown size={13} className="text-[#1456f0]" />) : <ChevronDown size={13} className="text-transparent group-hover:text-blue-300 transition-colors" />}
                     </button>
                   </th>
-                  <th className="py-2.5 px-3 cursor-pointer hover:bg-[#e0e7ff] dark:hover:bg-[rgba(255,255,255,0.06)] transition-colors select-none group border-r border-[#e5e7eb]/50 dark:border-white/5" scope="col" aria-sort={sortField==='turno'?(sortDirection==='asc'?'ascending':'descending'):'none'}>
+                  <th className="alumnos-columna-compacta py-2.5 px-3 cursor-pointer hover:bg-[#e0e7ff] dark:hover:bg-[rgba(255,255,255,0.06)] transition-colors select-none group border-r border-[#e5e7eb]/50 dark:border-white/5" scope="col" aria-sort={sortField==='turno'?(sortDirection==='asc'?'ascending':'descending'):'none'}>
                     <button type="button" className="flex items-center justify-between gap-1 w-full text-left" onClick={()=>handleSort('turno')}>
                       <span>Turno</span>
                       {sortField === 'turno' ? (sortDirection === 'asc' ? <ChevronUp size={13} className="text-[#1456f0]" /> : <ChevronDown size={13} className="text-[#1456f0]" />) : <ChevronDown size={13} className="text-transparent group-hover:text-blue-300 transition-colors" />}
@@ -1083,23 +1085,23 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
               <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
                 {paginatedAlumnos.map(alumno => (
                   <tr key={alumno.id} className={`odd:bg-white even:bg-[#f8faff] dark:odd:bg-[#181e25] dark:even:bg-[#1c2228] hover:bg-[#eef2ff] dark:hover:bg-[rgba(255,255,255,0.06)] transition-colors border-b border-[#f2f3f5] dark:border-[rgba(255,255,255,0.04)] ${mainTableSelected.has(alumno.id) ? 'bg-indigo-50/50 dark:bg-indigo-900/30' : ''}`}>
-                    <td className="py-2.5 px-3 text-center w-8">
+                    {puedeGestionar && <td className="py-2.5 px-3 text-center w-8">
                       <input type="checkbox" className="w-3.5 h-3.5 cursor-pointer" aria-label={`Seleccionar a ${alumno.nombre_completo}`} checked={mainTableSelected.has(alumno.id)} onChange={(e) => toggleMainTableSelect(alumno.id, e)} />
-                    </td>
+                    </td>}
                     <td className="py-2.5 px-3">
                       <div className="font-semibold text-[#222222] dark:text-gray-100 text-[13px] leading-tight whitespace-normal break-words max-w-[200px]">
                         {toTitleCase(alumno.nombre_completo)}
                       </div>
                       <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1">{alumno.matricula||'Sin matrícula registrada'}</p>
-                      <div className="text-[11px] text-[#8e8e93] dark:text-[#8e8e93] font-medium mt-0.5 whitespace-nowrap">
+                      <div className="text-[11px] ui-texto-tenue font-medium mt-0.5 whitespace-nowrap">
                         {alumno.beca_porcentaje && alumno.beca_porcentaje !== '0%'
                           ? <span className="text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 px-1.5 py-0.5 rounded border border-amber-100/50 dark:border-amber-800/50">{'Beca: ' + alumno.beca_porcentaje + ' (' + alumno.beca_tipo + ')'}</span>
                           : 'Sin beca'}
                       </div>
                     </td>
                     <td className="py-2.5 px-3 text-[#45515e] dark:text-gray-300 text-[12px] leading-tight whitespace-normal break-words max-w-[180px]">{toTitleCase(alumno.licenciatura)}<span className="alumnos-programa-resumen">{formatGrado(alumno.grado_actual)} · {alumno.turno||'Sin turno'}</span></td>
-                    <td className="py-2.5 px-3 font-semibold text-[#1456f0] dark:text-indigo-400 text-xs whitespace-nowrap">{formatGrado(alumno.grado_actual)}</td>
-                    <td className="py-2.5 px-3 text-[#45515e] dark:text-gray-300 text-xs whitespace-nowrap">{alumno.turno}</td>
+                    <td className="alumnos-columna-compacta py-2.5 px-3 font-semibold text-[#1456f0] dark:text-indigo-400 text-xs whitespace-nowrap">{formatGrado(alumno.grado_actual)}</td>
+                    <td className="alumnos-columna-compacta py-2.5 px-3 text-[#45515e] dark:text-gray-300 text-xs whitespace-nowrap">{alumno.turno}</td>
                     <td className="py-2.5 px-3 whitespace-nowrap">
                       <span className={`px-2 py-0.5 rounded text-[10px] uppercase font-bold shadow-[var(--shadow-subtle)] border tracking-wider ${alumno.estatus === 'BAJA' ? 'bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 border-red-100 dark:border-red-900/50' : alumno.estatus?.includes('EGRESADO') ? 'bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 border-amber-100 dark:border-amber-900/50' : 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 border-emerald-100 dark:border-emerald-900/50'}`}>{alumno.estatus || 'ACTIVO'}</span>
                     </td>
@@ -1123,13 +1125,13 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
             </table>
           </div>
 
-          <TarjetasAlumnos alumnos={paginatedAlumnos} seleccion={mainTableSelected} onSeleccion={toggleMainTableSelect} onSeleccionPagina={toggleAllMainTable} acciones={accionesAlumno} orden={sortField} sentido={sortDirection} onOrden={handleSort} onSentido={()=>setSortDirection(v=>v==='asc'?'desc':'asc')}/>
+          <TarjetasAlumnos alumnos={paginatedAlumnos} seleccionable={puedeGestionar} seleccion={mainTableSelected} onSeleccion={toggleMainTableSelect} onSeleccionPagina={toggleAllMainTable} acciones={accionesAlumno} orden={sortField} sentido={sortDirection} onOrden={handleSort} onSentido={()=>setSortDirection(v=>v==='asc'?'desc':'asc')}/>
           {!filteredAlumnos.length&&<div className="alumnos-sin-resultados" role="status"><h2>No hay alumnos que coincidan</h2><p>Prueba con otro nombre, matrícula o filtro.</p></div>}
 
           {filteredAlumnos.length > 0 && (
             <div className="p-4 border-t border-[#f2f3f5] dark:border-gray-800 bg-[#f2f3f5] dark:bg-gray-800/50 flex flex-col md:flex-row items-center justify-between gap-4">
               <div className="flex items-center gap-3">
-                <span className="text-sm text-[#8e8e93] dark:text-[#8e8e93] font-medium">Mostrar</span>
+                <span className="text-sm ui-texto-tenue font-medium">Mostrar</span>
                 <select
                   className="border border-gray-300 dark:border-[rgba(255,255,255,0.08)] rounded-md text-sm p-1.5 bg-white dark:bg-[#1c2228] text-[#222222] dark:text-gray-200 outline-none focus:ring-2 focus:ring-[#3b82f6] font-medium cursor-pointer"
                   value={itemsPerPage}
@@ -1140,9 +1142,9 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
                   <option value={50}>50</option>
                   <option value={100}>100</option>
                 </select>
-                <span className="text-sm text-[#8e8e93] dark:text-[#8e8e93] font-medium">alumnos</span>
+                <span className="text-sm ui-texto-tenue font-medium">alumnos</span>
               </div>
-              <div className="text-sm text-[#8e8e93] dark:text-[#8e8e93] font-medium bg-white dark:bg-[#1c2228] px-3 py-1.5 rounded-[8px] border border-[#e5e7eb] dark:border-[rgba(255,255,255,0.08)] shadow-[var(--shadow-subtle)]">
+              <div className="text-sm ui-texto-tenue font-medium bg-white dark:bg-[#1c2228] px-3 py-1.5 rounded-[8px] border border-[#e5e7eb] dark:border-[rgba(255,255,255,0.08)] shadow-[var(--shadow-subtle)]">
                 Mostrando <span className="text-gray-900 dark:text-gray-100 font-bold">{startIndex + 1}</span> a <span className="text-gray-900 dark:text-gray-100 font-bold">{endIndex}</span> de <span className="text-gray-900 dark:text-gray-100 font-bold">{filteredAlumnos.length}</span>
               </div>
               <div className="flex items-center gap-2">
@@ -1212,13 +1214,13 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
                   <h3 className="text-lg font-bold text-[#1456f0] dark:text-indigo-300 flex items-center gap-2">
                     {editingId === 'new' ? '✚ Registrar Nuevo Alumno' : '✎ Editar Alumno'}
                   </h3>
-                  <p className="text-xs text-[#8e8e93] dark:text-[#8e8e93] mt-0.5">
+                  <p className="text-xs ui-texto-tenue mt-0.5">
                     {editingId === 'new'
                       ? 'Completa los datos para registrar al alumno en el padrón.'
                       : 'Modifica los datos generales del alumno.'}
                   </p>
                 </div>
-                <button disabled={saving} onClick={() => setEditingId(null)} className="text-[#8e8e93] hover:text-[#45515e] dark:hover:text-gray-200 p-1.5 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors">
+                <button disabled={saving} onClick={() => setEditingId(null)} className="ui-texto-tenue hover:text-[#45515e] dark:hover:text-gray-200 p-1.5 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors">
                   <X size={20} />
                 </button>
               </div>
@@ -1275,11 +1277,11 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
                     )}
                   </div>
                 )}
-                <p className="text-xs font-bold text-[#8e8e93] dark:text-[#8e8e93] uppercase tracking-wider mb-2">Datos del Alumno</p>
-                {/* Row 1: Apellido Paterno + Apellido Materno + Nombre(s) */}
+                <p className="text-xs font-bold ui-texto-tenue uppercase tracking-wider mb-2">Datos del Alumno</p>
+                {/* Row 1: Apellido paterno + Apellido materno + Nombre(s) */}
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 mb-2.5">
                   <div>
-                    <label className="block text-xs font-semibold text-[#8e8e93] dark:text-[#8e8e93] mb-1">Apellido Paterno <span className="text-red-500">*</span></label>
+                    <label className="block text-xs font-semibold ui-texto-tenue mb-1">Apellido paterno <span className="text-red-500">*</span></label>
                     <input type="text" autoFocus className="w-full border border-gray-300 dark:border-[rgba(255,255,255,0.08)] rounded-[8px] px-3 py-1.5 text-sm outline-none focus:ring-2 focus:ring-[#3b82f6] bg-white dark:bg-[#1c2228] text-gray-900 dark:text-gray-100"
                       placeholder="GARCÍA"
                       value={editForm.apellido_paterno || ''}
@@ -1289,7 +1291,7 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
                       }} />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#8e8e93] dark:text-[#8e8e93] mb-1">Apellido Materno</label>
+                    <label className="block text-xs font-semibold ui-texto-tenue mb-1">Apellido materno</label>
                     <input type="text" className="w-full border border-gray-300 dark:border-[rgba(255,255,255,0.08)] rounded-[8px] px-3 py-1.5 text-sm outline-none focus:ring-2 focus:ring-[#3b82f6] bg-white dark:bg-[#1c2228] text-gray-900 dark:text-gray-100"
                       placeholder="MENDEZ (opcional)"
                       value={editForm.apellido_materno || ''}
@@ -1299,7 +1301,7 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
                       }} />
                   </div>
                   <div className="col-span-2 md:col-span-2">
-                    <label className="block text-xs font-semibold text-[#8e8e93] dark:text-[#8e8e93] mb-1">Nombre(s) <span className="text-red-500">*</span></label>
+                    <label className="block text-xs font-semibold ui-texto-tenue mb-1">Nombre(s) <span className="text-red-500">*</span></label>
                     <input type="text" className="w-full border border-gray-300 dark:border-[rgba(255,255,255,0.08)] rounded-[8px] px-3 py-1.5 text-sm outline-none focus:ring-2 focus:ring-[#3b82f6] bg-white dark:bg-[#1c2228] text-gray-900 dark:text-gray-100"
                       placeholder="JUAN PABLO"
                       value={editForm.nombres || ''}
@@ -1432,7 +1434,7 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
 
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 mb-2.5">
                   <div>
-                    <label className="block text-xs font-semibold text-[#8e8e93] dark:text-[#8e8e93] mb-1">Turno</label>
+                    <label className="block text-xs font-semibold ui-texto-tenue mb-1">Turno</label>
                     {catalogos?.turnos?.length ? (
                       <select className="w-full border border-gray-300 dark:border-[rgba(255,255,255,0.08)] rounded-[8px] px-3 py-1.5 text-sm bg-white dark:bg-[#1c2228] text-gray-900 dark:text-gray-100 outline-none focus:ring-2 focus:ring-[#3b82f6]" value={editForm.turno || ''} onChange={e => setEditForm({ ...editForm, turno: e.target.value })}>
                         <option value="">-- Seleccionar --</option>
@@ -1446,7 +1448,7 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
                     )}
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#8e8e93] dark:text-[#8e8e93] mb-1 flex items-center justify-between">
+                    <label className="block text-xs font-semibold ui-texto-tenue mb-1 flex items-center justify-between">
                       <span>Estatus</span>
                       <span className="text-[10px] text-blue-600 dark:text-blue-400 font-mono font-medium">Automático</span>
                     </label>
@@ -1477,7 +1479,7 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
                     )}
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#8e8e93] dark:text-[#8e8e93] mb-1">Tipo de Beca</label>
+                    <label className="block text-xs font-semibold ui-texto-tenue mb-1">Tipo de Beca</label>
                     {catalogos?.beca_tipos?.length ? (
                       <select className="w-full border border-gray-300 dark:border-[rgba(255,255,255,0.08)] rounded-[8px] px-3 py-1.5 text-sm bg-white dark:bg-[#1c2228] text-gray-900 dark:text-gray-100 outline-none focus:ring-2 focus:ring-[#3b82f6]" value={editForm.beca_tipo || ''} onChange={e => setEditForm({ ...editForm, beca_tipo: e.target.value })}>
                         <option value="">-- Seleccionar --</option>
@@ -1491,7 +1493,7 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
                     )}
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#8e8e93] dark:text-[#8e8e93] mb-1">% de Beca</label>
+                    <label className="block text-xs font-semibold ui-texto-tenue mb-1">% de Beca</label>
                     {catalogos?.beca_porcentajes?.length ? (
                       <select className="w-full border border-gray-300 dark:border-[rgba(255,255,255,0.08)] rounded-[8px] px-3 py-1.5 text-sm bg-white dark:bg-[#1c2228] text-gray-900 dark:text-gray-100 outline-none focus:ring-2 focus:ring-[#3b82f6]" value={editForm.beca_porcentaje || ''} onChange={e => setEditForm({ ...editForm, beca_porcentaje: e.target.value })}>
                         <option value="">-- Seleccionar --</option>
@@ -1508,7 +1510,7 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
 
                 {/* Observaciones */}
                 <div className="mb-3">
-                  <label className="block text-xs font-semibold text-[#8e8e93] dark:text-[#8e8e93] mb-1">Observaciones de Pago / Titulación</label>
+                  <label className="block text-xs font-semibold ui-texto-tenue mb-1">Observaciones de Pago / Titulación</label>
                   <textarea
                     rows={1}
                     placeholder="Ej: Descuento de titulación acordado el 15/01/2026, reducción del 30% en cuotas restantes..."
@@ -1526,7 +1528,7 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
                       onClick={() => setShowExtras(v => !v)}
                       className="w-full flex items-center justify-between px-3 py-2 rounded-[10px] bg-[#eef2ff] dark:bg-indigo-900/30 border border-indigo-200 dark:border-indigo-800/40 text-xs font-bold text-[#1456f0] dark:text-indigo-300 hover:bg-[#e0e7ff] dark:hover:bg-indigo-900/50 transition-colors"
                     >
-                      <span>🪪 Datos Personales — Nacimiento, CURP, Domicilio y Contacto <span className="font-normal text-[#8e8e93]">(opcionales)</span></span>
+                      <span>🪪 Datos Personales — Nacimiento, CURP, Domicilio y Contacto <span className="font-normal ui-texto-tenue">(opcionales)</span></span>
                       <ChevronDown size={14} className={showExtras ? '' : 'rotate-[-90deg]'} />
                     </button>
 
@@ -1543,16 +1545,16 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
 
                             {/* ── NACIMIENTO ── */}
                             <div className="p-3 space-y-2">
-                              <p className="text-[10px] font-bold text-[#8e8e93] uppercase tracking-wider">🍼 Nacimiento</p>
+                              <p className="text-[10px] font-bold ui-texto-tenue uppercase tracking-wider">🍼 Nacimiento</p>
                               <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
                                 <div>
-                                  <label className="block text-xs font-semibold text-[#8e8e93] mb-1">Fecha de Nacimiento</label>
+                                  <label className="block text-xs font-semibold ui-texto-tenue mb-1">Fecha de Nacimiento</label>
                                   <input type="date" value={newExtras.fecha_nacimiento}
                                     onChange={e => setNewExtras(p => ({ ...p, fecha_nacimiento: e.target.value }))}
                                     className="w-full border border-gray-300 dark:border-[rgba(255,255,255,0.08)] rounded-[8px] px-2 py-1.5 text-xs bg-white dark:bg-[#1c2228] text-gray-900 dark:text-gray-100 outline-none focus:ring-2 focus:ring-[#3b82f6]" />
                                 </div>
                                 <div>
-                                  <label className="block text-xs font-semibold text-[#8e8e93] mb-1">Sexo</label>
+                                  <label className="block text-xs font-semibold ui-texto-tenue mb-1">Sexo</label>
                                   <select value={newExtras.sexo}
                                     onChange={e => setNewExtras(p => ({ ...p, sexo: e.target.value as '' | 'H' | 'M' }))}
                                     className="w-full border border-gray-300 dark:border-[rgba(255,255,255,0.08)] rounded-[8px] px-2 py-1.5 text-xs bg-white dark:bg-[#1c2228] text-gray-900 dark:text-gray-100 outline-none focus:ring-2 focus:ring-[#3b82f6]">
@@ -1562,7 +1564,7 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
                                   </select>
                                 </div>
                                 <div>
-                                  <label className="block text-xs font-semibold text-[#8e8e93] mb-1">Estado de Nacimiento</label>
+                                  <label className="block text-xs font-semibold ui-texto-tenue mb-1">Estado de Nacimiento</label>
                                   <select value={newExtras.estado_nacimiento}
                                     onChange={e => setNewExtras(p => ({ ...p, estado_nacimiento: e.target.value }))}
                                     className="w-full border border-gray-300 dark:border-[rgba(255,255,255,0.08)] rounded-[8px] px-2 py-1.5 text-xs bg-white dark:bg-[#1c2228] text-gray-900 dark:text-gray-100 outline-none focus:ring-2 focus:ring-[#3b82f6]">
@@ -1571,7 +1573,7 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
                                   </select>
                                 </div>
                                 <div>
-                                  <label className="block text-xs font-semibold text-[#8e8e93] mb-1">Nacionalidad</label>
+                                  <label className="block text-xs font-semibold ui-texto-tenue mb-1">Nacionalidad</label>
                                   <input type="text" value={newExtras.nacionalidad}
                                     onChange={e => setNewExtras(p => ({ ...p, nacionalidad: e.target.value.toUpperCase() }))}
                                     placeholder="MEXICANA"
@@ -1582,7 +1584,7 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
 
                             {/* ── IDENTIFICACIÓN: CURP + Matrícula ── */}
                             <div className="p-3 space-y-2">
-                              <p className="text-[10px] font-bold text-[#8e8e93] uppercase tracking-wider">🪪 Identificación</p>
+                              <p className="text-[10px] font-bold ui-texto-tenue uppercase tracking-wider">🪪 Identificación</p>
                               <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                                 <div className="flex gap-1.5">
                                   <input type="text" maxLength={18} value={newExtras.curp}
@@ -1618,7 +1620,7 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
                                   <p className="text-[10px] text-emerald-600 mt-0.5 pl-1 flex items-center gap-1"><CheckCircle size={9} /> CURP completa — pendiente de validar</p>
                                 )}
                                 <div>
-                                  <label className="block text-xs font-semibold text-[#8e8e93] mb-1">Matrícula (sistema legado)</label>
+                                  <label className="block text-xs font-semibold ui-texto-tenue mb-1">Matrícula (sistema legado)</label>
                                   <input type="text" maxLength={30} value={newExtras.matricula}
                                     onChange={e => setNewExtras(p => ({ ...p, matricula: e.target.value.toUpperCase() }))}
                                     placeholder="Ej. 2024001"
@@ -1629,24 +1631,24 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
 
                             {/* ── DOMICILIO ── */}
                             <div className="p-3 space-y-2">
-                              <p className="text-[10px] font-bold text-[#8e8e93] uppercase tracking-wider flex items-center gap-1"><MapPin size={10} /> Domicilio</p>
+                              <p className="text-[10px] font-bold ui-texto-tenue uppercase tracking-wider flex items-center gap-1"><MapPin size={10} /> Domicilio</p>
                               <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
                                 <div className="md:col-span-2">
-                                  <label className="block text-xs font-semibold text-[#8e8e93] mb-1">Calle y Número</label>
+                                  <label className="block text-xs font-semibold ui-texto-tenue mb-1">Calle y Número</label>
                                   <input type="text" value={newExtras.domicilio}
                                     onChange={e => setNewExtras(p => ({ ...p, domicilio: e.target.value }))}
                                     placeholder="Av. Ejemplo 123, Col. Centro"
                                     className="w-full border border-gray-300 dark:border-[rgba(255,255,255,0.08)] rounded-[8px] px-2 py-1.5 text-xs bg-white dark:bg-[#1c2228] text-gray-900 dark:text-gray-100 outline-none focus:ring-2 focus:ring-[#3b82f6]" />
                                 </div>
                                 <div>
-                                  <label className="block text-xs font-semibold text-[#8e8e93] mb-1">C.P.</label>
+                                  <label className="block text-xs font-semibold ui-texto-tenue mb-1">C.P.</label>
                                   <div className="relative">
                                     <input type="text" inputMode="numeric" maxLength={5} value={newExtras.cp}
                                       onChange={e => extrasHandleCP(e.target.value.replace(/\D/g, '').slice(0, 5))}
                                       placeholder="01234"
                                       className={`w-full border rounded-[8px] px-2 py-1.5 pr-7 text-xs bg-white dark:bg-[#1c2228] text-gray-900 dark:text-gray-100 outline-none focus:ring-2 focus:ring-[#3b82f6] ${extrasCpError ? 'border-rose-400' : 'border-gray-300 dark:border-[rgba(255,255,255,0.08)]'}`} />
                                     <span className="absolute inset-y-0 right-2 flex items-center pointer-events-none">
-                                      {extrasCpLoading ? <Loader2 size={11} className="text-[#3b82f6] animate-spin" /> : <Search size={11} className="text-[#8e8e93]" />}
+                                      {extrasCpLoading ? <Loader2 size={11} className="text-[#3b82f6] animate-spin" /> : <Search size={11} className="ui-texto-tenue" />}
                                     </span>
                                   </div>
                                   {extrasCpError && <p className="text-[10px] text-rose-500 mt-0.5 pl-1">{extrasCpError}</p>}
@@ -1655,14 +1657,14 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
                                   )}
                                 </div>
                                 <div>
-                                  <label className="block text-xs font-semibold text-[#8e8e93] mb-1">Municipio / Alcaldía <span className="font-normal">(del C.P.)</span></label>
+                                  <label className="block text-xs font-semibold ui-texto-tenue mb-1">Municipio / Alcaldía <span className="font-normal">(del C.P.)</span></label>
                                   <div className={`px-2 py-1.5 rounded-[8px] text-xs min-h-[30px] border border-dashed ${newExtras.municipio ? 'text-[#222222] dark:text-gray-100 border-[#e5e7eb] dark:border-[rgba(255,255,255,0.08)]' : 'text-[#c0c0c8] italic border-[#e5e7eb]/50 dark:border-[rgba(255,255,255,0.05)]'}`}>
                                     {newExtras.municipio || 'Se llena con el C.P.'}
                                   </div>
                                 </div>
                               </div>
                               <div>
-                                <label className="block text-xs font-semibold text-[#8e8e93] mb-1">Estado (del C.P.)</label>
+                                <label className="block text-xs font-semibold ui-texto-tenue mb-1">Estado (del C.P.)</label>
                                 <div className={`px-2 py-1.5 rounded-[8px] text-xs min-h-[30px] border border-dashed max-w-xs ${newExtras.estado ? 'text-[#222222] dark:text-gray-100 border-[#e5e7eb] dark:border-[rgba(255,255,255,0.08)]' : 'text-[#c0c0c8] italic border-[#e5e7eb]/50 dark:border-[rgba(255,255,255,0.05)]'}`}>
                                   {newExtras.estado || 'Se llena con el C.P.'}
                                 </div>
@@ -1671,11 +1673,11 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
 
                             {/* ── CONTACTO ── */}
                             <div className="p-3 space-y-2">
-                              <p className="text-[10px] font-bold text-[#8e8e93] uppercase tracking-wider">📞 Contacto</p>
+                              <p className="text-[10px] font-bold ui-texto-tenue uppercase tracking-wider">📞 Contacto</p>
                               <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
                                 {/* Teléfono */}
                                 <div>
-                                  <label className="block text-xs font-semibold text-[#8e8e93] mb-1">Teléfono</label>
+                                  <label className="block text-xs font-semibold ui-texto-tenue mb-1">Teléfono</label>
                                   <div className="relative">
                                     <input type="tel" inputMode="numeric" maxLength={20} value={newExtras.telefono}
                                       onChange={e => {
@@ -1698,7 +1700,7 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
                                 </div>
                                 {/* Celular */}
                                 <div>
-                                  <label className="block text-xs font-semibold text-[#8e8e93] mb-1">Celular</label>
+                                  <label className="block text-xs font-semibold ui-texto-tenue mb-1">Celular</label>
                                   <div className="relative">
                                     <input type="tel" inputMode="numeric" maxLength={20} value={newExtras.celular}
                                       onChange={e => {
@@ -1721,7 +1723,7 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
                                 </div>
                                 {/* Email */}
                                 <div>
-                                  <label className="block text-xs font-semibold text-[#8e8e93] mb-1">Correo Electrónico</label>
+                                  <label className="block text-xs font-semibold ui-texto-tenue mb-1">Correo Electrónico</label>
                                   <div className="relative">
                                     <input type="email" value={newExtras.email}
                                       onChange={e => {
@@ -1741,17 +1743,17 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
 
                             {/* ── ESCOLARIDAD ── */}
                             <div className="p-3 space-y-2">
-                              <p className="text-[10px] font-bold text-[#8e8e93] uppercase tracking-wider">🎓 Escolaridad de Procedencia</p>
+                              <p className="text-[10px] font-bold ui-texto-tenue uppercase tracking-wider">🎓 Escolaridad de Procedencia</p>
                               <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                                 <div>
-                                  <label className="block text-xs font-semibold text-[#8e8e93] mb-1">Escuela de Procedencia</label>
+                                  <label className="block text-xs font-semibold ui-texto-tenue mb-1">Escuela de Procedencia</label>
                                   <input type="text" value={newExtras.escuela_procedencia}
                                     onChange={e => setNewExtras(p => ({ ...p, escuela_procedencia: e.target.value }))}
                                     placeholder="Nombre de la preparatoria / bachillerato"
                                     className="w-full border border-gray-300 dark:border-[rgba(255,255,255,0.08)] rounded-[8px] px-2 py-1.5 text-xs bg-white dark:bg-[#1c2228] text-gray-900 dark:text-gray-100 outline-none focus:ring-2 focus:ring-[#3b82f6]" />
                                 </div>
                                 <div>
-                                  <label className="block text-xs font-semibold text-[#8e8e93] mb-1">Estado de Escolaridad</label>
+                                  <label className="block text-xs font-semibold ui-texto-tenue mb-1">Estado de Escolaridad</label>
                                   <select value={newExtras.estado_escolaridad}
                                     onChange={e => setNewExtras(p => ({ ...p, estado_escolaridad: e.target.value }))}
                                     className="w-full border border-gray-300 dark:border-[rgba(255,255,255,0.08)] rounded-[8px] px-2 py-1.5 text-xs bg-white dark:bg-[#1c2228] text-gray-900 dark:text-gray-100 outline-none focus:ring-2 focus:ring-[#3b82f6]">
@@ -1764,17 +1766,17 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
 
                             {/* ── DATOS COMPLEMENTARIOS ── */}
                             <div className="p-3 space-y-2">
-                              <p className="text-[10px] font-bold text-[#8e8e93] uppercase tracking-wider">💙 Datos Complementarios</p>
+                              <p className="text-[10px] font-bold ui-texto-tenue uppercase tracking-wider">💙 Datos Complementarios</p>
                               <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                                 <div>
-                                  <label className="block text-xs font-semibold text-[#8e8e93] mb-1">Discapacidad</label>
+                                  <label className="block text-xs font-semibold ui-texto-tenue mb-1">Discapacidad</label>
                                   <input type="text" value={newExtras.discapacidad}
                                     onChange={e => setNewExtras(p => ({ ...p, discapacidad: e.target.value }))}
                                     placeholder="Descripción o 'NINGUNA'"
                                     className="w-full border border-gray-300 dark:border-[rgba(255,255,255,0.08)] rounded-[8px] px-2 py-1.5 text-xs bg-white dark:bg-[#1c2228] text-gray-900 dark:text-gray-100 outline-none focus:ring-2 focus:ring-[#3b82f6]" />
                                 </div>
                                 <div>
-                                  <label className="block text-xs font-semibold text-[#8e8e93] mb-1">Lengua Indígena</label>
+                                  <label className="block text-xs font-semibold ui-texto-tenue mb-1">Lengua Indígena</label>
                                   <input type="text" value={newExtras.lengua_indigena}
                                     onChange={e => setNewExtras(p => ({ ...p, lengua_indigena: e.target.value }))}
                                     placeholder="Ej. Náhuatl o 'NINGUNA'"
@@ -1793,10 +1795,10 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
                 {/* Asignar plan — solo visible al crear */}
                 {editingId === 'new' && (
                   <>
-                    <p className="text-xs font-bold text-[#8e8e93] dark:text-[#8e8e93] uppercase tracking-wider mb-2">Plan de pagos del ciclo seleccionado</p>
+                    <p className="text-xs font-bold ui-texto-tenue uppercase tracking-wider mb-2">Plan de pagos del ciclo seleccionado</p>
                     <div className="flex flex-col md:flex-row gap-3 bg-[#f2f3f5] dark:bg-gray-800/50 p-3 rounded-[13px] border border-[#e5e7eb] dark:border-[rgba(255,255,255,0.08)]">
                       <div className="w-full md:w-56 flex-shrink-0">
-                        <label className="block text-xs font-semibold text-[#45515e] dark:text-[#8e8e93] mb-1">Asignar Plan</label>
+                        <label className="block text-xs font-semibold text-[#45515e] dark:text-[var(--ui-tenue)] mb-1">Asignar Plan</label>
                         <select className="w-full border border-gray-300 dark:border-[rgba(255,255,255,0.08)] rounded-[8px] px-3 py-1.5 text-sm bg-white dark:bg-[#1c2228] font-medium text-[#1456f0] dark:text-indigo-300 outline-none focus:ring-2 focus:ring-[#3b82f6]" value={editForm.assignPlanType || 'none'} onChange={e => setEditForm({ ...editForm, assignPlanType: e.target.value as 'none' | 'blank' | 'template' })}>
                           <option value="none">(Ninguno) Asignar después</option>
                           <option value="blank">Formato Vacío</option>
@@ -1805,7 +1807,7 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
                       </div>
                       {editForm.assignPlanType === 'template' && (
                         <div className="flex-1">
-                          <label className="block text-xs font-semibold text-[#45515e] dark:text-[#8e8e93] mb-1">Seleccionar Plantilla</label>
+                          <label className="block text-xs font-semibold text-[#45515e] dark:text-[var(--ui-tenue)] mb-1">Seleccionar Plantilla</label>
                           <select className="w-full border border-gray-300 dark:border-[rgba(255,255,255,0.08)] rounded-[8px] px-3 py-1.5 text-sm bg-white dark:bg-[#1c2228] text-gray-900 dark:text-gray-100 outline-none focus:ring-2 focus:ring-[#3b82f6] transition-colors" value={editForm.templateId || ''} onChange={e => setEditForm({ ...editForm, templateId: e.target.value })}>
                             <option value="">-- Elegir Plantilla --</option>
                             {plantillas?.filter(p => plantillaDisponibleEnCiclo(p,activeCicloId)).map(p => (
@@ -1841,9 +1843,9 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
               <div className="p-4 sm:p-6 border-b border-[#f2f3f5] dark:border-gray-800 flex justify-between items-start gap-3 bg-[#f2f3f5] dark:bg-gray-800/50">
                 <div>
                   <h3 className="text-xl font-bold text-[#222222] dark:text-gray-100 flex items-center gap-2"><Users size={24} className="text-amber-500" /> Promoción Masiva de Alumnos</h3>
-                  <p className="text-sm text-[#8e8e93] dark:text-[#8e8e93] mt-1">Ciclo de trabajo: {activeCiclo ? formatCicloEscolar(activeCiclo) : 'sin seleccionar'}. El avance crea un plan solo si el alumno aún no tiene uno en este ciclo; el egreso actualiza el programa vigente.</p>
+                  <p className="text-sm ui-texto-tenue mt-1">Ciclo de trabajo: {activeCiclo ? formatCicloEscolar(activeCiclo) : 'sin seleccionar'}. El avance crea un plan solo si el alumno aún no tiene uno en este ciclo; el egreso actualiza el programa vigente.</p>
                 </div>
-                <button disabled={bulkProcessing} onClick={() => setShowBulkModal(false)} className="text-[#8e8e93] hover:text-[#45515e] p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors">
+                <button disabled={bulkProcessing} onClick={() => setShowBulkModal(false)} className="ui-texto-tenue hover:text-[#45515e] p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors">
                   <X size={24} />
                 </button>
               </div>
@@ -1927,16 +1929,16 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
                         </td>
                         <td className="py-3 px-4 font-medium text-[#222222] dark:text-gray-100">
                           {toTitleCase(a.nombre_completo)}
-                          <div className="text-xs text-[#8e8e93] dark:text-[#8e8e93] font-normal">{toTitleCase(a.licenciatura)} · {a.turno}</div>
+                          <div className="text-xs ui-texto-tenue font-normal">{toTitleCase(a.licenciatura)} · {a.turno}</div>
                           {planExistentePorAlumno.has(a.id) && <div className="text-xs text-amber-700 dark:text-amber-300 font-medium">Plan del ciclo existente · se conservará</div>}
                         </td>
                         <td className="py-3 px-4 text-center">
-                          {accion?.tipo === 'EGRESO' ? <span className="font-bold text-emerald-700 dark:text-emerald-300">Egresar · conservar {formatGrado(a.grado_actual)}</span> : <><span className="text-[#8e8e93] dark:text-[#8e8e93] line-through mr-2">{formatGrado(a.grado_actual)}</span><span className="font-bold text-[#1456f0] dark:text-indigo-400 text-base">{accion?.tipo === 'AVANCE' ? formatGrado(accion.gradoDestino) : ''}</span></>}
+                          {accion?.tipo === 'EGRESO' ? <span className="font-bold text-emerald-700 dark:text-emerald-300">Egresar · conservar {formatGrado(a.grado_actual)}</span> : <><span className="ui-texto-tenue line-through mr-2">{formatGrado(a.grado_actual)}</span><span className="font-bold text-[#1456f0] dark:text-indigo-400 text-base">{accion?.tipo === 'AVANCE' ? formatGrado(accion.gradoDestino) : ''}</span></>}
                         </td>
                       </tr>
                     ))}
                     {promotableAlumnos.length === 0 && (
-                      <tr><td colSpan={3} className="text-center py-8 text-[#8e8e93] dark:text-[#8e8e93]">
+                      <tr><td colSpan={3} className="text-center py-8 ui-texto-tenue">
                         {!programasListos && !errorProgramas ? 'Revisando los programas vigentes…' : filteredAlumnos.length > 0 ? 'Ningún alumno filtrado está listo para promover. Revisa los motivos.' : 'No hay alumnos para mostrar.'}
                       </td></tr>
                     )}
@@ -2026,7 +2028,7 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
       <ModalSincronizacionGES isOpen={showSyncModal} onClose={() => setShowSyncModal(false)} />
       <ModalSincronizacionKardex isOpen={showKardexModal} onClose={() => setShowKardexModal(false)} />
 
-      {mainTableSelected.size > 0 && (
+      {puedeGestionar && mainTableSelected.size > 0 && (
         <div className="alumnos-acciones-seleccion">
           
           <div className="flex items-center gap-3 pl-2">

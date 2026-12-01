@@ -492,15 +492,15 @@ test('13. exportarActaHechosPdf genera documento válido multipágina sin cortar
 });
 
 test('14. integración transversal: ruta, menú, Inicio y separación TODO_EL_GRUPO vs PARCIAL en alumno', () => {
-  assert.equal(tituloRuta('/reportes-academicos'), 'Reportes Académicos');
+  assert.equal(tituloRuta('/reportes-academicos'), 'Reportes académicos');
   assert.equal(puedeAccederRuta('ADMINISTRADOR', '/reportes-academicos'), true);
   assert.equal(puedeAccederRuta('COORDINADOR ACADEMICO', '/reportes-academicos'), true);
   assert.equal(puedeAccederRuta('COORDINADOR CONTROL ESCOLAR', '/reportes-academicos'), true);
   assert.equal(puedeAccederRuta('DOCENTE', '/reportes-academicos'), false);
 
   const menuCoordAcademico = menuAplicacion('COORDINADOR ACADEMICO');
-  assert.equal(menuActivo(menuCoordAcademico, '/reportes-academicos')?.path, '/control-academico');
-  assert.ok(tareasInicio('COORDINADOR ACADEMICO', 'academico').some(t => t.ruta === '/reportes-academicos'));
+  assert.equal(menuActivo(menuCoordAcademico, '/reportes-academicos')?.path, '/control-escolar');
+  assert.ok(tareasInicio('COORDINADOR ACADEMICO', 'escolar').some(t => t.ruta === '/reportes-academicos'));
 
   const sqlIndividual = mapearReporteDesdeSql({
     id: 'rep-ind',
