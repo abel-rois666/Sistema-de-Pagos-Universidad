@@ -1,6 +1,11 @@
+import Buscador from '../ui/Buscador';
+import SeleccionProgramasExportacion, { etiquetaProgramaExportacion } from '../ui/SeleccionProgramasExportacion';
+import { usePreparacionExportacion } from '../../hooks/usePreparacionExportacion';
+import ResultadosProgramasExportacion from '../ui/ResultadosProgramasExportacion';
+import PasosAsistente from '../ui/PasosAsistente';
 import React, { useState, useEffect, useRef } from 'react';
 import { supabase, getAppConfig } from '../../lib/supabase';
-import { Search, ChevronRight, FileSpreadsheet, AlertTriangle, CheckCircle, ChevronLeft, UserPlus, X, Settings, Users, Save } from 'lucide-react';
+import { FileSpreadsheet, AlertTriangle, ChevronLeft, Settings, Save } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { analizarObservacionesDGAIR, AnalisisMateriaDGAIR } from '../../utils/kardexLogicUtils';
 import { generarLayoutDGAIR, AlumnoExportData } from '../../utils/certificadosExportUtils';
@@ -17,9 +22,16 @@ interface QueueItem {
   avancePorcentaje: number;
 }
 
+const MAXIMO_PROGRAMAS = 100;
+
+const claveResultado = (alumno: { id: string }, programa: { plan_id: string }) =>
+  alumno.id + "_" + programa.plan_id;
+
 export default function WizardLayoutDGAIR() {
   const [paso, setPaso] = useState<1 | 2>(1);
   const [loading, setLoading] = useState(false);
+  const [buscando, setBuscando] = useState(false);
+  const { pendientes, reservar, liberar } = usePreparacionExportacion();
   const [error, setError] = useState('');
 
   // Paso 1: Búsqueda
@@ -58,7 +70,7 @@ export default function WizardLayoutDGAIR() {
   // Búsqueda Dinámica con Debounce
   useEffect(() => {
     const numeroConsulta = ++consultaActual.current;
-    if (busqueda.trim().length < 3) { setAlumnosList([]); setLoading(false); }
+    if (busqueda.trim().length < 3) { setAlumnosList([]); setBuscando(false); }
     const delayDebounceFn = setTimeout(() => {
       if (busqueda.trim().length >= 3) {
         void buscarAlumnoDinamico(busqueda.trim(), numeroConsulta);
@@ -71,7 +83,7 @@ export default function WizardLayoutDGAIR() {
   }, [busqueda]);
 
   const buscarAlumnoDinamico = async (q: string, numeroConsulta: number) => {
-    setLoading(true);
+    setBuscando(true);
     setError('');
     try {
       // Reemplazar vocales con comodín '_' para simular búsqueda sin acentos en SQL
@@ -89,6 +101,8 @@ export default function WizardLayoutDGAIR() {
           )
         `)
         .or(`matricula.ilike.%${searchPattern}%,nombre_completo.ilike.%${searchPattern}%`)
+        .order('nombre_completo')
+        .order('id')
         .limit(150);
       
       if (numeroConsulta !== consultaActual.current) return;
@@ -98,7 +112,7 @@ export default function WizardLayoutDGAIR() {
       if (numeroConsulta !== consultaActual.current) return;
       setError('Error al buscar alumno: ' + err.message);
     } finally {
-      if (numeroConsulta === consultaActual.current) setLoading(false);
+      if (numeroConsulta === consultaActual.current) setBuscando(false);
     }
   };
 
@@ -116,26 +130,29 @@ export default function WizardLayoutDGAIR() {
     };
   };
 
-  const agregarACola = async (al: any, prog: any) => {
+  const alternarPrograma = async (al: any, prog: any) => {
+    const uid = claveResultado(al, prog);
+    if (pendientes.has(uid)) return;
+    const existente = queue.some(q => q.uid === uid);
+    if (existente) {
+      removerDeCola(uid);
+      return;
+    }
+    if (!prog?.plan_id || !prog.planes_estudio) {
+      setError('El alumno no tiene un plan de estudios asignado válido.');
+      return;
+    }
+    const reserva = reservar(uid, MAXIMO_PROGRAMAS - queue.length);
+    if (reserva === 'en curso') return;
+    if (reserva === 'sin cupo') {
+      toast.error('El lote admite un máximo de '+MAXIMO_PROGRAMAS+' programas por archivo.');
+      return;
+    }
     try {
-      if (queue.length >= 100) {
-        throw new Error('La cola de generación masiva tiene un límite de 100 alumnos por archivo.');
-      }
-      
-      setLoading(true);
       setError('');
-      
-      if (!prog || !prog.planes_estudio) {
-        throw new Error('El alumno no tiene un plan de estudios asignado válido.');
-      }
       const plan = prog.planes_estudio;
       const carrera = plan.carrera;
-      const uid = `${al.id}_${plan.id}`;
 
-      if (queue.find(q => q.uid === uid)) {
-        throw new Error('Este alumno con este plan ya está en la cola.');
-      }
-      
       const alumnoClonado = { ...al, plan, carrera };
 
       // Buscar TODAS las materias del alumno QUE PERTENEZCAN AL PLAN SELECCIONADO
@@ -183,20 +200,17 @@ export default function WizardLayoutDGAIR() {
         tipoCertificacionTexto: avance.tipoTxt
       };
 
-      setQueue([...queue, newItem]);
-      setBusqueda('');
-      setAlumnosList([]);
+      setQueue(prev => prev.some(q => q.uid === uid) || prev.length >= MAXIMO_PROGRAMAS ? prev : [...prev, newItem]);
 
     } catch (err: any) {
-      setError(err.message);
+      toast.error(al.nombre_completo + ' · ' + err.message);
     } finally {
-      setLoading(false);
+      liberar(uid);
     }
   };
 
   const removerDeCola = (uid: string) => {
-    const newQueue = queue.filter(q => q.uid !== uid);
-    setQueue(newQueue);
+    setQueue(prev => prev.filter(q => q.uid !== uid));
     if (queueSelId === uid) setQueueSelId('');
   };
 
@@ -267,163 +281,63 @@ export default function WizardLayoutDGAIR() {
   const activeItem = queue.find(q => q.uid === queueSelId);
 
   return (
-    <div className="p-6 max-w-[1400px] mx-auto space-y-6">
+    <div className="min-w-0 p-4 sm:p-6 max-w-[1400px] mx-auto space-y-6">
       
-      <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-700 pb-4">
-        <div className="flex items-center gap-4">
-          <FileSpreadsheet className="w-8 h-8 text-[#1456f0]" />
+      <div className="border-b border-[var(--ui-borde)] pb-4">
+        <div className="flex items-center gap-3">
+          <FileSpreadsheet size={24} className="ui-enlace shrink-0" aria-hidden="true" />
           <div>
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Wizard DGAIR Masivo</h1>
-            <p className="text-sm text-gray-500 dark:text-gray-400">Generación automatizada de Layout de Certificados en lote</p>
+            <h1 className="ui-titulo text-[var(--ui-texto)]">Exportar certificados</h1>
+            <p className="ui-texto-secundario text-sm">Genera archivos de certificados para DGAIR.</p>
           </div>
         </div>
-        {queue.length > 0 && (
-          <div className="bg-[#1456f0]/10 border border-[#1456f0]/30 text-[#1456f0] dark:text-blue-400 px-4 py-2 rounded-xl font-bold flex items-center gap-2 shadow-sm">
-            <Users size={18} /> {queue.length}/100 en Cola
-          </div>
-        )}
       </div>
 
       {error && (
-        <div className="p-4 bg-red-50 text-red-600 rounded-lg flex items-center gap-3">
+        <div role="alert" className="p-4 ui-estado-error rounded-lg flex items-center gap-3">
           <AlertTriangle size={20} />
           <span>{error}</span>
         </div>
       )}
 
-      {/* Stepper Visual */}
-      <div className="flex items-center justify-between my-8 relative px-4 max-w-4xl mx-auto">
-        <div className="absolute top-1/2 left-0 w-full h-1 bg-gray-200 dark:bg-gray-800 -z-10 -translate-y-1/2 rounded-full"></div>
-        <div className="absolute top-1/2 left-0 h-1 bg-[#1456f0] -z-10 -translate-y-1/2 rounded-full transition-all duration-500" style={{ width: paso === 1 ? '0%' : '100%' }}></div>
-
-        {[
-          { num: 1, label: 'Selección y Cola' },
-          { num: 2, label: 'Revisión y Generación' }
-        ].map((step) => (
-          <div key={step.num} className={`flex flex-col items-center gap-3 px-8 py-4 rounded-2xl shadow-sm border-2 transition-all duration-300 ${
-            paso === step.num 
-              ? 'border-[#1456f0] bg-white dark:bg-[#1456f0]/10 dark:border-[#1456f0]/50 scale-105' 
-              : paso > step.num
-                ? 'border-emerald-500 bg-white dark:bg-emerald-900/10 dark:border-emerald-500/30'
-                : 'border-gray-200 bg-white dark:bg-[#1c2228] dark:border-gray-800'
-          }`}>
-            <div className={`w-12 h-12 rounded-full flex items-center justify-center font-bold text-lg border-2 transition-all duration-300 ${
-              paso === step.num 
-                ? 'border-[#1456f0] bg-[#1456f0] text-white shadow-lg shadow-blue-500/30' 
-                : paso > step.num 
-                  ? 'border-emerald-500 bg-emerald-500 text-white shadow-lg shadow-emerald-500/30' 
-                  : 'border-gray-300 text-gray-400 dark:border-gray-700'
-            }`}>
-              {paso > step.num ? <CheckCircle size={24} /> : step.num}
-            </div>
-            <span className={`text-sm font-bold ${
-              paso === step.num ? 'text-[#1456f0] dark:text-blue-400' 
-              : paso > step.num ? 'text-emerald-600 dark:text-emerald-400'
-              : 'text-gray-500 dark:text-gray-500'
-            }`}>{step.label}</span>
-          </div>
-        ))}
-      </div>
+      <PasosAsistente paso={paso} etapas={["Seleccionar alumnos", "Revisar y exportar"]} />
 
       {/* PASO 1 */}
       {paso === 1 && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 space-y-6">
-            <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-6 flex items-center pointer-events-none">
-                {loading && busqueda.trim().length > 0 ? (
-                  <div className="w-6 h-6 border-2 border-[#1456f0] border-t-transparent rounded-full animate-spin"></div>
-                ) : (
-                  <Search className="w-6 h-6 text-gray-400 dark:text-gray-500" />
-                )}
-              </div>
-              <input 
-                type="text" 
-                placeholder="Buscar alumno por matrícula o nombre completo..." 
-                value={busqueda}
-                onChange={e => setBusqueda(e.target.value)}
-                className="w-full pl-16 pr-6 py-5 text-lg rounded-2xl bg-white dark:bg-[#1c2228] border border-gray-300 dark:border-gray-800 text-gray-900 dark:text-white dark:placeholder-gray-500 shadow-sm focus:ring-2 focus:ring-[#1456f0] outline-none transition-all"
-              />
-            </div>
-
+        <div className="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-3 lg:items-start">
+          <div className="min-w-0 space-y-4 lg:col-span-2">
+            <Buscador etiqueta="Buscar alumno" placeholder="Buscar alumno por matrícula o nombre completo..."
+              valor={busqueda} consultando={buscando} onChange={valor => {
+                consultaActual.current++;
+                setAlumnosList([]);
+                setBusqueda(valor);
+              }} />
             {alumnosList.length > 0 && (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {alumnosList.flatMap(al => {
-                  const programas = al.alumno_programas || [];
-                  if (programas.length === 0) {
-                    return [
-                      <div key={al.id} className="p-4 border border-gray-200 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-gray-800/50 opacity-50">
-                        <p className="font-bold text-gray-900 dark:text-white">{al.nombre_completo}</p>
-                        <p className="text-sm text-gray-500">Matrícula: {al.matricula || 'N/A'}</p>
-                        <p className="text-xs text-rose-600 font-medium mt-1">Sin Plan Asignado</p>
-                      </div>
-                    ];
-                  }
-                  return programas.map((prog: any, idx: number) => {
-                    const isInQueue = queue.some(q => q.uid === `${al.id}_${prog.plan_id}`);
-                    return (
-                      <div key={`${al.id}-${idx}`} onClick={() => !isInQueue && agregarACola(al, prog)} className={`p-4 border rounded-xl transition relative overflow-hidden group ${isInQueue ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-900/10 cursor-not-allowed' : 'border-gray-200 dark:border-gray-700 cursor-pointer hover:border-[#1456f0] hover:bg-blue-50 dark:hover:bg-[#1456f0]/10'}`}>
-                        {isInQueue && (
-                          <div className="absolute top-2 right-2 text-emerald-600">
-                            <CheckCircle size={20} />
-                          </div>
-                        )}
-                        <p className="font-bold text-gray-900 dark:text-white">{al.nombre_completo}</p>
-                        <p className="text-sm text-gray-500 mb-2">Matrícula: {al.matricula || 'N/A'}</p>
-                        <span className="text-[10px] text-[#1456f0] dark:text-blue-400 font-bold bg-blue-50 dark:bg-blue-900/30 px-2 py-1 rounded-md block w-fit">
-                          {prog.planes_estudio?.carrera?.nivel_educativo ? `${prog.planes_estudio.carrera.nivel_educativo} en ` : ''} 
-                          {prog.planes_estudio?.carrera?.nombre || 'Desconocido'} 
-                          ({prog.planes_estudio?.nombre})
-                        </span>
-                      </div>
-                    );
-                  });
-                })}
-              </div>
+              <ResultadosProgramasExportacion
+                alumnos={alumnosList}
+                mostrarSinPlan
+                estado={(alumno, programa) => {
+                  const id = claveResultado(alumno, programa);
+                  if (pendientes.has(id)) return 'preparando';
+                  return queue.some(q => q.uid === id) ? 'seleccionado' : 'disponible';
+                }}
+                onCambiarSeleccion={alternarPrograma}
+              />
             )}
           </div>
-          
-          {/* Sidebar de Cola */}
-          <div className="bg-gray-50 dark:bg-[#181e25] border border-gray-200 dark:border-gray-800 rounded-2xl p-6 flex flex-col h-[600px]">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-bold text-lg text-gray-900 dark:text-white">Alumnos en Cola</h3>
-              <span className="text-sm font-bold text-gray-500">{queue.length}</span>
-            </div>
-            
-            <div className="flex-1 overflow-y-auto space-y-3 pr-2">
-              {queue.length === 0 ? (
-                <div className="h-full flex flex-col items-center justify-center text-center text-gray-400">
-                  <UserPlus size={48} className="mb-3 opacity-20" />
-                  <p>Busca alumnos y añádelos a la cola para procesamiento en lote.</p>
-                </div>
-              ) : (
-                queue.map((q) => (
-                  <div key={q.uid} className="p-3 bg-white dark:bg-[#1c2228] border border-gray-200 dark:border-gray-700 rounded-lg flex items-center justify-between shadow-sm group">
-                    <div className="truncate pr-2">
-                      <p className="font-bold text-sm text-gray-900 dark:text-white truncate">{q.alumno.nombre_completo}</p>
-                      <p className="text-xs text-gray-500">{q.alumno.matricula}</p>
-                    </div>
-                    <button onClick={() => removerDeCola(q.uid)} className="text-gray-400 hover:text-rose-500 transition-colors shrink-0">
-                      <X size={18} />
-                    </button>
-                  </div>
-                ))
-              )}
-            </div>
-
-            <div className="pt-4 mt-4 border-t border-gray-200 dark:border-gray-700">
-              <button 
-                disabled={queue.length === 0}
-                onClick={() => {
-                  if(queue.length > 0 && !queueSelId) setQueueSelId(queue[0].uid);
-                  setPaso(2);
-                }} 
-                className="w-full py-3 bg-[#1456f0] text-white rounded-xl hover:bg-blue-600 flex items-center justify-center gap-2 font-bold disabled:opacity-50 disabled:cursor-not-allowed shadow-md"
-              >
-                Revisar y Exportar <ChevronRight size={20}/>
-              </button>
-            </div>
-          </div>
+          <SeleccionProgramasExportacion
+            seleccion={queue.map(q => ({
+              id: q.uid,
+              nombre: q.alumno.nombre_completo,
+              matricula: q.alumno.matricula,
+              programa: etiquetaProgramaExportacion(q.alumno.plan),
+            }))}
+            pendientes={pendientes.size}
+            maximo={MAXIMO_PROGRAMAS}
+            accion="Revisar selección"
+            onQuitar={removerDeCola}
+            onContinuar={() => { setQueueSelId(queueSelId || queue[0].uid); setPaso(2); }}
+          />
         </div>
       )}
 
@@ -432,14 +346,15 @@ export default function WizardLayoutDGAIR() {
         <div className="space-y-6">
           
           <div className="bg-white dark:bg-[#1c2228] border border-gray-200 dark:border-gray-700 rounded-xl p-4 flex flex-wrap items-center justify-between gap-4 shadow-sm">
-            <div className="flex items-center gap-3">
+            <div className="flex min-w-0 items-center gap-3">
               <Settings className="text-gray-400" />
-              <div>
-                <label className="text-xs font-bold text-gray-500 block">Responsable DGAIR (Firmante Autorizado)</label>
+              <div className="min-w-0">
+                <label htmlFor="certificados-firmante" className="text-sm font-semibold ui-texto-secundario block mb-1">Firmante autorizado para DGAIR</label>
                 <select 
+                  id="certificados-firmante"
                   value={firmanteSelId} 
                   onChange={e => setFirmanteSelId(e.target.value)}
-                  className="bg-transparent text-sm font-bold text-gray-900 dark:text-white focus:outline-none border-b border-gray-300 dark:border-gray-600 pb-1 pr-6"
+                  className="ui-campo w-full"
                 >
                   <option value="" disabled>Seleccionar...</option>
                   {firmantes.map(f => (
@@ -448,12 +363,9 @@ export default function WizardLayoutDGAIR() {
                 </select>
               </div>
             </div>
-            <div className="flex items-center gap-3">
-              <button onClick={() => setPaso(1)} className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 flex items-center gap-2 text-sm font-medium transition-colors">
-                <ChevronLeft size={16}/> Volver a Cola
-              </button>
-              <button onClick={handleGenerarExcelMasivo} className="px-6 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 flex items-center gap-2 text-sm font-bold shadow-md transition-colors">
-                <Save size={18}/> Generar Layout Excel ({queue.length})
+            <div className="flex flex-wrap items-center gap-3">
+              <button onClick={() => setPaso(1)} className="ui-boton ui-boton-secundario">
+                <ChevronLeft size={16}/> Volver a la selección
               </button>
             </div>
           </div>
@@ -475,7 +387,7 @@ export default function WizardLayoutDGAIR() {
                     >
                       <p className="font-bold text-sm text-gray-900 dark:text-white line-clamp-1">{q.alumno.nombre_completo}</p>
                       <div className="flex items-center justify-between mt-1">
-                        <span className="text-xs font-medium text-gray-500">{q.tipoCertificacionTexto}</span>
+                        <span className="text-xs font-medium ui-texto-secundario">{q.tipoCertificacionTexto}</span>
                         {reqRevision && <span className="w-2 h-2 rounded-full bg-orange-500 animate-pulse"></span>}
                       </div>
                     </div>
@@ -493,11 +405,11 @@ export default function WizardLayoutDGAIR() {
                   <div className="bg-white dark:bg-[#1c2228] border border-gray-200 dark:border-gray-700 p-6 rounded-xl grid grid-cols-1 md:grid-cols-3 gap-6 shadow-sm">
                     <div className="col-span-2">
                       <h2 className="text-xl font-bold text-gray-900 dark:text-white">{activeItem.alumno.nombre_completo}</h2>
-                      <p className="text-gray-500 mt-1">{activeItem.alumno.matricula} • {activeItem.alumno.carrera?.nivel_educativo} en {activeItem.alumno.carrera?.nombre}</p>
+                      <p className="ui-texto-secundario mt-1">{activeItem.alumno.matricula} • {activeItem.alumno.carrera?.nivel_educativo} en {activeItem.alumno.carrera?.nombre}</p>
                       
                       <div className="mt-6 flex flex-wrap gap-6">
                         <div>
-                          <label className="text-xs text-gray-500 font-bold block mb-1">Total Asignaturas del Plan</label>
+                          <label className="text-xs ui-texto-secundario font-bold block mb-1">Total Asignaturas del Plan</label>
                           <input 
                             type="number" 
                             min="1"
@@ -507,7 +419,7 @@ export default function WizardLayoutDGAIR() {
                           />
                         </div>
                         <div>
-                          <label className="text-xs text-gray-500 font-bold block mb-1">Tipo de Certificación</label>
+                          <label className="text-xs ui-texto-secundario font-bold block mb-1">Tipo de Certificación</label>
                           <select 
                             value={activeItem.tipoCertificacionTexto}
                             onChange={e => {
@@ -534,7 +446,7 @@ export default function WizardLayoutDGAIR() {
                       <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-3">
                         <div className={`h-3 rounded-full ${activeItem.avancePorcentaje >= 100 ? 'bg-emerald-500' : 'bg-[#1456f0]'}`} style={{ width: `${activeItem.avancePorcentaje}%` }}></div>
                       </div>
-                      <p className="text-xs text-right mt-2 text-gray-500 font-medium">{activeItem.inscripcionesAprobadas.length} de {activeItem.totalAsignaturasManual} asignaturas</p>
+                      <p className="text-xs text-right mt-2 ui-texto-secundario font-medium">{activeItem.inscripcionesAprobadas.length} de {activeItem.totalAsignaturasManual} asignaturas</p>
                     </div>
                   </div>
 
@@ -613,6 +525,10 @@ export default function WizardLayoutDGAIR() {
             </div>
           </div>
 
+          <section aria-label="Exportación del lote" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--ui-borde)] bg-[var(--ui-superficie)] p-4">
+            <p className="text-sm ui-texto-secundario">Revisa los datos y el firmante antes de exportar.</p>
+            <button onClick={handleGenerarExcelMasivo} disabled={loading} className="ui-boton ui-boton-primario"> <Save size={18}/> Exportar Excel ({queue.length}) </button>
+          </section>
         </div>
       )}
 

@@ -478,7 +478,7 @@ export default function FichaTitulacionPrograma({
 
   const ESTATUS_LABEL: Record<string, string> = {
     SIN_INICIAR: 'Proceso sin iniciar',
-    EN_CURSO:    'En Curso',
+    EN_CURSO:    'En curso',
     COMPLETADO:  'Proceso completado',
   };
 

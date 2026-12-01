@@ -21,10 +21,10 @@ try{for(const ancho of [390,820,1440])for(const oscuro of [false,true]){
  await p.route('**/*',async r=>{const u=new URL(r.request().url());if(u.hostname!=='ensayo.invalid')return r.abort();let f=path.resolve(raiz,'.'+decodeURI(u.pathname));if(!f.startsWith(raiz+path.sep))return r.abort();if(u.pathname.includes('Layout%20')||decodeURI(u.pathname).includes('Layout Títulos'))f=path.resolve('public/Layout Títulos_v6_EJEMPLO.xlsx');try{await r.fulfill({body:await readFile(f),contentType:f.endsWith('.js')?'text/javascript':f.endsWith('.css')?'text/css':f.endsWith('.xlsx')?'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':'text/html'});}catch{await r.fulfill({status:404,body:''});}});
  await p.goto(`https://ensayo.invalid/scripts/ensayoLayoutTitulos.html?${oscuro?'oscuro':''}`);
  await p.getByPlaceholder('Buscar alumno para titular...').fill('FICTICIO');await p.getByText('ALUMNO FICTICIO',{exact:true}).click();
- await p.getByRole('button',{name:'Siguiente Paso'}).click();await comprobarContraste(p);
+ await p.getByRole('button',{name:'Elegir firmantes'}).click();await comprobarContraste(p);
  await p.getByRole('checkbox',{name:'¿Incluir un segundo firmante?'}).check();await comprobarContraste(p);await p.getByRole('checkbox',{name:'¿Incluir un segundo firmante?'}).uncheck();
  await p.screenshot({path:`.tmp-layout-capturas/firmantes-${ancho}-${oscuro?'oscuro':'claro'}.png`});
- await p.getByRole('button',{name:'Configurar Alumnos'}).click();await comprobarContraste(p);
+ await p.getByRole('button',{name:'Revisar datos'}).click();await comprobarContraste(p);
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'Pasos y formulario dentro de la pantalla');
  await p.getByRole('button',{name:'Exportar Excel'}).click();await p.getByRole('alert',{name:'Datos por corregir'}).waitFor();assert.equal(await p.evaluate(()=>window.archivosLayout.length),0);
  assert.equal(await p.getByLabel('Folio de Control',{exact:true}).isVisible(),true);
