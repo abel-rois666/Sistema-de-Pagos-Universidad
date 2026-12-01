@@ -30,6 +30,7 @@ const HeaderRow = ({ label, value, label2, value2 }: any) => (
 
 const SingleReceipt = ({ recibo, detalles, alumno, copyName, logoUrl, licenciaturasMetadata }: Props & { copyName: string }) => {
   const blankRows = Math.max(0, 5 - detalles.length);
+  const saldoAplicado = Number(recibo.uso_saldo_a_favor || 0);
 
   // Determinar tipo académico y periodo desde metadata del catálogo
   const lic = alumno?.licenciatura || '';
@@ -42,8 +43,8 @@ const SingleReceipt = ({ recibo, detalles, alumno, copyName, logoUrl, licenciatu
   const gradoDisplay = alumno?.grado_actual ? `${formatGrado(alumno.grado_actual)} ${sufijoPeriodo}` : '';
 
   return (
-    <div className="w-full mb-1 border-t-2 border-dashed border-gray-400 pt-1 first:border-0 first:pt-0">
-      <div className="border border-black bg-white">
+    <div data-copia-recibo={copyName} className="w-full mb-1 border-t-2 border-dashed border-gray-400 pt-1 first:border-0 first:pt-0">
+      <div data-cuerpo-recibo className="border border-black bg-white">
         {/* ROW 1: Header */}
         <div className="flex border-b border-black">
           <div className="w-1/6 p-2 flex items-center justify-center border-r border-black">
@@ -101,7 +102,7 @@ const SingleReceipt = ({ recibo, detalles, alumno, copyName, logoUrl, licenciatu
 
         {/* Details Rows */}
         {detalles.map((d, i) => (
-          <div key={i} className="flex border-b border-black text-[9px]">
+          <div key={i} data-fila-recibo className="flex border-b border-black text-[9px]">
             <div className="w-[10%] py-[2px] border-r border-black flex items-center justify-center">{d.cantidad}</div>
             <div className="w-[34%] py-[2px] px-1 border-r border-black flex flex-col justify-center overflow-hidden uppercase">
               <span className="truncate">{d.concepto}</span>
@@ -129,16 +130,16 @@ const SingleReceipt = ({ recibo, detalles, alumno, copyName, logoUrl, licenciatu
         ))}
 
         {/* ROW LAST: Total */}
-        <div className="flex">
-          <div className={`w-[50%] p-1 border-r border-black font-bold text-[9px] flex items-end justify-center pb-1 ${Number(recibo.uso_saldo_a_favor) > 0 ? 'flex-col relative' : ''}`}>
-             {Number(recibo.uso_saldo_a_favor) > 0 && <div className="absolute top-1 left-0 w-full text-center text-[8px] italic opacity-80 leading-tight px-2">Total de servicio: ${Number(recibo.total).toFixed(2)}. Diferencia cubierta usando ${Number(recibo.uso_saldo_a_favor).toFixed(2)} de <strong>Saldo a Favor</strong>.</div>}
+        <div data-fila-recibo className="flex">
+          <div data-firma-recibo className={`w-[50%] p-1 border-r border-black font-bold text-[9px] flex ${saldoAplicado > 0 ? 'flex-col items-center justify-end gap-[3px]' : 'items-end justify-center'}`}>
+             {saldoAplicado > 0 && <div className="w-full px-1 text-center text-[8px] italic leading-tight">Total ${Number(recibo.total).toFixed(2)} · Saldo a favor aplicado ${saldoAplicado.toFixed(2)}</div>}
              <span>FIRMA CAJERO</span>
           </div>
           <div className="w-[15%] bg-gray-200 border-r border-black font-bold flex items-center justify-center text-[9px] text-center uppercase px-1 leading-tight">
-             {Number(recibo.uso_saldo_a_favor) > 0 ? 'TOTAL REAL CAJA' : 'TOTAL'}
+             {saldoAplicado > 0 ? 'TOTAL REAL CAJA' : 'TOTAL'}
           </div>
           <div className="w-[15%] font-bold flex items-center justify-center text-[11px] border-r border-black bg-[#f2f3f5]">
-             ${(Number(recibo.total) - Number(recibo.uso_saldo_a_favor || 0)).toFixed(2)}
+             ${(Number(recibo.total) - saldoAplicado).toFixed(2)}
           </div>
           <div className="w-[20%]"></div>
         </div>
@@ -158,9 +159,10 @@ const SingleReceipt = ({ recibo, detalles, alumno, copyName, logoUrl, licenciatu
 export const ReciboPlantillaPDF = forwardRef<HTMLDivElement, Props>((props, ref) => {
   return (
     <div 
-       ref={ref} 
+       ref={ref}
+       data-recibo-impresion
        className="bg-white text-black p-4 shrink-0 mx-auto font-sans"
-       style={{ width: '816px', height: '1056px' }} // Standard Letter size 8.5 x 11 inches at 96 DPI
+       style={{ width: '816px', minHeight: '1056px' }} // Hoja carta a 96 ppp, con espacio adicional para recibos largos.
     >
       <SingleReceipt {...props} copyName="ALUMNO" />
       <SingleReceipt {...props} copyName="CONTROL ESCOLAR" />

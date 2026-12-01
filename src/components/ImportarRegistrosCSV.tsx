@@ -1,6 +1,9 @@
-import React, { useState, useRef, useCallback } from 'react';
+import { useDialogoPersonal } from '../hooks/useDialogoPersonal';
+import ModalConfirmacion from './ui/ModalConfirmacion';
+import PasosAsistente from './ui/PasosAsistente';
+import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { motion } from 'motion/react';
-import { X, Upload, Download, CheckCircle, AlertTriangle, FileText, ChevronRight, ChevronLeft, Loader2, AlertCircle, Eye } from 'lucide-react';
+import { X, Upload, Download, CheckCircle, AlertTriangle, FileText, ChevronLeft, Loader2, AlertCircle, Eye } from 'lucide-react';
 import { Alumno, CicloEscolar } from '../types';
 import { CSV_HEADERS_RECIBOS, generateCSV, downloadCSV } from '../utils';
 import { supabase, saveReciboCompleto } from '../lib/supabase';
@@ -175,6 +178,19 @@ export default function ImportarRegistrosCSV({ alumnos, activeCiclo: activeCiclo
     const [fileName, setFileName] = useState('');
     const [importing, setImporting] = useState(false);
     const [importResult, setImportResult] = useState<{ added: number; errors: number; log: string[]; warnings: string[] } | null>(null);
+    const [descartar, setDescartar] = useState(false);
+    const [errorArchivo, setErrorArchivo] = useState('');
+    const [leyendo, setLeyendo] = useState(false);
+    const cerrar = () => {
+        if (importing || leyendo) return;
+        if (step !== 3 && parsedRows.length) setDescartar(true);
+        else onClose();
+    };
+    const { dialogo, teclado } = useDialogoPersonal(true, cerrar);
+    const titulo = useRef<HTMLHeadingElement>(null);
+    useEffect(() => {
+        if (step > 1) titulo.current?.focus({ preventScroll: true });
+    }, [step]);
     const [dragOver, setDragOver] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -191,6 +207,9 @@ export default function ImportarRegistrosCSV({ alumnos, activeCiclo: activeCiclo
     };
 
     const processFile = useCallback((file: File) => {
+        if (leyendo) return;
+        setLeyendo(true);
+        setErrorArchivo('');
         setFileName(file.name);
         const reader = new FileReader();
         reader.onload = (e) => {
@@ -209,8 +228,10 @@ export default function ImportarRegistrosCSV({ alumnos, activeCiclo: activeCiclo
             setParsedRows(validatedRows);
             setStep(2);
         };
+        reader.onerror = () => setErrorArchivo('No se pudo leer el archivo CSV. Intenta seleccionarlo de nuevo.');
+        reader.onloadend = () => setLeyendo(false);
         reader.readAsText(file, 'UTF-8');
-    }, [alumnos]);
+    }, [alumnos, leyendo]);
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -301,9 +322,9 @@ export default function ImportarRegistrosCSV({ alumnos, activeCiclo: activeCiclo
     const validCount = parsedRows.filter(r => r.errors.length === 0).length;
     const errorCount = parsedRows.filter(r => r.errors.length > 0).length;
 
-    return (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
-        <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 10 }} transition={{ duration: 0.2 }} className="bg-white dark:bg-gray-900 rounded-[20px] shadow-[var(--shadow-brand)] w-full max-w-5xl max-h-[90vh] flex flex-col border border-[#e5e7eb] dark:border-gray-800">
+    return (<>
+        <div ref={dialogo} onKeyDown={teclado} role="dialog" aria-modal="true" aria-labelledby="importar-recibos-titulo" className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
+        <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 10 }} transition={{ duration: 0.2 }} className="bg-white dark:bg-gray-900 rounded-[20px] shadow-[var(--shadow-brand)] w-full max-w-5xl max-h-[calc(100dvh-2rem)] flex flex-col border border-[#e5e7eb] dark:border-gray-800">
 
                 <div className="flex items-center justify-between p-6 border-b border-[#f2f3f5] dark:border-gray-800">
                     <div className="flex items-center gap-3">
@@ -311,33 +332,20 @@ export default function ImportarRegistrosCSV({ alumnos, activeCiclo: activeCiclo
                             <Upload size={20} className="text-emerald-600 dark:text-emerald-400" />
                         </div>
                         <div>
-                            <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100">Importar Registros de Pago</h2>
-                            <p className="text-sm text-[#8e8e93] dark:text-[#8e8e93]">Ciclo de los recibos: <span className="font-semibold text-blue-600 dark:text-blue-400">{activeCiclo ? formatCicloEscolar(activeCiclo) : 'Selecciona un ciclo'}</span></p>
+                            <h2 ref={titulo} tabIndex={-1} id="importar-recibos-titulo" className="ui-seccion">Importar recibos</h2>
+                            <p className="ui-texto-secundario text-sm">Ciclo de los recibos: <span className="font-semibold">{activeCiclo ? formatCicloEscolar(activeCiclo) : 'Selecciona un ciclo'}</span></p>
                         </div>
                     </div>
-                    <button onClick={onClose} className="p-2 hover:bg-gray-100 dark:hover:bg-[#1c2228] rounded-[8px] transition-colors">
+                    <button type="button" onClick={cerrar} disabled={importing || leyendo} aria-label="Cerrar importación" className="ui-boton ui-boton-discreto">
                         <X size={20} className="text-[#8e8e93] dark:text-[#8e8e93]" />
                     </button>
                 </div>
 
-                <div className="flex items-center gap-2 px-6 py-4 bg-[#f2f3f5] dark:bg-gray-800/50 border-b border-[#f2f3f5] dark:border-gray-800">
-                    {[
-                        { n: 1, label: 'Subir CSV' },
-                        { n: 2, label: 'Previsualizar' },
-                        { n: 3, label: 'Resultado' },
-                    ].map((s, i) => (
-                        <React.Fragment key={s.n}>
-                            <div className={`flex items-center gap-2 px-3 py-1.5 rounded-[8px] text-sm font-medium transition-colors ${step === s.n ? 'bg-blue-600 text-white' : step > s.n ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300' : 'bg-gray-200 dark:bg-gray-700 text-[#8e8e93] dark:text-[#8e8e93]'}`}>
-                                {step > s.n ? <CheckCircle size={14} /> : <span className="w-4 h-4 flex items-center justify-center text-xs">{s.n}</span>}
-                                {s.label}
-                            </div>
-                            {i < 2 && <ChevronRight size={14} className="text-[#8e8e93] dark:text-[#45515e]" />}
-                        </React.Fragment>
-                    ))}
-                </div>
+                <div className="px-3 py-3 sm:px-6"><PasosAsistente paso={step} etapas={['Subir CSV', 'Revisar recibos', 'Resultado']} /></div>
 
                 {/* Content */}
-                <div className="flex-1 overflow-y-auto w-full">
+                <div className="min-h-0 flex-1 overflow-y-auto w-full">
+                    {errorArchivo && <p role="alert" className="ui-estado-error mx-4 rounded-lg p-3 text-sm">{errorArchivo}</p>}
                     {step === 1 && (
                         <div className="p-6 space-y-6">
                             <SelectorCicloModulo ciclos={ciclos} cicloId={cicloDestinoId}
@@ -364,13 +372,16 @@ export default function ImportarRegistrosCSV({ alumnos, activeCiclo: activeCiclo
                                 onDrop={handleDrop}
                                 onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
                                 onDragLeave={() => setDragOver(false)}
-                                onClick={() => fileInputRef.current?.click()}
-                                className={`border-2 border-dashed rounded-[13px] p-12 text-center cursor-pointer transition-all ${dragOver ? 'border-blue-400 bg-blue-50 dark:bg-blue-900/20' : 'border-gray-300 dark:border-[rgba(255,255,255,0.08)] hover:border-gray-400 dark:hover:border-gray-600 hover:bg-[#eef2ff] dark:hover:bg-gray-800/50'}`}
+                                className={`rounded-xl border-2 border-dashed p-4 text-center sm:p-8 ${dragOver ? 'border-[var(--ui-foco)] bg-[var(--ui-seleccion)]' : 'border-[var(--ui-borde-control)] bg-[var(--ui-suave)]'}`}
                             >
-                                <Upload size={40} className={`mx-auto mb-4 ${dragOver ? 'text-blue-500' : 'text-[#8e8e93] dark:text-[#45515e]'}`} />
-                                <p className="text-[#45515e] dark:text-gray-200 font-semibold text-lg mb-1">Arrastra el CSV de Pagos aquí</p>
-                                <p className="text-[#8e8e93] dark:text-[#8e8e93] text-sm">o haz clic para seleccionar el archivo</p>
-                                <input ref={fileInputRef} type="file" accept=".csv" className="hidden" onChange={handleFileChange} />
+                                <Upload size={24} aria-hidden="true" className="ui-texto-secundario mx-auto mb-3" />
+                                <p className="ui-texto-secundario mb-3 text-sm">Arrastra aquí el CSV de recibos.</p>
+                                <button type="button" className="ui-boton ui-boton-secundario" disabled={leyendo}
+                                    onClick={() => fileInputRef.current?.click()}>{leyendo ? 'Leyendo archivo…' : 'Seleccionar archivo CSV'}</button>
+                                <input ref={fileInputRef} type="file" accept=".csv" className="hidden" onChange={e => {
+                                    handleFileChange(e);
+                                    e.target.value = '';
+                                }} />
                             </div>
                         </div>
                     )}
@@ -477,8 +488,8 @@ export default function ImportarRegistrosCSV({ alumnos, activeCiclo: activeCiclo
 
                 <div className="flex items-center justify-between p-6 border-t border-[#f2f3f5] dark:border-gray-800 bg-[#f2f3f5] dark:bg-gray-800/50 rounded-b-2xl">
                     <button
-                        onClick={step === 1 ? onClose : () => setStep(prev => (prev - 1) as 1 | 2)}
-                        disabled={step === 3}
+                        onClick={step === 1 ? cerrar : () => setStep(prev => (prev - 1) as 1 | 2)}
+                        disabled={step === 3 || importing || leyendo}
                         className="flex items-center gap-2 px-4 py-2 border border-gray-300 dark:border-[rgba(255,255,255,0.08)] text-[#45515e] dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-[8px] font-medium transition-colors disabled:opacity-40"
                     >
                         <ChevronLeft size={16} />
@@ -497,12 +508,15 @@ export default function ImportarRegistrosCSV({ alumnos, activeCiclo: activeCiclo
                     )}
 
                     {step === 3 && (
-                        <button onClick={onClose} className="px-6 py-2 bg-blue-600 text-white rounded-[8px] font-semibold hover:bg-blue-700 transition-colors">
+                        <button onClick={cerrar} className="px-6 py-2 bg-blue-600 text-white rounded-[8px] font-semibold hover:bg-blue-700 transition-colors">
                             Finalizar
                         </button>
                     )}
                 </div>
             </motion.div>
         </div>
-    );
+        <ModalConfirmacion isOpen={descartar} title="Descartar la importación"
+            message="Se perderá la vista previa de los recibos. Puedes continuar revisándola o salir."
+            confirmText="Descartar y salir" cancelText="Continuar revisando" onCancel={() => setDescartar(false)} onConfirm={onClose} />
+    </>);
 }

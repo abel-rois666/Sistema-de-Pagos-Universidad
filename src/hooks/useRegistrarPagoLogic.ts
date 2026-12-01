@@ -12,8 +12,6 @@ export interface ConceptoRow {
   concepto: string;
   costo_unitario: number | '';
   indice_concepto_plan: number | null;
-  searchConceptoTerm: string;
-  showConceptoSuggestions: boolean;
   plan_id?: string;
 }
 
@@ -41,8 +39,6 @@ export function useRegistrarPagoLogic(
     concepto: '',
     costo_unitario: '',
     indice_concepto_plan: null,
-    searchConceptoTerm: '',
-    showConceptoSuggestions: false,
   }]);
   const contextoCiclo = resolverContextoCicloRecibo(ciclos, plans, alumnoSeleccionado,
     activeCicloId, filas, initialPlanId);
@@ -175,8 +171,6 @@ export function useRegistrarPagoLogic(
             concepto: enrichedName,
             costo_unitario: op.sugerido || '',
             indice_concepto_plan: idx,
-            searchConceptoTerm: enrichedName,
-            showConceptoSuggestions: false,
             plan_id: initialPlanId,
           }]);
         }
@@ -191,8 +185,6 @@ export function useRegistrarPagoLogic(
       concepto: '',
       costo_unitario: '',
       indice_concepto_plan: null,
-      searchConceptoTerm: '',
-      showConceptoSuggestions: false,
     }]);
   };
 
@@ -204,6 +196,7 @@ export function useRegistrarPagoLogic(
   const selectConcepto = (filaId: string, opValue: string) => {
     setFilas(filas.map(f => {
       if (f.localId !== filaId) return f;
+      if (!opValue) return { ...f, concepto: '', indice_concepto_plan: null, plan_id: undefined, costo_unitario: '' };
       if (opValue.startsWith('PLAN_')) {
         const parts = opValue.split('_');
         const pId = parts[1];
@@ -218,12 +211,12 @@ export function useRegistrarPagoLogic(
           enrichedName = `${refName} (${tipoPlan} - ${plan.ciclo_escolar})`;
         }
 
-        return { ...f, concepto: enrichedName, indice_concepto_plan: idx, plan_id: pId, costo_unitario: op?.sugerido || '', searchConceptoTerm: enrichedName, showConceptoSuggestions: false };
+        return { ...f, concepto: enrichedName, indice_concepto_plan: idx, plan_id: pId, costo_unitario: op?.sugerido || '' };
       } else if (opValue.startsWith('CAT_')) {
         const name = opValue.replace('CAT_', '');
-        return { ...f, concepto: name, indice_concepto_plan: null, plan_id: undefined, costo_unitario: '', searchConceptoTerm: name, showConceptoSuggestions: false };
+        return { ...f, concepto: name, indice_concepto_plan: null, plan_id: undefined, costo_unitario: '' };
       }
-      return { ...f, showConceptoSuggestions: false };
+      return f;
     }));
   };
 
@@ -416,15 +409,9 @@ export function useRegistrarPagoLogic(
     } else {
       const folio = res.data.folio;
       const reciboCompleto: Recibo = {
+        ...recibo,
         id: '',
         folio: folio!,
-        fecha_recibo: recibo.fecha_recibo,
-        fecha_pago: recibo.fecha_pago,
-        alumno_id: recibo.alumno_id,
-        ciclo_id: recibo.ciclo_id,
-        total: recibo.total,
-        forma_pago: recibo.forma_pago,
-        banco: recibo.banco,
         estatus: 'ACTIVO',
       };
       const detallesCompletos: ReciboDetalle[] = detalles.map((d, i) => ({
@@ -445,7 +432,7 @@ export function useRegistrarPagoLogic(
   const handleCerrarModal = () => {
     setReciboGuardado(null);
     setMensaje(null);
-    setFilas([{ localId: Date.now().toString(), cantidad: 1, concepto: '', costo_unitario: '', indice_concepto_plan: null, searchConceptoTerm: '', showConceptoSuggestions: false }]);
+    setFilas([{ localId: Date.now().toString(), cantidad: 1, concepto: '', costo_unitario: '', indice_concepto_plan: null }]);
     setAlumnoSeleccionado(initialPlanId ? planInicial?.alumno_id || initialAlumnoId || '' : '');
     setFormaPago('Efectivo');
     setBanco('NO APLICA');

@@ -1,19 +1,20 @@
 import { useProteccionCaptura } from '../app/ProteccionCaptura';
 import toast from 'react-hot-toast';
-import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { Save, Plus, Trash2, AlertCircle, Info, Printer, X, FileDown, Loader2 } from 'lucide-react';
-import type { PaymentPlan, CatalogoItem, Recibo, ReciboDetalle, Alumno } from '../types';
+import { useState, useMemo, useEffect, useRef } from 'react';
+import { Save, Plus, Trash2, AlertCircle, Info, FileDown, Loader2 } from 'lucide-react';
+import type { CatalogoItem } from '../types';
 import { catalogosService } from '../services/catalogosService';
-import { pagosService } from '../services/pagosService';
 import { useAppStore } from '../store/useAppStore';
 import { ReciboPlantillaPDF } from './ReciboPlantillaPDF';
-import { printElement, downloadElementAsPDF } from '../lib/printUtils';
+import { printElement, descargarReciboPdf } from '../lib/printUtils';
 import { toTitleCase } from '../utils';
 
-import { useRegistrarPagoLogic, type ConceptoRow } from '../hooks/useRegistrarPagoLogic';
+import { useRegistrarPagoLogic } from '../hooks/useRegistrarPagoLogic';
 import { useCicloModulo } from '../hooks/useCicloModulo';
 import ContextoCicloRecibo from './recibos/ContextoCicloRecibo';
+import BuscadorRecibo from './recibos/BuscadorRecibo';
 import ModalConfirmacion from './ui/ModalConfirmacion';
+import './recibos/recibosUI.css';
 
 interface Props {
   initialAlumnoId?: string;
@@ -21,22 +22,21 @@ interface Props {
   initialPlanId?: string;
 }
 
-// Bancos disponibles
+const ETIQUETA = 'block text-sm font-semibold';
+const monedaRecibo = (monto: number) => '$' + monto.toFixed(2);
 const BANCOS = ['BBVA 1', 'BBVA 2', 'MIFEL', 'BANORTE', 'NO APLICA'];
 const FORMAS_PAGO = ['Depósito Bancario', 'Transferencia bancaria', 'Tarjeta de Débito', 'Tarjeta de Crédito', 'Efectivo'];
 
 export default function RegistrarPago({ initialAlumnoId, initialConceptIndex, initialPlanId }: Props) {
-  const { alumnos, ciclos, activeCicloId: cicloGlobalId, catalogos, catalogoItems, appConfig, currentUser, refreshAfterPayment, setCatalogoItems, carreras } = useAppStore();
+  const { alumnos, ciclos, activeCicloId: cicloGlobalId, catalogos, catalogoItems, appConfig, currentUser, setCatalogoItems } = useAppStore();
   const [activeCicloId, setCicloModuloId] = useCicloModulo('registrar-pago', ciclos, cicloGlobalId, currentUser?.id);
   const [cicloPendienteId, setCicloPendienteId] = useState<string | null>(null);
   const [cicloConfirmadoId, setCicloConfirmadoId] = useState('');
-  const [searchAlumnoTerm, setSearchAlumnoTerm] = useState('');
-  const [showAlumnoSuggestions, setShowAlumnoSuggestions] = useState(false);
   const [generandoPDF, setGenerandoPDF] = useState(false);
   const printRef = useRef<HTMLDivElement>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
   const [showAddConceptoModal, setShowAddConceptoModal] = useState(false);
   const [newConceptoName, setNewConceptoName] = useState('');
-  const [savingConcepto, setSavingConcepto] = useState(false);
   const [addConceptoRowId, setAddConceptoRowId] = useState<string>('');
 
   const {
@@ -81,19 +81,29 @@ export default function RegistrarPago({ initialAlumnoId, initialConceptIndex, in
     setCicloModuloId(id);
   };
 
-  useEffect(() => {
-    const alumno = alumnos.find(a => a.id === alumnoSeleccionado);
-    if (alumno) setSearchAlumnoTerm(alumno.nombre_completo);
-    else setSearchAlumnoTerm('');
-  }, [alumnoSeleccionado, alumnos]);
+  const opcionesAlumnos = useMemo(() => alumnos.map(alumno => ({
+    value: alumno.id,
+    label: toTitleCase(alumno.nombre_completo),
+    estado: alumno.estatus === 'EGRESADO TITULADO' ? 'TITULADO' : alumno.estatus === 'ACTIVO' ? undefined : alumno.estatus,
+  })).sort((a, b) => a.label.localeCompare(b.label, 'es-MX', { numeric: true })), [alumnos]);
+  const saldoDisponible = alumnoData?.saldo_a_favor || 0;
+  const monedero = usarMonedero ? Math.min(saldoDisponible, totales) : 0;
+  const totalCaja = totales - monedero;
 
-  const filteredAlumnos = useMemo(() => {
-    const lower = searchAlumnoTerm.toLowerCase();
-    if (!searchAlumnoTerm) return alumnos.slice(0, 50);
-    const perfectMatch = alumnos.find(a => a.nombre_completo.toLowerCase() === lower);
-    if (perfectMatch && alumnoSeleccionado === perfectMatch.id) return alumnos.slice(0, 50);
-    return alumnos.filter(a => a.nombre_completo.toLowerCase().includes(lower)).slice(0, 50);
-  }, [alumnos, searchAlumnoTerm, alumnoSeleccionado]);
+  useEffect(() => {
+    if (mensaje?.tipo === 'error') errorRef.current?.focus();
+  }, [mensaje]);
+
+  const guardarConcepto = async () => {
+    const nombre = newConceptoName.trim();
+    if (!nombre) return;
+    const nuevo: CatalogoItem = { id: crypto.randomUUID(), tipo: 'concepto', valor: nombre, orden: 999, activo: true };
+    const respuesta = await catalogosService.saveCatalogoItem(nuevo);
+    if (!respuesta.success) throw new Error(respuesta.error?.message || 'No se pudo guardar el concepto.');
+    setCatalogoItems([...catalogoItems.filter(item => item.id !== nuevo.id), nuevo]);
+    selectConcepto(addConceptoRowId, 'CAT_' + nombre);
+    setShowAddConceptoModal(false);
+  };
 
   const isAdmin = currentUser?.rol === 'ADMINISTRADOR';
 
@@ -108,32 +118,33 @@ export default function RegistrarPago({ initialAlumnoId, initialConceptIndex, in
     try {
       const folio = reciboGuardado?.recibo.folio ?? 'recibo';
       const alumnoNombre = reciboGuardado?.alumno?.nombre_completo?.replace(/\s+/g, '_') ?? 'alumno';
-      await downloadElementAsPDF(printRef.current, `Recibo_R-${folio}_${alumnoNombre}.pdf`);
+      await descargarReciboPdf(printRef.current, `Recibo_R-${folio}_${alumnoNombre}.pdf`);
     } catch (err) {
       console.error('Error generando PDF:', err);
+      toast.error('No se pudo generar el PDF del recibo.');
     } finally {
       setGenerandoPDF(false);
     }
   };
 
   return (
-    <div className="p-8">
+    <div className="captura-recibo min-w-0 space-y-5 bg-white p-3 text-[var(--ui-texto)] sm:p-5 lg:p-8 dark:bg-gray-800">
       <ContextoCicloRecibo ciclos={ciclos} cicloId={desdePlan ? activeCiclo?.id || '' : activeCicloId}
         desdePlan={desdePlan} referenciaPlan={contextoCiclo.plan?.no_plan_pagos || contextoCiclo.plan?.tipo_plan || undefined}
         error={contextoCiclo.error} confirmado={cicloConfirmadoId === activeCicloId}
         onConfirmar={confirmado => setCicloConfirmadoId(confirmado ? activeCicloId : '')}
         disabled={guardando || Boolean(reciboGuardado)} onChange={cambiarCiclo} />
       {mensaje && mensaje.tipo === 'error' && (
-        <div className="mb-6 p-4 rounded-[13px] flex items-center gap-3 font-semibold bg-red-100 text-red-800">
-          <AlertCircle />
+        <div role="alert" tabIndex={-1} ref={errorRef} className="ui-estado-error flex items-start gap-3 rounded-xl p-4 text-sm font-semibold">
+          <AlertCircle size={18} className="shrink-0" aria-hidden="true" />
           {mensaje.texto}
         </div>
       )}
 
       {/* Banner: sin plan activo */}
       {alumnoSeleccionado && pupilPlans.length === 0 && (
-        <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-[13px] flex items-start gap-3 text-blue-800 text-sm">
-          <Info size={18} className="shrink-0 mt-0.5 text-blue-500" />
+        <div className="ui-estado-info flex items-start gap-3 rounded-xl p-3 text-sm">
+          <Info size={18} className="shrink-0 mt-0.5" aria-hidden="true" />
           <span>
             <strong>Sin plan en el ciclo elegido.</strong> Este alumno no tiene plan de pagos registrado para <em>{activeCiclo?.nombre || 'este ciclo'} · {activeCiclo?.tipo_periodo || ''}</em>. El recibo se guardará suelto (no afectará ningún plan).
           </span>
@@ -142,470 +153,200 @@ export default function RegistrarPago({ initialAlumnoId, initialConceptIndex, in
 
       {/* Banner: múltiples planes detectados (informativo si no está bloqueado por initialPlanId) */}
       {alumnoSeleccionado && pupilPlans.length > 1 && !initialPlanId && (
-        <div className="mb-4 p-3 bg-green-50 border border-green-200 rounded-[13px] flex items-start gap-3 text-green-800 text-sm">
-          <Info size={18} className="shrink-0 mt-0.5 text-green-600" />
+        <div className="ui-estado-info flex items-start gap-3 rounded-xl p-3 text-sm">
+          <Info size={18} className="shrink-0 mt-0.5" aria-hidden="true" />
           <span>
-            <strong>Múltiples planes detectados.</strong> Este alumno tiene {pupilPlans.length} planes activos en este ciclo escolar. Se han agregado todos los conceptos al catálogo de busqueda. <em>Nota: Haz recibos separados si vas a pagar conceptos de diferentes planes.</em>
+            <strong>Múltiples planes detectados.</strong> Este alumno tiene {pupilPlans.length} planes activos en este ciclo escolar. Se han agregado todos los conceptos al catálogo de búsqueda. <em>Nota: Haz recibos separados si vas a pagar conceptos de diferentes planes.</em>
           </span>
         </div>
       )}
 
-      {/* Recibo Header */}
-      <div className="recibo-captura border border-gray-900 rounded-[8px] overflow-hidden bg-white text-gray-900 shadow-[var(--shadow-subtle)] font-sans mb-8">
-        
-        {/* Fila 1: Centro Universitario y Folio/Fecha */}
-        <div className="flex flex-col md:flex-row border-b border-gray-900">
-          <div className="md:w-3/4 p-4 flex items-center justify-center border-b md:border-b-0 md:border-r border-gray-900 bg-[#f2f3f5]">
-            <h2 className="text-xl md:text-2xl font-black text-center tracking-wide uppercase text-[#222222]">
-              Centro Universitario Oriente de México
-            </h2>
+      <section className="recibo-papel rounded-lg border border-slate-800 bg-white text-slate-900 shadow-sm" aria-labelledby="recibo-datos-titulo">
+        <header className="recibo-papel-encabezado border-b border-slate-800">
+          <h2 id="recibo-datos-titulo" className="flex items-center justify-center bg-[#f2f3f5] px-4 py-4 text-center text-lg font-extrabold tracking-wide uppercase sm:text-2xl">
+            Centro Universitario Oriente de México
+          </h2>
+          <dl className="recibo-papel-meta">
+            <dt>N.º de folio</dt><dd className="text-lg font-bold text-red-700">{reciboGuardado?.recibo.folio ?? '---'}</dd>
+            <dt>Fecha</dt><dd className="font-semibold">{fechaRecibo}</dd>
+          </dl>
+        </header>
+
+        <div className="recibo-papel-identidad">
+          <label className="recibo-papel-etiqueta" htmlFor="recibo-alumno">Recibimos de</label>
+          <div className="min-w-0 p-1.5 sm:col-span-6">
+            <BuscadorRecibo id="recibo-alumno" etiqueta="Recibimos de" placeholder="Buscar alumno por nombre…"
+              valor={alumnoSeleccionado} textoSeleccionado={alumnoData ? toTitleCase(alumnoData.nombre_completo) : ''}
+              opciones={opcionesAlumnos} limite={50} mostrarLupa
+              disabled={Boolean(initialPlanId) || guardando} onChange={setAlumnoSeleccionado} />
           </div>
-          <div className="md:w-1/4 flex flex-col">
-            <div className="flex border-b border-gray-900">
-              <div className="w-1/2 p-2 bg-gray-200 font-bold flex items-center justify-center text-sm border-r border-gray-900">N Folio</div>
-              <div className="w-1/2 p-2 flex items-center justify-center font-bold text-red-600 text-lg">---</div>
-            </div>
-            <div className="flex">
-              <div className="w-1/2 p-2 bg-gray-200 font-bold flex items-center justify-center text-sm border-r border-gray-900">Fecha:</div>
-              <div className="w-1/2 p-2 flex items-center justify-center font-semibold text-[#45515e]">{fechaRecibo}</div>
-            </div>
+          <label className="recibo-papel-etiqueta" htmlFor="recibo-fecha-pago">Fecha de pago</label>
+          <div className="min-w-0 p-1.5 sm:col-span-2">
+            <input type="date" id="recibo-fecha-pago" className="ui-campo w-full bg-blue-50" value={fechaPago}
+              onChange={e => setFechaPago(e.target.value)} disabled={guardando} />
           </div>
+          <p className="recibo-papel-etiqueta">Alumno (a) del</p>
+          <p className="recibo-papel-valor sm:col-span-4">{alumnoData?.grado_actual}</p>
+          <p className="recibo-papel-etiqueta">De la licenciatura o especialidad en</p>
+          <p className="recibo-papel-valor sm:col-span-4">{alumnoData?.licenciatura}</p>
+          <p className="recibo-papel-etiqueta">Turno</p>
+          <p className="recibo-papel-valor sm:col-span-10">{alumnoData?.turno}</p>
         </div>
 
-        {/* Fila 2: Alumno Seleccionado */}
-        <div className="flex flex-col md:flex-row border-b border-gray-900">
-          <div className="md:w-1/6 p-2 bg-gray-200 font-bold flex items-center justify-center text-sm border-b md:border-b-0 border-r border-gray-900">RECIBIMOS DE</div>
-          <div className="md:w-1/2 p-2 border-r border-gray-900 relative">
-            <input
-              type="text"
-              className="w-full bg-transparent outline-none font-semibold text-[#222222] p-1"
-              placeholder="🔍 Buscar alumno por nombre..."
-              value={searchAlumnoTerm}
-              disabled={Boolean(initialPlanId)}
-              onChange={(e) => {
-                setSearchAlumnoTerm(e.target.value);
-                setShowAlumnoSuggestions(true);
-                if (!e.target.value) setAlumnoSeleccionado('');
-              }}
-              onFocus={() => setShowAlumnoSuggestions(true)}
-              onBlur={() => setTimeout(() => setShowAlumnoSuggestions(false), 200)}
-            />
-            {alumnoData && (alumnoData.saldo_a_favor || 0) > 0 && (
-              <div className="absolute top-2 right-2 bg-emerald-100 text-emerald-800 text-xs px-2 py-0.5 rounded flex items-center gap-1 font-black shadow-[var(--shadow-subtle)] border border-emerald-300 pointer-events-none">
-                💰 Monedero: ${(alumnoData.saldo_a_favor || 0).toFixed(2)}
-              </div>
-            )}
-            {showAlumnoSuggestions && (
-              <div className="absolute top-full left-0 w-full z-10 bg-white border border-gray-900 shadow-[var(--shadow-brand)] max-h-60 overflow-y-auto">
-                {filteredAlumnos.map(a => (
-                  <div
-                    key={a.id}
-                    className="p-3 border-b border-[#e5e7eb] text-sm cursor-pointer hover:bg-[rgba(0,0,0,0.03)] text-[#222222] font-medium transition-colors"
-                    onMouseDown={(e) => {
-                      e.preventDefault();
-                      setAlumnoSeleccionado(a.id);
-                      setSearchAlumnoTerm(a.nombre_completo);
-                      setShowAlumnoSuggestions(false);
-                    }}
-                  >
-                    <span>{toTitleCase(a.nombre_completo)}</span>
-                    {a.estatus && a.estatus !== 'ACTIVO' && (
-                      <span className={`ml-2 text-xs font-bold px-1.5 py-0.5 rounded ${
-                        a.estatus === 'EGRESADO' || a.estatus === 'TITULADO' || a.estatus === 'EGRESADO TITULADO'
-                          ? 'bg-purple-100 text-purple-700'
-                          : 'bg-red-100 text-red-700'
-                      }`}>{a.estatus === 'EGRESADO TITULADO' ? 'TITULADO' : a.estatus}</span>
+        <section aria-label="Conceptos del cobro">
+          <div className="recibo-papel-conceptos recibo-papel-columnas" aria-hidden="true">
+            <span>Cantidad</span><span>Concepto</span><span>Costo unit.</span><span>Total</span>
+            <span><Trash2 size={15} /></span>
+          </div>
+          {filas.map((fila, i) => {
+            const elegido = fila.plan_id
+              ? opcionesConceptos.find(opcion => opcion.planId === fila.plan_id && opcion.index === fila.indice_concepto_plan)?.value
+              : fila.concepto ? 'CAT_' + fila.concepto : '';
+            const idConcepto = 'recibo-concepto-' + i;
+            const idCantidad = 'recibo-cantidad-' + i;
+            const idCosto = 'recibo-costo-' + i;
+            return (
+              <div key={fila.localId} className="recibo-papel-conceptos recibo-papel-fila" role="group" aria-label={'Concepto ' + (i + 1)}>
+                <div className="recibo-papel-concepto">
+                  <label htmlFor={idConcepto} className="recibo-papel-etiqueta-movil">Concepto {i + 1}</label>
+                  <div className="flex min-w-0 items-center gap-1">
+                    <div className="min-w-0 flex-1">
+                      <BuscadorRecibo id={idConcepto} etiqueta={'Concepto ' + (i + 1)}
+                        placeholder="Buscar concepto…" valor={elegido ?? ''} textoSeleccionado={fila.concepto}
+                        opciones={opcionesConceptos} limite={30} disabled={guardando}
+                        onChange={valor => selectConcepto(fila.localId, valor)} />
+                    </div>
+                    {isAdmin && (
+                      <button type="button" aria-label="Nuevo concepto del catálogo" title="Nuevo concepto del catálogo"
+                        className="ui-boton ui-boton-secundario shrink-0 !min-h-8 !p-1.5 !text-blue-700"
+                        disabled={guardando}
+                        onClick={() => { setAddConceptoRowId(fila.localId); setNewConceptoName(''); setShowAddConceptoModal(true); }}>
+                        <Plus size={14} aria-hidden="true" />
+                      </button>
                     )}
                   </div>
-                ))}
-                {filteredAlumnos.length === 0 && (
-                  <div className="p-3 text-sm text-[#8e8e93] text-center italic">No se encontraron coincidencias</div>
-                )}
-                {filteredAlumnos.length >= 50 && (
-                  <div className="p-2 text-xs text-center text-[#8e8e93] bg-[#eef2ff] font-semibold border-t">Sigue escribiendo para ver más...</div>
-                )}
-              </div>
-            )}
-          </div>
-          <div className="md:w-1/6 p-2 bg-gray-200 font-bold flex items-center justify-center text-sm text-center border-r border-gray-900">FECHA DE PAGO</div>
-          <div className="md:w-1/6 p-2 flex items-center justify-center">
-            <input 
-              type="date" 
-              value={fechaPago} 
-              onChange={(e) => setFechaPago(e.target.value)}
-              className="w-full text-center bg-blue-50 border border-blue-200 rounded p-1 text-sm font-semibold outline-none" 
-            />
-          </div>
-        </div>
-
-        {/* Fila 3: Licenciatura y Grado */}
-        <div className="flex flex-col md:flex-row border-b border-gray-900">
-          <div className="md:w-1/6 p-2 bg-gray-200 font-bold flex flex-col items-center justify-center text-xs text-center border-b md:border-b-0 border-r border-gray-900">
-            <span>ALUMNO (A)</span>
-            <span>DEL</span>
-          </div>
-          <div className="md:w-1/3 p-2 flex items-center justify-center border-r border-gray-900 font-semibold text-[#45515e]">
-             {alumnoData ? `${alumnoData.grado_actual || ''}` : ''}
-          </div>
-          <div className="md:w-1/6 p-2 bg-gray-200 font-bold flex flex-col items-center justify-center text-xs text-center border-r border-gray-900">
-            <span>DE LA</span>
-            <span>LICENCIATURA/ESPECIALIDAD EN</span>
-          </div>
-          <div className="md:w-1/3 p-2 flex items-center justify-center font-bold text-[#222222]">
-            {alumnoData?.licenciatura || ''}
-          </div>
-        </div>
-
-        {/* Fila 4: Turno */}
-        <div className="flex border-b border-gray-900">
-          <div className="w-1/6 p-2 bg-gray-200 font-bold flex items-center justify-center text-sm border-r border-gray-900">TURNO</div>
-          <div className="w-5/6 p-2 flex items-center justify-center font-semibold text-[#45515e]">
-             {alumnoData?.turno || ''}
-          </div>
-        </div>
-
-        {/* Cabecera Tabla Conceptos */}
-        <div className="flex border-b border-gray-900 bg-gray-200 font-bold text-xs md:text-sm text-center">
-          <div className="w-1/12 p-2 border-r border-gray-900 flex items-center justify-center">CANTIDAD</div>
-          <div className="w-4/12 p-2 border-r border-gray-900 flex items-center justify-center">CONCEPTO</div>
-          <div className="w-2/12 p-2 border-r border-gray-900 flex items-center justify-center">COSTO UNIT.</div>
-          <div className="w-2/12 p-2 border-r border-gray-900 flex items-center justify-center">TOTAL</div>
-          <div className="w-1/12 p-2 border-r border-gray-900 flex items-center justify-center"><Trash2 size={16} /></div>
-        </div>
-
-        {/* Filas de Conceptos */}
-        {filas.map((fila, i) => (
-          <div key={fila.localId} className="flex border-b border-gray-900 text-sm">
-            <div className="w-1/12 p-1 border-r border-gray-900 flex items-center justify-center">
-              <input 
-                type="number" 
-                min="1"
-                value={fila.cantidad} 
-                onChange={(e) => updateFila(fila.localId, 'cantidad', e.target.value ? parseInt(e.target.value) : '')}
-                className="w-full text-center bg-transparent outline-none" 
-              />
-            </div>
-            <div className="w-4/12 p-1 border-r border-gray-900 flex items-center gap-1">
-              {/* Searchable concept autocomplete */}
-              <div className="relative flex-1 min-w-0">
-                <input
-                  type="text"
-                  className="w-full bg-transparent outline-none text-sm truncate"
-                  placeholder="Buscar concepto..."
-                  value={fila.searchConceptoTerm}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setFilas(prev => prev.map(f => f.localId === fila.localId
-                      ? { ...f, searchConceptoTerm: val, showConceptoSuggestions: true, concepto: val ? f.concepto : '', indice_concepto_plan: val ? f.indice_concepto_plan : null, plan_id: val ? f.plan_id : undefined }
-                      : f));
-                  }}
-                  onFocus={() => setFilas(prev => prev.map(f => f.localId === fila.localId ? { ...f, showConceptoSuggestions: true } : f))}
-                  onBlur={() => setTimeout(() => setFilas(prev => prev.map(f => f.localId === fila.localId ? { ...f, showConceptoSuggestions: false } : f)), 200)}
-                />
-                {fila.showConceptoSuggestions && (
-                  <div className="absolute top-full left-0 w-72 z-20 bg-white border border-gray-300 shadow-xl rounded-[8px] max-h-56 overflow-y-auto">
-                    {opcionesConceptos
-                      .filter(op => !fila.searchConceptoTerm || op.label.toLowerCase().includes(fila.searchConceptoTerm.toLowerCase()))
-                      .slice(0, 30)
-                      .map(op => (
-                        <div
-                          key={op.value}
-                          className={`px-3 py-2 text-xs cursor-pointer hover:bg-[rgba(0,0,0,0.03)] border-b border-[#f2f3f5] ${
-                            op.value.startsWith('PLAN_') ? 'text-[#1456f0] font-semibold' : 'text-[#222222]'
-                          }`}
-                          onMouseDown={(e) => { e.preventDefault(); selectConcepto(fila.localId, op.value); }}
-                        >
-                          {op.label}
-                        </div>
-                      ))
-                    }
-                    {opcionesConceptos.filter(op => !fila.searchConceptoTerm || op.label.toLowerCase().includes(fila.searchConceptoTerm.toLowerCase())).length === 0 && (
-                      <div className="px-3 py-2 text-xs text-[#8e8e93] italic">Sin resultados</div>
-                    )}
-                  </div>
-                )}
-              </div>
-              {/* Admin-only: quick add concept */}
-              {isAdmin && (
-                <button
-                  type="button"
-                  title="Agregar nuevo concepto al catálogo"
-                  onClick={() => { setAddConceptoRowId(fila.localId); setNewConceptoName(''); setShowAddConceptoModal(true); }}
-                  className="text-blue-600 hover:text-blue-800 hover:bg-blue-100 rounded p-1 transition-colors shrink-0 border border-blue-200"
-                >
-                  <Plus size={13} />
-                </button>
-              )}
-            </div>
-            <div className="w-2/12 p-1 border-r border-gray-900 flex items-center justify-center relative">
-              <span className="absolute left-2 text-[#8e8e93]">$</span>
-              <input 
-                type="number" 
-                min="0"
-                step="0.01"
-                value={fila.costo_unitario} 
-                onChange={(e) => updateFila(fila.localId, 'costo_unitario', e.target.value ? parseFloat(e.target.value) : '')}
-                className="w-full text-right pr-2 bg-transparent outline-none pl-6" 
-              />
-            </div>
-            <div className="w-2/12 p-2 border-r border-gray-900 flex items-center justify-end font-semibold">
-              ${((Number(fila.cantidad) || 0) * (Number(fila.costo_unitario) || 0)).toFixed(2)}
-            </div>
-            <div className="w-1/12 p-1 flex items-center justify-center">
-              <button 
-                onClick={() => eliminarFila(fila.localId)} 
-                className="text-red-500 hover:bg-red-50 p-1 rounded transition-colors disabled:opacity-30"
-                disabled={filas.length === 1}
-              >
-                <Trash2 size={16} />
-              </button>
-            </div>
-          </div>
-        ))}
-
-        {/* Botón Agregar Fila */}
-        <div className="flex border-b border-gray-900">
-           <div className="w-full p-0">
-             <button 
-               onClick={agregarFila}
-               className="w-full py-2 bg-[#eef2ff] hover:bg-gray-100 flex items-center justify-center gap-2 text-sm font-semibold text-blue-600 transition-colors"
-             >
-               <Plus size={16} /> Agregar Fila
-             </button>
-           </div>
-        </div>
-
-        {/* Fila Final (Firma y Totales + Metodos) */}
-        <div className="flex flex-col md:flex-row">
-          
-          <div className="flex flex-col w-full md:w-1/2 border-r border-gray-900 md:order-1 order-2">
-             <div className="h-full min-h-[80px] flex items-end justify-center p-2 text-sm font-bold pb-2">
-                 FIRMA CAJERO
-             </div>
-          </div>
-
-          <div className="w-full md:w-1/2 flex flex-col md:order-2 order-1 border-b md:border-b-0 border-gray-900">
-            <div className="flex border-b border-gray-900 bg-[#f2f3f5]">
-              <div className="w-1/2 p-2 bg-gray-200 font-bold flex items-center justify-center text-sm border-r border-gray-900 text-center">SUBTOTAL</div>
-              <div className="w-1/2 p-2 flex items-center justify-end font-bold text-lg text-[#222222]">
-                 ${totales.toFixed(2)}
-              </div>
-            </div>
-
-            {alumnoData && (alumnoData.saldo_a_favor || 0) > 0 && (
-              <div className="flex border-b border-gray-900 bg-emerald-50/30">
-                <div 
-                  className="w-1/2 p-2 flex items-center justify-between border-r border-gray-900 cursor-pointer hover:bg-emerald-50 transition-colors px-4" 
-                  onClick={() => setUsarMonedero(!usarMonedero)}
-                >
-                  <div className="flex flex-col">
-                    <span className="text-xs font-black text-emerald-700 leading-tight tracking-wide">USAR MONEDERO</span>
-                    <span className="text-[10px] text-emerald-600/80 font-bold">Disp: ${(alumnoData.saldo_a_favor || 0).toFixed(2)}</span>
-                  </div>
-                  <div className={`w-9 h-5 rounded-full transition-colors relative flex-shrink-0 shadow-inner ${usarMonedero ? 'bg-emerald-500' : 'bg-gray-300'}`}>
-                    <div className={`w-3.5 h-3.5 rounded-full bg-white absolute top-0.5 shadow-[var(--shadow-subtle)] transition-all ${usarMonedero ? 'left-5' : 'left-0.5'}`} />
+                </div>
+                <div className="recibo-papel-cantidad">
+                  <label htmlFor={idCantidad} className="recibo-papel-etiqueta-movil">Cantidad<span className="sr-only"> del concepto {i + 1}</span></label>
+                  <input type="number" id={idCantidad} className="ui-campo w-full text-center tabular-nums" min="1"
+                    value={fila.cantidad} disabled={guardando}
+                    onChange={e => updateFila(fila.localId, 'cantidad', e.target.value ? parseInt(e.target.value) : '')} />
+                </div>
+                <div className="recibo-papel-costo">
+                  <label htmlFor={idCosto} className="recibo-papel-etiqueta-movil">Costo unitario<span className="sr-only"> del concepto {i + 1}</span></label>
+                  <div className="flex min-w-0 items-center gap-1">
+                    <span className="text-sm text-slate-600" aria-hidden="true">$</span>
+                    <input type="number" id={idCosto} className="ui-campo w-full tabular-nums" min="0" step="0.01"
+                      value={fila.costo_unitario} disabled={guardando}
+                      onChange={e => updateFila(fila.localId, 'costo_unitario', e.target.value ? parseFloat(e.target.value) : '')} />
                   </div>
                 </div>
-                <div className="w-1/2 p-2 flex items-center justify-end font-bold text-lg text-emerald-600">
-                   {usarMonedero ? `-$${Math.min(alumnoData.saldo_a_favor || 0, totales).toFixed(2)}` : '$0.00'}
+                <div className="recibo-papel-importe text-right text-sm font-semibold tabular-nums">
+                  <span className="recibo-papel-etiqueta-movil">Total</span>
+                  <span>{monedaRecibo((Number(fila.cantidad) || 0) * (Number(fila.costo_unitario) || 0))}</span>
+                </div>
+                <div className="recibo-papel-quitar flex justify-center">
+                  <button type="button" onClick={() => eliminarFila(fila.localId)}
+                    className="ui-boton ui-boton-discreto !min-h-8 !p-1.5 !text-red-700 disabled:!text-red-300"
+                    aria-label={'Quitar concepto ' + (i + 1)} title="Quitar concepto" disabled={guardando || filas.length === 1}>
+                    <Trash2 size={15} aria-hidden="true" />
+                  </button>
                 </div>
               </div>
-            )}
+            );
+          })}
+          <button type="button" onClick={agregarFila} disabled={guardando}
+            className="ui-boton ui-boton-discreto w-full !min-h-9 !rounded-none border-b border-slate-800 bg-indigo-50 !text-blue-700 hover:!bg-indigo-100">
+            <Plus size={16} aria-hidden="true" /> Agregar fila
+          </button>
+        </section>
 
-            <div className="flex border-b border-gray-900 bg-emerald-50">
-              <div className="w-1/2 p-2 bg-emerald-200/50 font-black flex items-center justify-center text-sm border-r border-gray-900 text-center tracking-wide text-emerald-900">
-                TOTAL A PAGAR
-              </div>
-              <div className="w-1/2 p-2 flex items-center justify-end font-black text-xl text-emerald-700">
-                 ${(totales - (usarMonedero ? Math.min(alumnoData?.saldo_a_favor || 0, totales) : 0)).toFixed(2)}
-              </div>
+        <div className="recibo-papel-pie">
+          <div className="recibo-papel-firma">Firma cajero</div>
+          <div className="min-w-0">
+            <div className="recibo-papel-dato">
+              <span className="recibo-papel-etiqueta">Subtotal</span>
+              <span className="recibo-papel-total bg-[#f2f3f5]">{monedaRecibo(totales)}</span>
             </div>
-
-            <div className="flex border-b border-gray-900">
-                <div className="w-1/2 p-2 bg-gray-200 font-bold flex items-center justify-center text-xs text-center border-r border-gray-900">FORMA DE PAGO</div>
-                <div className="w-1/2 p-2 flex items-center justify-center">
-                   <select 
-                      value={formaPago} 
-                      onChange={(e) => setFormaPago(e.target.value)}
-                      className="w-full text-xs font-semibold bg-[#f2f3f5] p-1 outline-none border border-gray-300 rounded disabled:opacity-50"
-                      disabled={(totales - (usarMonedero ? Math.min(alumnoData?.saldo_a_favor || 0, totales) : 0)) === 0}
-                    >
-                     {FORMAS_PAGO.map(fp => <option key={fp} value={fp}>{fp}</option>)}
-                   </select>
-                </div>
+            {saldoDisponible > 0 && <label className="flex min-h-9 flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-3 py-2 text-xs font-semibold">
+              <span className="inline-flex items-center gap-2">
+                <input type="checkbox" className="size-4 shrink-0 accent-blue-700" checked={usarMonedero}
+                  onChange={e => setUsarMonedero(e.target.checked)} disabled={guardando} />
+                Usar monedero ({monedaRecibo(saldoDisponible)} disponible)
+              </span>
+              {monedero > 0 && <span>−{monedaRecibo(monedero)}</span>}
+            </label>}
+            <div className="recibo-papel-dato bg-emerald-50 text-emerald-950">
+              <span className="recibo-papel-etiqueta !bg-emerald-100">Total a pagar</span>
+              <span className="recibo-papel-total text-xl font-extrabold text-emerald-800" aria-live="polite">{monedaRecibo(totalCaja)}</span>
             </div>
-
-            <div className="flex border-b md:border-b-0 border-gray-900">
-                <div className="w-1/2 p-2 bg-gray-200 font-bold flex items-center justify-center text-xs text-center border-r border-gray-900">BANCO</div>
-                <div className="w-1/2 p-2 flex items-center justify-center">
-                   <select 
-                      value={banco} 
-                      onChange={(e) => setBanco(e.target.value)}
-                      className="w-full text-xs font-semibold bg-[#f2f3f5] p-1 outline-none border border-gray-300 rounded disabled:opacity-50"
-                      disabled={formaPago === 'Efectivo' || (totales - (usarMonedero ? Math.min(alumnoData?.saldo_a_favor || 0, totales) : 0)) === 0}
-                    >
-                     {BANCOS.map(b => <option key={b} value={b}>{b}</option>)}
-                   </select>
-                </div>
-            </div>
-
-            {/* Toggle Requiere Factura */}
-            <div className="flex border-t-2 border-gray-900 bg-[#f2f3f5]">
-              <div
-                className="w-full p-2.5 flex items-center justify-between cursor-pointer hover:bg-gray-100 transition-colors px-4 group"
-                onClick={() => setRequiereFactura(!requiereFactura)}
-              >
-                <div className="flex flex-col">
-                  <span className="text-xs font-black text-[#222222] leading-tight tracking-wide group-hover:text-amber-700 transition-colors">¿REQUIERE FACTURA?</span>
-                  <span className="text-[10px] text-[#8e8e93] font-bold">Marcar para el área de Contabilidad</span>
-                </div>
-                <div className={`w-10 h-5 rounded-full transition-colors relative flex-shrink-0 shadow-inner ${requiereFactura ? 'bg-amber-500' : 'bg-gray-300'}`}>
-                  <div className={`w-3.5 h-3.5 rounded-full bg-white absolute top-0.5 shadow-[var(--shadow-subtle)] transition-all ${requiereFactura ? 'left-6' : 'left-1'}`} />
-                </div>
+            <div className="recibo-papel-dato">
+              <label className="recibo-papel-etiqueta" htmlFor="recibo-forma">Forma de pago</label>
+              <div className="min-w-0 p-1.5">
+                <select id="recibo-forma" className="ui-campo recibo-selector-nativo w-full" value={formaPago}
+                  onChange={e => setFormaPago(e.target.value)} disabled={guardando || totalCaja === 0}>
+                  {FORMAS_PAGO.map(forma => <option key={forma} value={forma}>{forma}</option>)}
+                </select>
               </div>
             </div>
+            <div className="recibo-papel-dato">
+              <label className="recibo-papel-etiqueta" htmlFor="recibo-banco">Banco</label>
+              <div className="min-w-0 p-1.5">
+                <select id="recibo-banco" className="ui-campo recibo-selector-nativo w-full" value={banco} onChange={e => setBanco(e.target.value)}
+                  disabled={guardando || formaPago === 'Efectivo' || totalCaja === 0}>
+                  {BANCOS.map(opcion => <option key={opcion} value={opcion}>{opcion}</option>)}
+                </select>
+              </div>
+            </div>
+            <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 bg-[#f2f3f5] px-4 py-2">
+              <span className="text-xs font-bold">
+                <span className="uppercase">¿Requiere factura?</span>
+                <span className="block font-medium text-slate-600">Marcar para el área de Contabilidad</span>
+              </span>
+              <input type="checkbox" className="peer sr-only" checked={requiereFactura}
+                onChange={e => setRequiereFactura(e.target.checked)} disabled={guardando} />
+              <span aria-hidden="true" className="relative h-5 w-10 shrink-0 rounded-full bg-slate-400 after:absolute after:top-0.5 after:left-0.5 after:size-4 after:rounded-full after:bg-white peer-checked:bg-amber-700 peer-checked:after:translate-x-5 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-700 peer-disabled:opacity-60" />
+            </label>
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* ---- Print Receipt Modal ---- */}
-      {reciboGuardado && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[100] p-4">
-          <div className="bg-white rounded-[20px] shadow-[var(--shadow-brand)] w-full max-w-4xl max-h-[95vh] flex flex-col overflow-hidden">
-            {/* Modal header */}
-            <div className="flex items-center justify-between p-5 border-b border-[#f2f3f5] bg-emerald-50">
-              <div className="flex items-center gap-3">
-                <div className="bg-emerald-100 p-2 rounded-full">
-                  <Printer className="text-emerald-600" size={22} />
-                </div>
-                <div>
-                  <h2 className="text-lg font-bold text-[#222222]">Recibo R-{reciboGuardado.recibo.folio} guardado</h2>
-                  <p className="text-xs text-emerald-700 font-medium">El pago fue registrado correctamente. Puedes imprimir el comprobante o cerrar.</p>
-                </div>
-              </div>
-              <button onClick={handleCerrarModal} className="p-2 hover:bg-gray-100 rounded-full text-[#8e8e93] hover:text-[#45515e] transition-colors">
-                <X size={20} />
-              </button>
-            </div>
-            {/* Receipt preview — wrapped for modal scroll; print-receipt class used by @media print */}
-            <div className="flex-1 overflow-auto bg-gray-100 p-4 flex justify-center">
-              <div style={{ transform: 'scale(0.82)', transformOrigin: 'top center', marginBottom: '-160px' }}>
-                <div ref={printRef} className="print-receipt">
-                  <ReciboPlantillaPDF
-                    recibo={reciboGuardado.recibo}
-                    detalles={reciboGuardado.detalles}
-                    alumno={reciboGuardado.alumno}
-                    logoUrl={appConfig?.logoUrl}
-                    licenciaturasMetadata={catalogos?.licenciaturasMetadata}
-                  />
-                </div>
-              </div>
-            </div>
-            {/* Modal footer */}
-            <div className="p-4 border-t border-[#f2f3f5] flex justify-between items-center bg-white gap-3">
-              <button
-                onClick={handleCerrarModal}
-                className="px-5 py-2.5 border border-gray-300 rounded-[13px] font-semibold text-[#45515e] hover:bg-[#f2f3f5] transition-colors text-sm"
-              >
-                Nuevo Pago
-              </button>
-              <div className="flex gap-2">
-                <button
-                  onClick={handleDescargarPDF}
-                  disabled={generandoPDF}
-                  title="Descarga el recibo directamente como archivo PDF"
-                  className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white rounded-[13px] font-bold transition-colors shadow-[var(--shadow-subtle)] text-sm"
-                >
-                  {generandoPDF ? <><Loader2 size={17} className="animate-spin" /> Generando...</> : <><FileDown size={17} /> Descargar PDF</>}
-                </button>
-                <button
-                  onClick={handleImprimir}
-                  disabled={generandoPDF}
-                  className="flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white rounded-[13px] font-bold transition-colors shadow-[var(--shadow-subtle)] text-sm"
-                >
-                  <Printer size={17} /> Imprimir
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {showAddConceptoModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-[13px] shadow-xl w-full max-w-sm overflow-hidden">
-            <div className="flex justify-between items-center p-5 border-b border-[#f2f3f5]">
-              <div>
-                <h3 className="text-base font-bold text-[#222222]">Nuevo Concepto</h3>
-                <p className="text-xs text-[#8e8e93] mt-0.5">Se guardará en el catálogo global de conceptos</p>
-              </div>
-              <button onClick={() => setShowAddConceptoModal(false)} className="text-[#8e8e93] hover:text-[#45515e]">
-                ✕
-              </button>
-            </div>
-            <div className="p-5">
-              <label className="block text-sm font-medium text-[#45515e] mb-2">Nombre del concepto</label>
-              <input
-                type="text"
-                autoFocus
-                className="w-full border border-gray-300 rounded-[8px] p-3 outline-none focus:ring-2 focus:ring-[#3b82f6] uppercase"
-                placeholder="Ej. TITULACIÓN"
-                value={newConceptoName}
-                onChange={(e) => setNewConceptoName(e.target.value.toUpperCase())}
-                onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
-              />
-            </div>
-            <div className="p-5 bg-[#f2f3f5] border-t border-[#f2f3f5] flex justify-end gap-3">
-              <button
-                onClick={() => setShowAddConceptoModal(false)}
-                className="px-4 py-2 text-[#45515e] hover:bg-gray-200 rounded-[8px] font-medium transition-colors"
-              >Cancelar</button>
-              <button
-                disabled={!newConceptoName.trim() || savingConcepto}
-                onClick={async () => {
-                  const name = newConceptoName.trim();
-                  if (!name) return;
-                  setSavingConcepto(true);
-                  const newItem: CatalogoItem = {
-                    id: crypto.randomUUID(),
-                    tipo: 'concepto',
-                    valor: name,
-                    orden: 999,
-                    activo: true,
-                  };
-                  const res = await catalogosService.saveCatalogoItem(newItem);
-                  if (res.success) {
-                    setCatalogoItems([...catalogoItems.filter(c => c.id !== newItem.id), newItem as CatalogoItem]);
-                    setShowAddConceptoModal(false);
-                    selectConcepto(addConceptoRowId, `CAT_${newConceptoName.toUpperCase().trim()}`);
-                  } else {
-                    toast.error('Error al guardar concepto: ' + res.error?.message);
-                  }
-                  setSavingConcepto(false);
-                  setShowAddConceptoModal(false);
-                }}
-                className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-[8px] font-semibold transition-colors flex items-center gap-2 disabled:opacity-40"
-              >
-                {savingConcepto ? 'Guardando...' : <><Plus size={15} /> Guardar Concepto</>}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      <div className="flex justify-end mt-4">
-        <button 
-          onClick={guardar}
-          disabled={guardando}
-          className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-3 rounded-[13px] font-bold transition-colors shadow-[var(--shadow-subtle)] disabled:opacity-50"
-        >
-          {guardando ? (
-            <span className="animate-pulse">Guardando...</span>
-          ) : (
-            <><Save size={20} /> Guardar Recibo</>
-          )}
+      <footer className="mt-8 flex justify-end">
+        <button type="button" onClick={guardar} disabled={guardando || Boolean(reciboGuardado)}
+          className="ui-boton !rounded-xl !px-8 !py-3 !font-bold bg-emerald-700 text-white hover:bg-emerald-800">
+          {guardando ? 'Guardando…' : <><Save size={18} aria-hidden="true" /> Guardar recibo</>}
         </button>
-      </div>
+      </footer>
+
+      {reciboGuardado && <ModalConfirmacion isOpen wide type="info"
+        title={'Recibo R-' + reciboGuardado.recibo.folio + ' guardado'}
+        onCancel={handleCerrarModal} cancelText="Nuevo pago"
+        onConfirm={handleImprimir} confirmText="Imprimir" busy={generandoPDF}
+        message={<div className="min-w-0 space-y-3">
+          <p>El pago quedó registrado. Puedes descargar o imprimir el comprobante.</p>
+          <button type="button" className="ui-boton ui-boton-secundario" onClick={handleDescargarPDF} disabled={generandoPDF}>
+            {generandoPDF ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <FileDown size={16} aria-hidden="true" />}
+            {generandoPDF ? 'Generando…' : 'Descargar PDF'}
+          </button>
+          <details className="rounded-lg border border-[var(--ui-borde)] text-left">
+            <summary className="cursor-pointer p-3 font-semibold">Vista previa del comprobante</summary>
+            <div className="max-h-[45dvh] overflow-auto border-t border-[var(--ui-borde)] bg-[var(--ui-suave)]" role="region" aria-label="Vista previa del recibo" tabIndex={0}>
+              <ReciboPlantillaPDF ref={printRef}
+                recibo={reciboGuardado.recibo} detalles={reciboGuardado.detalles} alumno={reciboGuardado.alumno}
+                logoUrl={appConfig?.logoUrl} licenciaturasMetadata={catalogos?.licenciaturasMetadata} />
+            </div>
+          </details>
+        </div>} />}
+
+      <ModalConfirmacion isOpen={showAddConceptoModal} type="info" title="Nuevo concepto"
+        message={<div className="space-y-2 text-left">
+          <p>El concepto quedará disponible en el catálogo general.</p>
+          <label htmlFor="nuevo-concepto-recibo" className={ETIQUETA}>Nombre del concepto</label>
+          <input type="text" id="nuevo-concepto-recibo" className="ui-campo w-full uppercase" placeholder="Ej. Titulación"
+            value={newConceptoName} onChange={e => setNewConceptoName(e.target.value.toUpperCase())} />
+        </div>}
+        confirmText="Guardar concepto" confirmDisabled={!newConceptoName.trim()}
+        onCancel={() => setShowAddConceptoModal(false)} onConfirm={guardarConcepto} />
 
       <ModalConfirmacion isOpen={cicloPendienteId !== null} title="Cambiar ciclo del recibo"
         message="Se descartarán los conceptos capturados para este recibo antes de cambiar de ciclo."
@@ -614,7 +355,7 @@ export default function RegistrarPago({ initialAlumnoId, initialConceptIndex, in
         onConfirm={() => {
           if (cicloPendienteId !== null) {
             setFilas([{ localId: Date.now().toString(), cantidad: 1, concepto: '', costo_unitario: '',
-              indice_concepto_plan: null, searchConceptoTerm: '', showConceptoSuggestions: false }]);
+              indice_concepto_plan: null }]);
             setCicloModuloId(cicloPendienteId);
           }
           setCicloPendienteId(null);

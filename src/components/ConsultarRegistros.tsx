@@ -1,8 +1,11 @@
 import DestinosRecibo from './recibos/DestinosRecibo';
+import './recibos/recibosUI.css';
+import SeleccionVisible from './ui/SeleccionVisible';
 import React, { useState, useEffect, useRef } from 'react';
 import toast from 'react-hot-toast';
-import { Search, Eye, XCircle, Receipt, RefreshCw, Printer, Loader2, Upload, Download, AlertCircle, Filter, CheckSquare, Trash2, Archive, FileText, ArrowLeft } from 'lucide-react';
-import { downloadElementAsPDF, generatePDFBlob } from '../lib/printUtils';
+import { Eye, XCircle, RefreshCw, Printer, Loader2, Upload, Download, AlertCircle, Filter, Pencil, Trash2, Archive, FileText, ArrowLeft } from 'lucide-react';
+import Buscador from './ui/Buscador';
+import { descargarReciboPdf, generarReciboPdfBlob } from '../lib/printUtils';
 import JSZip from 'jszip';
 import ReciboPlantillaPDF from './ReciboPlantillaPDF';
 import LoadingSkeleton from './LoadingSkeleton';
@@ -35,6 +38,7 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
   }, [initialSearchTerm, setCicloConsultaId]);
   const [reciboSeleccionado, setReciboSeleccionado] = useState<(Recibo & { recibos_detalles: ReciboDetalle[] }) | null>(null);
   const printRef = useRef<HTMLDivElement>(null);
+  const tituloReciboRef = useRef<HTMLHeadingElement>(null);
   const exportRefs = useRef<{ [key: string]: HTMLDivElement | null }>({});
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
   const [importarVisible, setImportarVisible] = useState(false);
@@ -86,7 +90,7 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
   };
 
   const handleSelectAllFilters = (ids: string[]) => {
-    if (selectedReceiptIds.size === ids.length && ids.length > 0) {
+    if (selectedReceiptIds.size === ids.length && ids.every(id => selectedReceiptIds.has(id))) {
       setSelectedReceiptIds(new Set());
     } else {
       setSelectedReceiptIds(new Set(ids));
@@ -156,7 +160,7 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
        const el = exportRefs.current[r.id];
        if (el) {
           try {
-             const blob = await generatePDFBlob(el);
+             const blob = await generarReciboPdfBlob(el);
              const safeName = r.nombre_alumno.replace(/[^a-zA-Z0-9]/g, '_');
              zip.file(`Recibo_${r.folio}_${safeName}.pdf`, blob);
           } catch (err) {
@@ -469,12 +473,27 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
     downloadCSV(csvContent, `recibos_historial.csv`);
   };
 
+  useEffect(() => {
+    if (reciboSeleccionado?.id) tituloReciboRef.current?.focus({ preventScroll: true });
+  }, [reciboSeleccionado?.id]);
+
+  const cerrarDetalle = () => {
+    const id = reciboSeleccionado?.id;
+    setReciboSeleccionado(null);
+    if (id) requestAnimationFrame(() => document.getElementById('abrir-recibo-' + id)?.focus({ preventScroll: true }));
+  };
+
+  const actualizarReciboEnVista = (id: string, cambios: Partial<Recibo>) => {
+    setRecibos(prev => prev.map(recibo => recibo.id === id ? { ...recibo, ...cambios } : recibo));
+    setReciboSeleccionado(prev => prev?.id === id ? { ...prev, ...cambios } : prev);
+  };
+
   const handleImprimir = async () => {
     if (!printRef.current || !reciboSeleccionado) return;
     setIsGeneratingPDF(true);
     try {
       const fileName = `Recibo_${reciboSeleccionado.folio}_${reciboSeleccionado.nombre_alumno.replace(/\s+/g, '_')}.pdf`;
-      await downloadElementAsPDF(printRef.current, fileName);
+      await descargarReciboPdf(printRef.current, fileName);
     } catch (err) {
       console.error('Error generando PDF', err);
       toast.error('Error generando PDF');
@@ -693,51 +712,52 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
   const paginatedRecibos = recibosFiltrados.slice(startIndex, endIndex);
 
   return (
-    <div className="flex h-full min-h-[600px] relative overflow-hidden">
+    <div className="relative flex h-[min(48rem,85dvh)] min-w-0 overflow-hidden text-[var(--ui-texto)]">
       
       {/* Lista lateral — en móvil ocupa el 100% y se oculta si hay recibo seleccionado */}
       <div className={`
-        flex flex-col transition-all duration-300
-        w-full md:w-[400px] shrink-0
-        absolute md:relative inset-0
-        ${reciboSeleccionado ? '-translate-x-full md:translate-x-0' : 'translate-x-0'}
+        flex flex-col
+        w-full min-w-0 lg:w-[400px] shrink-0
+        absolute lg:relative inset-0
+        ${reciboSeleccionado ? 'invisible lg:visible' : 'visible'}
         border-r border-[#e5e7eb] dark:border-gray-800 bg-[#f2f3f5] dark:bg-gray-900
         z-10
       `}>
         <div className="p-3 border-b border-[#e5e7eb] dark:border-gray-800 bg-white dark:bg-gray-900 flex flex-col gap-2">
-          {/* Fila 1: título + botones de acción */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-bold text-[#45515e] dark:text-gray-200 text-sm shrink-0">Historial</h2>
-            <div className="flex gap-1 items-center flex-wrap justify-end">
-              <button onClick={() => setShowFilters(!showFilters)} className={`px-2 py-1.5 rounded-[8px] transition-colors border text-xs font-bold flex items-center gap-1 ${showFilters ? 'bg-indigo-50 dark:bg-indigo-900/40 border-indigo-200 dark:border-indigo-700 text-[#1456f0] dark:text-indigo-300' : 'bg-white dark:bg-[#1c2228] border-[#e5e7eb] dark:border-[rgba(255,255,255,0.08)] text-[#45515e] dark:text-gray-300 hover:bg-[#f2f3f5] dark:hover:bg-gray-700'}`} title="Filtros Avanzados">
-                <Filter size={13} className="shrink-0" />
-                <span className="hidden sm:inline text-xs">Filtros</span>
+          <div className="space-y-2">
+            <h2 className="text-sm font-bold text-[var(--ui-texto)]">Historial</h2>
+            <div className="recibos-herramientas flex flex-wrap items-center gap-1">
+              <button onClick={() => setShowFilters(!showFilters)} className="ui-boton ui-boton-secundario recibos-accion-historial" aria-expanded={showFilters} aria-controls="filtros-historial-recibos">
+                <Filter size={13} className="shrink-0" aria-hidden="true" />
+                <span className="text-xs">Filtros</span>
               </button>
               <button
                 onClick={() => setFilterFactura(!filterFactura)}
-                className={`px-2 py-1.5 rounded-[8px] transition-colors border text-xs font-bold flex items-center gap-1 ${filterFactura ? 'bg-amber-100 dark:bg-amber-900/40 border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-300' : 'bg-white dark:bg-[#1c2228] border-[#e5e7eb] dark:border-[rgba(255,255,255,0.08)] text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-900/20'}`}
-                title="Mostrar solo Pendientes de Factura"
+                className="ui-boton ui-boton-secundario recibos-accion-historial !text-amber-800 dark:!text-amber-300"
+                aria-pressed={filterFactura} aria-label="Solo facturas pendientes"
               >
                 <FileText size={13} className="shrink-0" />
-                <span className="hidden sm:inline text-xs">Facturas</span>
+                <span className="text-xs">Facturas</span>
               </button>
               {currentUser?.rol !== 'CAJERO' && (
                 <>
                   <button
                     onClick={() => setImportarVisible(true)}
-                    className="flex items-center gap-1 text-blue-600 dark:text-blue-400 hover:bg-[rgba(0,0,0,0.03)] dark:hover:bg-blue-900/30 px-2 py-1.5 rounded-[8px] transition-colors border border-blue-200 dark:border-blue-800 text-xs font-bold bg-white dark:bg-[#1c2228]"
-                    title="Importar desde CSV"
+                    className="ui-boton ui-boton-secundario recibos-accion-historial !border-blue-300 !text-blue-700 dark:!border-blue-800 dark:!text-blue-400"
+                    aria-label="Importar CSV"
+                    title="Importar CSV"
                   >
                     <Upload size={13} className="shrink-0" />
-                    <span className="hidden sm:inline text-xs">Importar</span>
+                    <span className="text-xs">Importar</span>
                   </button>
                   <button
                     onClick={handleExportCSV}
-                    className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-900/30 px-2 py-1.5 rounded-[8px] transition-colors border border-emerald-200 dark:border-emerald-800 text-xs font-bold bg-white dark:bg-[#1c2228]"
-                    title="Exportar a Excel"
+                    className="ui-boton ui-boton-secundario recibos-accion-historial !border-emerald-300 !text-emerald-700 dark:!border-emerald-800 dark:!text-emerald-400"
+                    aria-label="Exportar CSV"
+                    title="Exportar CSV"
                   >
                     <Download size={13} className="shrink-0" />
-                    <span className="hidden sm:inline text-xs">Exportar</span>
+                    <span className="text-xs">Exportar</span>
                   </button>
                 </>
               )}
@@ -756,48 +776,40 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
               setSelectedReceiptIds(new Set());
               setReciboSeleccionado(null);
             }}
-            className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+            className="ui-campo w-full font-semibold !min-h-9 dark:!bg-slate-800">
             <option value="">Todos los ciclos</option>
             {[...ciclos].sort((a, b) => b.nombre.localeCompare(a.nombre, 'es-MX')
               || (a.tipo_periodo || '').localeCompare(b.tipo_periodo || '', 'es-MX')).map(ciclo =>
               <option key={ciclo.id} value={ciclo.id}>{ciclo.nombre} · {ciclo.tipo_periodo}</option>)}
           </select>
-          <div className="relative">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#8e8e93] dark:text-[#8e8e93]" size={15} />
-            <input
-              type="text"
-              placeholder="Buscar por folio, nombre o fecha..."
-              className="w-full pl-8 pr-3 py-1.5 border border-gray-300 dark:border-[rgba(255,255,255,0.08)] rounded-[8px] text-sm outline-none focus:ring-2 focus:ring-[#3b82f6] focus:border-blue-500 bg-white dark:bg-[#1c2228] text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
-          </div>
+          <Buscador etiqueta="Buscar recibo" placeholder="Buscar por folio, nombre o fecha…"
+            valor={searchTerm} onChange={setSearchTerm} className="recibos-busqueda [&>label]:sr-only"/>
           
           {showFilters && (
-            <div className="mt-2 p-3 bg-[#f2f3f5] dark:bg-[#1c2228] rounded-[8px] border border-[#e5e7eb] dark:border-[rgba(255,255,255,0.08)] text-sm flex flex-col gap-2">
+            <div id="filtros-historial-recibos" className="mt-2 p-3 bg-[#f2f3f5] dark:bg-[#1c2228] rounded-[8px] border border-[#e5e7eb] dark:border-[rgba(255,255,255,0.08)] text-sm flex flex-col gap-2">
               <div className="flex gap-2">
-                 <div className="flex-1">
-                   <label className="text-xs font-bold text-[#8e8e93] dark:text-[#8e8e93] block mb-0.5">Fecha Inicio</label>
-                   <input type="date" value={filterStartDate} onChange={e => setFilterStartDate(e.target.value)} className="w-full p-1.5 border border-[#e5e7eb] dark:border-[rgba(255,255,255,0.08)] rounded text-xs focus:ring-1 focus:border-blue-400 outline-none bg-white dark:bg-gray-900 text-[#222222] dark:text-gray-200" />
+                 <div className="flex-1 min-w-0">
+                   <label className="mb-1 block text-sm font-semibold" htmlFor="recibos-desde">Fecha de inicio</label>
+                   <input type="date" id="recibos-desde" value={filterStartDate} onChange={e => setFilterStartDate(e.target.value)} className="ui-campo w-full" />
                  </div>
                  <div className="flex-1">
-                   <label className="text-xs font-bold text-[#8e8e93] dark:text-[#8e8e93] block mb-0.5">Fecha Fin</label>
-                   <input type="date" value={filterEndDate} onChange={e => setFilterEndDate(e.target.value)} className="w-full p-1.5 border border-[#e5e7eb] dark:border-[rgba(255,255,255,0.08)] rounded text-xs focus:ring-1 focus:border-blue-400 outline-none bg-white dark:bg-gray-900 text-[#222222] dark:text-gray-200" />
+                   <label className="mb-1 block text-sm font-semibold" htmlFor="recibos-hasta">Fecha de término</label>
+                   <input type="date" id="recibos-hasta" value={filterEndDate} onChange={e => setFilterEndDate(e.target.value)} className="ui-campo w-full" />
                  </div>
               </div>
               <div className="flex gap-2">
-                 <div className="flex-1">
-                   <label className="text-xs font-bold text-[#8e8e93] dark:text-[#8e8e93] block mb-0.5">Folio Inicio</label>
-                   <input type="number" value={filterStartFolio} onChange={e => setFilterStartFolio(e.target.value)} className="w-full p-1.5 border border-[#e5e7eb] dark:border-[rgba(255,255,255,0.08)] rounded text-xs focus:ring-1 focus:border-blue-400 outline-none bg-white dark:bg-gray-900 text-[#222222] dark:text-gray-200" min="1" />
+                 <div className="flex-1 min-w-0">
+                   <label className="mb-1 block text-sm font-semibold" htmlFor="recibos-folio-desde">Folio inicial</label>
+                   <input type="number" id="recibos-folio-desde" value={filterStartFolio} onChange={e => setFilterStartFolio(e.target.value)} className="ui-campo w-full" min="1" />
                  </div>
                  <div className="flex-1">
-                   <label className="text-xs font-bold text-[#8e8e93] dark:text-[#8e8e93] block mb-0.5">Folio Fin</label>
-                   <input type="number" value={filterEndFolio} onChange={e => setFilterEndFolio(e.target.value)} className="w-full p-1.5 border border-[#e5e7eb] dark:border-[rgba(255,255,255,0.08)] rounded text-xs focus:ring-1 focus:border-blue-400 outline-none bg-white dark:bg-gray-900 text-[#222222] dark:text-gray-200" min="1" />
+                   <label className="mb-1 block text-sm font-semibold" htmlFor="recibos-folio-hasta">Folio final</label>
+                   <input type="number" id="recibos-folio-hasta" value={filterEndFolio} onChange={e => setFilterEndFolio(e.target.value)} className="ui-campo w-full" min="1" />
                  </div>
               </div>
               <div>
-                 <label className="text-xs font-bold text-[#8e8e93] dark:text-[#8e8e93] block mb-0.5">Forma de Pago</label>
-                 <select value={filterMetodoPago} onChange={e => setFilterMetodoPago(e.target.value)} className="w-full p-1.5 border border-[#e5e7eb] dark:border-[rgba(255,255,255,0.08)] rounded text-xs focus:ring-1 focus:border-blue-400 outline-none bg-white dark:bg-gray-900 text-[#222222] dark:text-gray-200">
+                 <label className="mb-1 block text-sm font-semibold" htmlFor="recibos-metodo">Forma de pago</label>
+                 <select id="recibos-metodo" value={filterMetodoPago} onChange={e => setFilterMetodoPago(e.target.value)} className="ui-campo w-full">
                    <option value="">Cualquiera</option>
                    <option value="Depósito Bancario">Depósito Bancario</option>
                    <option value="Transferencia bancaria">Transferencia bancaria</option>
@@ -809,17 +821,17 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
               <div className="flex justify-end mt-1">
                  <button onClick={() => {
                    setFilterStartDate(''); setFilterEndDate(''); setFilterMetodoPago(''); setFilterStartFolio(''); setFilterEndFolio('');
-                 }} className="text-xs text-blue-600 dark:text-blue-400 hover:text-blue-800 font-bold underline">Limpiar Filtros</button>
+                 }} className="text-xs text-blue-600 dark:text-blue-400 hover:text-blue-800 font-bold underline">Limpiar filtros</button>
               </div>
             </div>
           )}
         </div>
         
         {/* Acciones Masivas */}
-        <div className="bg-white dark:bg-gray-900 px-3 py-2 border-b border-[#e5e7eb] dark:border-gray-800 flex items-center justify-between text-xs sticky top-0 z-10 shadow-[var(--shadow-subtle)]">
-           <div className="flex items-center gap-2">
-              <input type="checkbox" className="w-4 h-4 rounded text-blue-600 cursor-pointer" 
-                     checked={paginatedRecibos.length > 0 && selectedReceiptIds.size > 0 && paginatedRecibos.every(r => selectedReceiptIds.has(r.id))}
+        <div className="bg-white dark:bg-gray-900 px-3 py-1 border-b border-[#e5e7eb] dark:border-gray-800 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
+           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <label className="inline-flex min-h-7 items-center gap-1.5 whitespace-nowrap text-xs font-semibold"><SeleccionVisible etiqueta="Seleccionar recibos de esta página" className="size-4 shrink-0 rounded accent-[var(--ui-accion)] cursor-pointer"
+                     visibles={paginatedRecibos.map(r => r.id)} seleccion={[...selectedReceiptIds]}
                      onChange={(e) => {
                        const visibleIds = paginatedRecibos.map(r => r.id);
                        if (e.target.checked) {
@@ -831,10 +843,12 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
                           visibleIds.forEach(id => newSet.delete(id));
                           setSelectedReceiptIds(newSet);
                        }
-                     }} />
-              <div className="flex items-center gap-1 group relative">
-                 <button onClick={() => handleSelectAllFilters(recibosFiltrados.map(r => r.id))} className="text-[#8e8e93] dark:text-[#8e8e93] font-bold hover:text-blue-600 text-xs flex items-center gap-1">
-                    Sel. Todos ({recibosFiltrados.length})
+                     }} /> Esta página</label>
+              <div className="flex items-center gap-1">
+                 <button type="button" onClick={() => handleSelectAllFilters(recibosFiltrados.map(r => r.id))} disabled={!recibosFiltrados.length}
+                   className="ui-boton ui-boton-discreto !min-h-7 !p-1 !text-xs">
+                    {selectedReceiptIds.size === recibosFiltrados.length && recibosFiltrados.length > 0 && recibosFiltrados.every(r => selectedReceiptIds.has(r.id))
+                      ? 'Quitar selección' : 'Todos los resultados'} ({recibosFiltrados.length})
                  </button>
               </div>
            </div>
@@ -855,11 +869,11 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
            )}
         </div>
 
-        <div className="flex-1 overflow-y-auto p-2">
+        <div className="min-h-0 flex-1 overflow-y-auto p-2">
           {loading ? (
             <LoadingSkeleton type="list" text="Cargando recibos..." />
           ) : recibosFiltrados.length === 0 ? (
-            <div className="text-center p-4 text-[#8e8e93] text-sm">No se encontraron recibos.</div>
+            <div className="text-center p-4 ui-texto-tenue text-sm">No se encontraron recibos.</div>
           ) : (
             paginatedRecibos.map(r => (
               <div 
@@ -869,38 +883,39 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
               >
                 <div className="flex gap-2.5">
                    <div className="flex items-start pt-[3px]" onClick={e => e.stopPropagation()}>
-                     <input type="checkbox" className="w-3.5 h-3.5 rounded text-blue-600 cursor-pointer border-gray-300" 
+                     <input type="checkbox" aria-label={'Marcar recibo R-' + r.folio} className="w-4 h-4 rounded text-blue-600 cursor-pointer border-gray-300"
                             checked={selectedReceiptIds.has(r.id)} 
                             onChange={(e) => toggleSelection(r.id, e as any)} />
                    </div>
-                   <div className="flex-1 overflow-hidden cursor-pointer">
+                   <div className="min-w-0 flex-1 cursor-pointer">
                        <div className="flex flex-wrap justify-between items-center gap-1 mb-0.5">
-                         <span className="font-bold text-[#1456f0] dark:text-blue-400 text-[13px] leading-tight">Folio: {r.folio}</span>
+                         <button type="button" id={'abrir-recibo-' + r.id} aria-label={'Abrir recibo R-' + r.folio}
+                           onClick={evento => { evento.stopPropagation(); setReciboSeleccionado(r); }}
+                           className="ui-boton ui-boton-discreto !min-h-0 !px-0 !py-0 !text-[13px] !font-bold hover:underline">Folio: {r.folio}</button>
                          <div className="flex items-center gap-1 flex-wrap">
-                           <span className={`text-[10px] uppercase font-bold px-1.5 py-0.5 rounded shadow-[var(--shadow-subtle)] border tracking-wider ${r.estatus === 'ACTIVO' ? 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 border-emerald-100 dark:border-emerald-900/50' : 'bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 border-red-100 dark:border-red-900/50'}`}>
-                             {r.estatus}
+                           <span className={`rounded border border-current/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${r.estatus === 'ACTIVO' ? 'ui-estado-exito' : 'ui-estado-error'}`}>
+                             {r.estatus === 'ACTIVO' ? 'Activo' : r.estatus === 'CANCELADO' ? 'Cancelado' : r.estatus}
                            </span>
                            {r.requiere_factura && (
-                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full cursor-pointer transition-colors ${
-                                 r.estatus_factura === 'FACTURADO' 
-                                    ? 'bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-300 hover:bg-blue-200' 
-                                    : 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 hover:bg-amber-200 animate-pulse'
-                              }`}
-                              onClick={(e) => { 
-                                  e.stopPropagation(); 
-                                  if (r.estatus_factura === 'FACTURADO' && currentUser?.rol !== 'ADMINISTRADOR') return;
-                                  setFacturarRecibo(r); 
-                                  setFolioFiscalInput(r.folio_fiscal || ''); 
-                              }}
-                              title={r.estatus_factura === 'FACTURADO' ? (currentUser?.rol === 'ADMINISTRADOR' ? 'Modificar factura asentada' : `Facturado: ${r.folio_fiscal}`) : 'Clic para asentar folio de factura'}
-                              >
-                                {r.estatus_factura === 'FACTURADO' ? 'Facturado' : 'Pend. Factura'}
-                              </span>
+                             r.estatus_factura === 'FACTURADO' && currentUser?.rol !== 'ADMINISTRADOR' ? (
+                               <span className="ui-estado-info rounded px-2 py-1 text-xs" title={r.folio_fiscal || undefined}>Facturado</span>
+                             ) : (
+                               <button type="button"
+                                 className="ui-boton ui-boton-secundario !min-h-8 !px-2 !py-1 !text-xs"
+                                 aria-label={(r.estatus_factura === 'FACTURADO' ? 'Modificar factura del recibo R-' : 'Asentar factura del recibo R-') + r.folio}
+                                 onClick={e => {
+                                   e.stopPropagation();
+                                   setFacturarRecibo(r);
+                                   setFolioFiscalInput(r.folio_fiscal || '');
+                                 }}>
+                                 {r.estatus_factura === 'FACTURADO' ? 'Facturado' : 'Asentar factura'}
+                               </button>
+                             )
                            )}
                          </div>
                        </div>
                        <div className="text-[13px] font-semibold text-[#222222] dark:text-gray-100 leading-tight break-words">{toTitleCase(r.nombre_alumno)}</div>
-                      <div className="flex justify-between items-center mt-1 text-[11px] text-[#8e8e93] dark:text-[#8e8e93]">
+                      <div className="flex justify-between items-center mt-1 text-[11px] ui-texto-tenue">
                         <div className="flex flex-col items-end w-full">
                           {(r.uso_saldo_a_favor || 0) > 0 && (
                             <span className="text-[10px] text-emerald-600 font-bold bg-emerald-50 px-1 py-0.5 rounded border border-emerald-100 mb-0.5">
@@ -919,10 +934,10 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
 
         {recibosFiltrados.length > 0 && (
           <div className="p-3 border-t border-[#e5e7eb] dark:border-gray-800 bg-white dark:bg-gray-900 flex flex-col gap-2">
-            <div className="flex justify-between items-center text-xs text-[#8e8e93] font-medium">
-              <span className="text-xs text-[#8e8e93] dark:text-[#8e8e93] font-medium">{startIndex + 1}-{endIndex} de {recibosFiltrados.length}</span>
+            <div className="flex justify-between items-center text-xs ui-texto-tenue font-medium">
+              <span className="text-xs ui-texto-tenue font-medium">{startIndex + 1}-{endIndex} de {recibosFiltrados.length}</span>
               <select 
-                className="border border-gray-300 dark:border-[rgba(255,255,255,0.08)] rounded p-1 outline-none focus:border-blue-500 bg-[#f2f3f5] dark:bg-[#1c2228] text-[#222222] dark:text-gray-200 cursor-pointer"
+                aria-label="Recibos por página" className="ui-campo !min-h-8 !px-2 !text-xs"
                 value={itemsPerPage}
                 onChange={(e) => setItemsPerPage(Number(e.target.value))}
               >
@@ -936,14 +951,14 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
               <button 
                 disabled={currentPage === 1}
                 onClick={() => setCurrentPage(p => p - 1)}
-                className="flex-1 py-1.5 border border-gray-300 dark:border-[rgba(255,255,255,0.08)] rounded bg-[#eef2ff] dark:bg-[#1c2228] hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-40 text-xs font-bold text-[#45515e] dark:text-gray-300 transition-colors shadow-[var(--shadow-subtle)] active:scale-95"
+                className="ui-boton ui-boton-secundario flex-1 !min-h-8 !px-2 !py-1 !text-xs"
               >
                 Anterior
               </button>
               <button 
                 disabled={currentPage === totalPages || totalPages === 0}
                 onClick={() => setCurrentPage(p => p + 1)}
-                className="flex-1 py-1.5 border border-gray-300 dark:border-[rgba(255,255,255,0.08)] rounded bg-[#eef2ff] dark:bg-[#1c2228] hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-40 text-xs font-bold text-[#45515e] dark:text-gray-300 transition-colors shadow-[var(--shadow-subtle)] active:scale-95"
+                className="ui-boton ui-boton-secundario flex-1 !min-h-8 !px-2 !py-1 !text-xs"
               >
                 Siguiente
               </button>
@@ -955,81 +970,68 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
       {/* Detalle del recibo — en móvil ocupa pantalla completa cuando hay recibo seleccionado */}
       <div className={`
         bg-[#f2f3f5] dark:bg-gray-950 overflow-y-auto
-        w-full md:flex-1
-        absolute md:relative inset-0
-        transition-transform duration-300
-        ${reciboSeleccionado ? 'translate-x-0' : 'translate-x-full md:translate-x-0'}
-        z-20 md:z-auto
+        w-full min-w-0 lg:flex-1
+        absolute lg:relative inset-0
+        ${reciboSeleccionado ? 'visible' : 'invisible lg:visible'}
+        z-20 lg:z-auto
       `}>
         {/* Barra de navegación móvil — solo visible en pantallas pequeñas */}
         {reciboSeleccionado && (
-          <div className="md:hidden flex items-center gap-3 px-4 py-3 bg-white dark:bg-gray-900 border-b border-[#e5e7eb] dark:border-gray-800 sticky top-0 z-10">
+          <div className="lg:hidden flex flex-wrap items-center gap-2 px-4 py-3 bg-white dark:bg-gray-900 border-b border-[#e5e7eb] dark:border-gray-800 sticky top-0 z-10">
             <button
-              onClick={() => setReciboSeleccionado(null)}
-              className="flex items-center gap-2 text-blue-600 dark:text-blue-400 font-bold text-sm hover:text-blue-800 transition-colors"
+              type="button" onClick={cerrarDetalle}
+              className="ui-boton ui-boton-discreto"
             >
               <ArrowLeft size={18} />
-              <span>Volver a lista</span>
+              <span>Volver al historial</span>
             </button>
-            <span className="text-[#8e8e93] dark:text-[#45515e] text-xs">|</span>
-            <span className="text-[#45515e] dark:text-gray-300 text-sm font-semibold truncate">Folio #{reciboSeleccionado.folio}</span>
           </div>
         )}
         {reciboSeleccionado ? (
-          <div className="max-w-2xl mx-auto p-6">
-            {/* Cabecera del recibo */}
-            <div className="bg-gradient-to-br from-[#1a2f66] to-[#2a4d9e] rounded-[20px] p-5 text-white mb-5 shadow-xl relative overflow-hidden">
-              <div className="absolute -right-8 -top-8 w-32 h-32 bg-white/5 rounded-full blur-3xl" />
-              <div className="relative flex items-start justify-between gap-3 flex-wrap">
-                <div>
-                  <div className="flex items-center gap-2 mb-1 opacity-70">
-                    <Receipt size={14} />
-                    <span className="text-xs font-semibold uppercase tracking-widest">Recibo Digital</span>
-                  </div>
-                  <p className="text-3xl font-black tracking-tight">#{reciboSeleccionado.folio}</p>
-                  <div className="flex items-center gap-2 mt-2 flex-wrap">
-                    <span className={`text-xs font-bold px-2.5 py-1 rounded-full border ${reciboSeleccionado.estatus === 'ACTIVO' ? 'bg-emerald-500/30 border-emerald-400/50 text-emerald-200' : 'bg-red-500/30 border-red-400/50 text-red-200'}`}>
-                      {reciboSeleccionado.estatus}
+          <div className="mx-auto min-w-0 max-w-4xl p-3 sm:p-5">
+            <header className="mb-4 space-y-4 rounded-xl border border-[var(--ui-borde)] bg-[var(--ui-superficie)] p-4 sm:p-5">
+              <div className="ui-cabecera-seccion">
+                <div className="min-w-0">
+                  <h2 ref={tituloReciboRef} tabIndex={-1} className="ui-titulo text-[var(--ui-texto)]">
+                    Recibo R-{reciboSeleccionado.folio}
+                  </h2>
+                  <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+                    <span className={'rounded-full px-2.5 py-1 text-xs font-semibold ' + (reciboSeleccionado.estatus === 'ACTIVO' ? 'ui-estado-exito' : 'ui-estado-error')}>
+                      {reciboSeleccionado.estatus === 'ACTIVO' ? 'Activo' : reciboSeleccionado.estatus === 'CANCELADO' ? 'Cancelado' : reciboSeleccionado.estatus}
                     </span>
-                    <span className="text-blue-200 text-xs mt-0.5">{reciboSeleccionado.fecha_recibo}</span>
+                    <span className="ui-texto-secundario">{reciboSeleccionado.fecha_recibo}</span>
                     {reciboSeleccionado.estatus_factura === 'FACTURADO' && (
-                        <span className="text-amber-200 text-[11px] font-mono bg-amber-500/20 px-2 py-0.5 mt-0.5 rounded border border-amber-400/30 shadow-[var(--shadow-subtle)]" title="Folio Fiscal Asentado">
-                          FAC: {reciboSeleccionado.folio_fiscal}
-                        </span>
+                      <span className="ui-estado-info max-w-full break-words rounded px-2 py-1 text-xs">Factura {reciboSeleccionado.folio_fiscal}</span>
                     )}
                   </div>
                 </div>
-                <div className="flex items-center gap-2 flex-wrap shrink-0">
-                  {currentUser?.rol !== 'CAJERO' && (
-                    <button
-                      onClick={handleImprimir}
-                      disabled={isGeneratingPDF}
-                      className="flex items-center gap-2 bg-white/20 hover:bg-white/30 text-white px-4 py-2 rounded-[13px] text-sm font-semibold transition-colors border border-white/30 shadow-[var(--shadow-subtle)] disabled:opacity-50"
-                    >
-                      {isGeneratingPDF ? <Loader2 size={15} className="animate-spin" /> : <Printer size={15} />}
-                      Imprimir
-                    </button>
-                  )}
-                  {reciboSeleccionado.estatus === 'ACTIVO' && currentUser?.rol !== 'CAJERO' && (
-                    <button
-                      onClick={() => handleCancelar(reciboSeleccionado.id)}
-                      className="flex items-center gap-2 bg-red-500/30 hover:bg-red-500/50 text-red-100 px-3 py-2 rounded-[13px] text-sm font-semibold transition-colors border border-red-400/50"
-                    >
-                      <XCircle size={15} /> Cancelar
+                <div className="min-w-0">
+                  <p className="ui-texto-secundario text-xs font-semibold">Total pagado en caja</p>
+                  <p className="text-lg font-semibold tabular-nums text-[var(--ui-texto)]">
+                    {'$' + (reciboSeleccionado.total - (reciboSeleccionado.uso_saldo_a_favor || 0)).toFixed(2)}
+                  </p>
+                </div>
+              </div>
+              {currentUser?.rol !== 'CAJERO' && (
+                <div className="flex flex-wrap gap-2 border-t border-[var(--ui-borde)] pt-3">
+                  <button type="button" onClick={handleImprimir} disabled={isGeneratingPDF} className="ui-boton ui-boton-secundario">
+                    {isGeneratingPDF ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Printer size={16} aria-hidden="true" />}
+                    Imprimir
+                  </button>
+                  {reciboSeleccionado.estatus === 'ACTIVO' && (
+                    <button type="button" onClick={() => handleCancelar(reciboSeleccionado.id)} className="ui-boton ui-boton-secundario">
+                      <XCircle size={16} aria-hidden="true" /> Cancelar recibo
                     </button>
                   )}
                   {currentUser?.rol === 'ADMINISTRADOR' && (
-                    <button
-                      onClick={() => handleBorrarFisico(reciboSeleccionado.id, reciboSeleccionado.folio)}
-                      className="flex items-center gap-2 bg-red-700/80 hover:bg-red-600 text-white px-3 py-2 rounded-[13px] text-sm font-semibold transition-colors border border-red-500 shadow-[var(--shadow-subtle)]"
-                      title="Eliminar permanentemente un recibo de prueba"
-                    >
-                      <Trash2 size={15} /> Borrar Físico (Prueba)
+                    <button type="button" onClick={() => handleBorrarFisico(reciboSeleccionado.id, reciboSeleccionado.folio)}
+                      className="ui-boton ui-boton-secundario !text-[var(--ui-error-texto)]" title="Eliminar permanentemente un recibo de prueba">
+                      <Trash2 size={16} aria-hidden="true" /> Borrar recibo de prueba
                     </button>
                   )}
                 </div>
-              </div>
-            </div>
+              )}
+            </header>
 
             {reciboSeleccionado.estatus === 'CANCELADO' && (
               <div className="bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-200 p-3 rounded-[13px] font-bold mb-5 text-center border border-red-200 dark:border-red-800 text-sm">
@@ -1043,34 +1045,34 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
             {/* Info cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
               <div className="bg-white dark:bg-gray-900 rounded-[13px] p-4 border border-[#e5e7eb] dark:border-gray-800 shadow-[var(--shadow-subtle)]">
-                <p className="text-[10px] font-bold text-[#8e8e93] uppercase tracking-widest mb-2">Alumno</p>
+                <p className="ui-seccion mb-2 text-[var(--ui-texto)]">Alumno</p>
                 <p className="font-bold text-gray-900 dark:text-white text-sm leading-snug">{toTitleCase(reciboSeleccionado.nombre_alumno)}</p>
                 {reciboSeleccionado.licenciatura && (
-                  <p className="text-xs text-[#8e8e93] dark:text-[#8e8e93] mt-0.5">{toTitleCase(reciboSeleccionado.licenciatura)}</p>
+                  <p className="text-xs ui-texto-tenue mt-0.5">{toTitleCase(reciboSeleccionado.licenciatura)}</p>
                 )}
               </div>
               <div className="bg-white dark:bg-gray-900 rounded-[13px] p-4 border border-[#e5e7eb] dark:border-gray-800 shadow-[var(--shadow-subtle)]">
-                <p className="text-[10px] font-bold text-[#8e8e93] uppercase tracking-widest mb-2">Información de Pago</p>
-                <div className="space-y-1 text-xs text-[#45515e] dark:text-[#8e8e93]">
+                <p className="ui-seccion mb-2 text-[var(--ui-texto)]">Información de pago</p>
+                <div className="space-y-1 text-xs text-[#45515e] dark:text-[var(--ui-tenue)]">
                   <div className="flex items-center justify-between">
-                    <span>Fecha Recibo:</span>
+                    <span>Fecha del recibo</span>
                     <span className="font-semibold text-[#222222] dark:text-gray-200">{reciboSeleccionado.fecha_recibo}</span>
                   </div>
                   <div className="flex items-center justify-between group">
-                    <span>Fecha Pago:</span>
+                    <span>Fecha de pago</span>
                     <span className="font-semibold text-[#222222] dark:text-gray-200 flex items-center gap-1">
                       {reciboSeleccionado.fecha_pago}
                       {currentUser?.rol === 'ADMINISTRADOR' && (
-                         <button onClick={() => { setEditingFechaPago(reciboSeleccionado); setFechaPagoInput(reciboSeleccionado.fecha_pago || ''); }} className="opacity-0 group-hover:opacity-100 text-blue-600 hover:text-blue-800 transition-opacity" title="Modificar Fecha de Pago">✎</button>
+                         <button onClick={() => { setEditingFechaPago(reciboSeleccionado); setFechaPagoInput(reciboSeleccionado.fecha_pago || ''); }} type="button" className="ui-boton ui-boton-discreto !min-h-8 !px-2 !py-1" aria-label="Modificar fecha de pago" title="Modificar fecha de pago"><Pencil size={15} aria-hidden="true" /></button>
                       )}
                     </span>
                   </div>
                   <div className="flex items-center justify-between group">
-                    <span>Forma de Pago:</span>
+                    <span>Forma de pago</span>
                     <span className="font-semibold text-[#222222] dark:text-gray-200 flex items-center gap-1">
                       {reciboSeleccionado.forma_pago}
                       {currentUser?.rol === 'ADMINISTRADOR' && (
-                         <button onClick={() => { setEditingFormaPago(reciboSeleccionado); setFormaPagoInput(reciboSeleccionado.forma_pago || ''); setBancoInput(reciboSeleccionado.banco || ''); }} className="opacity-0 group-hover:opacity-100 text-blue-600 hover:text-blue-800 transition-opacity" title="Modificar Forma de Pago">✎</button>
+                         <button onClick={() => { setEditingFormaPago(reciboSeleccionado); setFormaPagoInput(reciboSeleccionado.forma_pago || ''); setBancoInput(reciboSeleccionado.banco || ''); }} type="button" className="ui-boton ui-boton-discreto !min-h-8 !px-2 !py-1" aria-label="Modificar forma de pago" title="Modificar forma de pago"><Pencil size={15} aria-hidden="true" /></button>
                       )}
                     </span>
                   </div>
@@ -1080,14 +1082,14 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
                       <span className="font-semibold text-[#222222] dark:text-gray-200 flex items-center gap-1">
                          {reciboSeleccionado.banco}
                          {currentUser?.rol === 'ADMINISTRADOR' && (
-                            <button onClick={() => { setEditingFormaPago(reciboSeleccionado); setFormaPagoInput(reciboSeleccionado.forma_pago || ''); setBancoInput(reciboSeleccionado.banco || ''); }} className="opacity-0 group-hover:opacity-100 text-blue-600 hover:text-blue-800 transition-opacity" title="Modificar Banco">✎</button>
+                            <button onClick={() => { setEditingFormaPago(reciboSeleccionado); setFormaPagoInput(reciboSeleccionado.forma_pago || ''); setBancoInput(reciboSeleccionado.banco || ''); }} type="button" className="ui-boton ui-boton-discreto !min-h-8 !px-2 !py-1" aria-label="Modificar banco" title="Modificar banco"><Pencil size={15} aria-hidden="true" /></button>
                          )}
                       </span>
                     </div>
                   )}
 
                   <div className="flex items-center justify-between pt-2 mt-2 border-t border-[#f2f3f5] dark:border-gray-800">
-                    <span>Requiere Factura:</span>
+                    <span>Requiere factura</span>
                     {currentUser?.rol === 'ADMINISTRADOR' ? (
                       <button
                         onClick={() => handleToggleFactura(reciboSeleccionado.id, !!reciboSeleccionado.requiere_factura, reciboSeleccionado.estatus_factura || 'NO APLICA')}
@@ -1104,7 +1106,7 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
                       <span className={`font-semibold px-2.5 py-0.5 rounded text-xs ${
                         reciboSeleccionado.requiere_factura 
                           ? 'bg-amber-50 text-amber-700 dark:bg-amber-900/20 dark:text-amber-400 border border-amber-200 dark:border-amber-800' 
-                          : 'bg-[#eef2ff] text-[#45515e] dark:bg-[#1c2228] dark:text-[#8e8e93] border border-[#e5e7eb] dark:border-[rgba(255,255,255,0.08)]'
+                          : 'bg-[#eef2ff] text-[#45515e] dark:bg-[#1c2228] dark:text-[var(--ui-tenue)] border border-[#e5e7eb] dark:border-[rgba(255,255,255,0.08)]'
                       }`}>
                         {reciboSeleccionado.requiere_factura ? 'SÍ (Facturable)' : 'NO'}
                       </span>
@@ -1117,7 +1119,7 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
             {/* Tabla de conceptos */}
             <div className="bg-white dark:bg-gray-900 rounded-[13px] border border-[#e5e7eb] dark:border-gray-800 overflow-hidden shadow-[var(--shadow-subtle)] mb-5">
               <div className="px-4 py-3 border-b border-[#f2f3f5] dark:border-gray-800 bg-[#f2f3f5] dark:bg-gray-800/50">
-                <h3 className="text-xs font-bold text-[#8e8e93] dark:text-[#8e8e93] uppercase tracking-widest">Conceptos Cobrados</h3>
+                <h3 className="ui-seccion text-[var(--ui-texto)]">Conceptos cobrados</h3>
               </div>
               <div className="divide-y divide-gray-100 dark:divide-gray-800">
                 {(reciboSeleccionado.recibos_detalles || []).map(d => (
@@ -1129,42 +1131,42 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
                       <div className="flex items-center gap-2 group">
                         <p className="text-sm font-semibold text-[#222222] dark:text-gray-200">{d.concepto}</p>
                         {currentUser?.rol === 'ADMINISTRADOR' && editandoConceptoId !== d.id && (
-                          <button onClick={() => { setEditandoConceptoId(d.id); setTempConceptoText(d.concepto || ''); }} className="opacity-0 group-hover:opacity-100 text-blue-600 hover:text-blue-800 transition-opacity" title="Editar Concepto">✎</button>
+                          <button onClick={() => { setEditandoConceptoId(d.id); setTempConceptoText(d.concepto || ''); }} type="button" className="ui-boton ui-boton-discreto !min-h-8 !px-2 !py-1" aria-label="Editar concepto" title="Editar concepto"><Pencil size={15} aria-hidden="true" /></button>
                         )}
                       </div>
                       {editandoConceptoId === d.id && (
-                        <div className="mt-1 flex items-center gap-2 bg-blue-50/50 p-1.5 rounded border border-blue-200 shadow-inner mb-1">
-                          <input type="text" className="text-xs w-full p-1.5 border border-blue-200 rounded outline-none focus:ring-1 focus:ring-blue-400 bg-white" autoFocus value={tempConceptoText} onChange={e => setTempConceptoText(e.target.value)} placeholder="Nombre del concepto..." />
-                          <button disabled={guardandoConcepto} onClick={() => handleUpdateConcepto(d.id)} className="text-[10px] bg-blue-600 text-white px-3 py-1.5 rounded font-bold hover:bg-blue-700 ml-auto transition-colors shadow-[var(--shadow-subtle)]">
+                        <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-[var(--ui-borde)] p-2 mb-1">
+                          <input type="text" className="ui-campo w-full" aria-label="Nombre del concepto" autoFocus value={tempConceptoText} onChange={e => setTempConceptoText(e.target.value)} placeholder="Nombre del concepto..." />
+                          <button disabled={guardandoConcepto} onClick={() => handleUpdateConcepto(d.id)} className="ui-boton ui-boton-primario">
                             Guardar
                           </button>
-                          <button disabled={guardandoConcepto} onClick={() => setEditandoConceptoId(null)} className="text-[10px] bg-gray-200 text-[#45515e] px-3 py-1.5 rounded font-bold hover:bg-gray-300 transition-colors">
+                          <button disabled={guardandoConcepto} onClick={() => setEditandoConceptoId(null)} className="ui-boton ui-boton-secundario">
                             Cancelar
                           </button>
                         </div>
                       )}
                       {d.observaciones && editandoObsId !== d.id && (
-                        <div className="flex items-center gap-1 mt-0.5">
-                          <span className="text-[10px] italic font-semibold text-orange-600 bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800 rounded-full px-2 py-0.5 inline-block">
+                        <div className="flex flex-wrap items-center gap-1 mt-0.5">
+                          <span className="ui-estado-aviso rounded-md px-2 py-1 text-xs font-semibold break-words">
                             ⚠ {d.observaciones}
                           </span>
                           {currentUser?.rol === 'ADMINISTRADOR' && (
-                            <button onClick={() => { setEditandoObsId(d.id); setTempObsText(d.observaciones || ''); }} className="text-[#8e8e93] hover:text-blue-600 transition-colors p-1" title="Editar Nota">✎</button>
+                            <button onClick={() => { setEditandoObsId(d.id); setTempObsText(d.observaciones || ''); }} type="button" className="ui-boton ui-boton-discreto recibos-accion-historial"><Pencil size={16} aria-hidden="true" /> Editar nota</button>
                           )}
                         </div>
                       )}
                       {!d.observaciones && editandoObsId !== d.id && currentUser?.rol === 'ADMINISTRADOR' && (
-                        <button onClick={() => { setEditandoObsId(d.id); setTempObsText(''); }} className="mt-1 text-[10px] text-[#8e8e93] hover:text-blue-600 underline">
+                        <button onClick={() => { setEditandoObsId(d.id); setTempObsText(''); }} className="mt-1 text-[10px] ui-texto-tenue hover:text-blue-600 underline">
                           + Agregar nota a concepto
                         </button>
                       )}
                       {editandoObsId === d.id && (
-                        <div className="mt-1 flex items-center gap-2 bg-blue-50/50 p-1.5 rounded border border-blue-200 shadow-inner">
-                          <input type="text" className="text-xs w-full p-1.5 border border-blue-200 rounded outline-none focus:ring-1 focus:ring-blue-400 bg-white" autoFocus value={tempObsText} onChange={e => setTempObsText(e.target.value)} placeholder="Ej: Pago ajustado manual..." />
-                          <button disabled={guardandoObs} onClick={() => handleUpdateObs(d.id)} className="text-[10px] bg-blue-600 text-white px-3 py-1.5 rounded font-bold hover:bg-blue-700 ml-auto transition-colors shadow-[var(--shadow-subtle)]">
+                        <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-[var(--ui-borde)] p-2">
+                          <input type="text" className="ui-campo w-full" aria-label="Nota del concepto" autoFocus value={tempObsText} onChange={e => setTempObsText(e.target.value)} placeholder="Ej: Pago ajustado manual..." />
+                          <button disabled={guardandoObs} onClick={() => handleUpdateObs(d.id)} className="ui-boton ui-boton-primario">
                             Guardar
                           </button>
-                          <button disabled={guardandoObs} onClick={() => setEditandoObsId(null)} className="text-[10px] bg-gray-200 text-[#45515e] px-3 py-1.5 rounded font-bold hover:bg-gray-300 transition-colors">
+                          <button disabled={guardandoObs} onClick={() => setEditandoObsId(null)} className="ui-boton ui-boton-secundario">
                             Cancelar
                           </button>
                         </div>
@@ -1195,17 +1197,17 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
                       ) : null}
                     </div>
                     <div className="text-right shrink-0 group">
-                      <p className="text-[11px] text-[#8e8e93]">${d.costo_unitario.toFixed(2)}</p>
+                      <p className="text-[11px] ui-texto-tenue">${d.costo_unitario.toFixed(2)}</p>
                       <div className="flex items-center justify-end gap-1">
                         {currentUser?.rol === 'ADMINISTRADOR' && editandoSubtotalId !== d.id && (
-                          <button onClick={() => { setEditandoSubtotalId(d.id); setTempSubtotalMonto(d.subtotal); }} className="opacity-0 group-hover:opacity-100 text-blue-600 hover:text-blue-800 transition-opacity" title="Editar Monto">✎</button>
+                          <button onClick={() => { setEditandoSubtotalId(d.id); setTempSubtotalMonto(d.subtotal); }} type="button" className="ui-boton ui-boton-discreto !min-h-8 !px-2 !py-1" aria-label="Editar monto" title="Editar monto"><Pencil size={15} aria-hidden="true" /></button>
                         )}
                         <p className="text-sm font-semibold text-[#222222] dark:text-white">${d.subtotal.toFixed(2)}</p>
                       </div>
                       {editandoSubtotalId === d.id && (
                         <div className="mt-1 flex flex-col items-end gap-1 bg-blue-50/50 p-1.5 rounded border border-blue-200 shadow-inner min-w-[120px]">
                           <div className="flex items-center gap-1 w-full justify-end">
-                            <span className="text-[#8e8e93] font-bold text-xs">$</span>
+                            <span className="ui-texto-tenue font-bold text-xs">$</span>
                             <input type="number" className="text-xs w-full p-1 border border-blue-200 rounded outline-none focus:ring-1 focus:ring-blue-400 bg-white font-mono text-right" autoFocus value={tempSubtotalMonto} onChange={e => setTempSubtotalMonto(Number(e.target.value))} step="0.01" />
                           </div>
                           <div className="flex gap-1 justify-end w-full">
@@ -1246,7 +1248,7 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
                            onChange={e => setNewConceptoText(e.target.value)} 
                          />
                          <div className="flex-1 flex items-center bg-white dark:bg-gray-900 border border-blue-200 dark:border-blue-700 rounded-[8px] overflow-hidden focus-within:ring-2 focus-within:ring-blue-400">
-                           <span className="text-[#8e8e93] dark:text-[#8e8e93] font-bold text-xs pl-3">$</span>
+                           <span className="ui-texto-tenue font-bold text-xs pl-3">$</span>
                            <input 
                              type="number" 
                              className="text-xs w-full p-2 outline-none bg-transparent dark:text-white" 
@@ -1295,18 +1297,18 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
             </div>
           </div>
         ) : (
-          <div className="h-full flex flex-col items-center justify-center text-[#8e8e93] min-h-96">
+          <div className="h-full flex flex-col items-center justify-center ui-texto-tenue min-h-96">
             <div className="w-16 h-16 bg-gray-100 dark:bg-[#1c2228] rounded-[20px] flex items-center justify-center mb-4">
               <Eye size={28} className="opacity-50" />
             </div>
             <p className="font-semibold text-sm">Selecciona un recibo</p>
-            <p className="text-xs text-[#8e8e93] mt-1">para ver sus detalles aquí</p>
+            <p className="text-xs ui-texto-tenue mt-1">para ver sus detalles aquí</p>
           </div>
         )}
       </div>
 
       {/* Hidden PDF container */}
-      <div className="absolute left-[-9999px] top-0 pointer-events-none opacity-0 z-[-100]">
+      <div aria-hidden="true" className="absolute left-[-9999px] top-0 pointer-events-none opacity-0 z-[-100]">
          {reciboSeleccionado && (
            <ReciboPlantillaPDF 
              ref={printRef}
@@ -1332,34 +1334,27 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
          ))}
       </div>
 
-      {massStatus.isOpen && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[200] flex items-center justify-center p-4">
-          <div className="bg-white rounded-[20px] shadow-[var(--shadow-brand)] w-full max-w-lg overflow-hidden flex flex-col">
-            <div className="p-5 border-b border-[#f2f3f5] bg-blue-50/50 flex flex-col items-center justify-center text-center">
-               {isProcessingMass ? <Loader2 size={36} className="text-blue-600 animate-spin mb-3" /> : <CheckSquare size={36} className="text-emerald-600 mb-3" />}
-               <h3 className="font-bold text-[#222222] text-lg">Procesamiento Masivo</h3>
-               <p className="text-sm font-semibold text-blue-800 mt-1">{massStatus.msg}</p>
-            </div>
-            {massStatus.results.length > 0 && !isProcessingMass && (
-              <div className="p-4 overflow-y-auto max-h-60 bg-[#f2f3f5] border-b border-[#f2f3f5] divide-y divide-gray-200 text-sm">
-                 {massStatus.results.map((res, i) => (
-                    <div key={i} className="py-2 flex justify-between items-center pr-2">
-                       <div><span className="font-bold text-[#45515e] block">Folio #{res.folio}</span><span className="text-xs text-[#8e8e93]">{res.note}</span></div>
-                       <span className={`px-2 py-1 rounded text-xs font-bold ${res.status === 'Éxito' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>{res.status}</span>
-                    </div>
-                 ))}
-              </div>
-            )}
-            {!isProcessingMass && (
-              <div className="p-4 bg-white flex justify-end">
-                 <button onClick={() => setMassStatus({ ...massStatus, isOpen: false, results: [] })} className="px-5 py-2 bg-gray-100 hover:bg-gray-200 text-[#222222] font-bold rounded-[13px] transition-colors">
-                   Cerrar Reporte
-                 </button>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
+      <ModalConfirmacion isOpen={massStatus.isOpen} title="Procesamiento masivo" type="info" wide
+        busy={isProcessingMass} cancelText="Cerrar reporte"
+        onCancel={() => setMassStatus({ ...massStatus, isOpen: false, results: [] })}
+        message={<div className="space-y-3 text-left">
+          <p role="status">{massStatus.msg}</p>
+          {massStatus.results.length > 0 && !isProcessingMass && (
+            <ul className="max-h-60 divide-y divide-[var(--ui-borde)] overflow-y-auto">
+              {massStatus.results.map((resultado, indice) => (
+                <li key={indice} className="flex flex-wrap items-start justify-between gap-2 py-2">
+                  <div className="min-w-0">
+                    <p className="font-semibold">Folio {resultado.folio}</p>
+                    <p className="break-words text-xs">{resultado.note}</p>
+                  </div>
+                  <span className={'rounded-full px-2 py-1 text-xs font-semibold ' + (resultado.status === 'Éxito' ? 'ui-estado-exito' : 'ui-estado-error')}>
+                    {resultado.status}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>} />
 
       {importarVisible && (
         <ImportarRegistrosCSV
@@ -1388,204 +1383,78 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
           setRecibos(prev => prev.map(r => r.id === id ? actualizado : r));
         }} />}
 
-      {/* Modal Confirmación Custom */}
-      {confirmModal.isOpen && (
-        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-[200] flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-gray-900 rounded-3xl shadow-[var(--shadow-brand)] w-full max-w-sm overflow-hidden border border-[#e5e7eb]/50 dark:border-gray-800 animate-in fade-in zoom-in duration-200">
-            <div className="p-6">
-              <div className="w-12 h-12 rounded-full bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-4">
-                <AlertCircle size={24} />
-              </div>
-              <h3 className="text-lg font-black text-gray-900 dark:text-white mb-2">{confirmModal.title}</h3>
-              <p className="text-sm text-[#8e8e93] dark:text-[#8e8e93] mb-6 leading-relaxed">
-                {confirmModal.message}
-              </p>
-              <div className="flex items-center justify-end gap-3 font-semibold">
-                <button 
-                  onClick={() => setConfirmModal({ ...confirmModal, isOpen: false })} 
-                  className="px-4 py-2 hover:bg-gray-100 dark:hover:bg-[#1c2228] text-[#45515e] dark:text-gray-300 rounded-[13px] transition-colors"
-                >
-                  Regresar
-                </button>
-                <button 
-                  onClick={() => {
-                    if (confirmModal.onConfirm) confirmModal.onConfirm();
-                  }} 
-                  className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-[13px] shadow-lg shadow-blue-600/20 transition-all active:scale-95"
-                >
-                  Sí, actualizar nota
-                </button>
-              </div>
-            </div>
+      <ModalConfirmacion isOpen={confirmModal.isOpen} title={confirmModal.title}
+        message={confirmModal.message} confirmText="Actualizar nota" cancelText="Regresar"
+        type="info" onConfirm={confirmModal.onConfirm}
+        onCancel={() => setConfirmModal({ ...confirmModal, isOpen: false })} />
+
+      {facturarRecibo && <ModalConfirmacion isOpen title="Asentar factura" type="info"
+        message={<div className="space-y-3 text-left">
+          <p>Indica el folio fiscal o identificador de la factura del recibo R-{facturarRecibo.folio}.</p>
+          <div>
+            <label className="mb-1 block font-semibold" htmlFor="folio-fiscal-recibo">Folio fiscal</label>
+            <input id="folio-fiscal-recibo" type="text" className="ui-campo w-full uppercase"
+              placeholder="Ej. FAC-001" value={folioFiscalInput} onChange={e => setFolioFiscalInput(e.target.value)} />
           </div>
-        </div>
-      )}
+        </div>}
+        confirmText="Guardar factura" confirmDisabled={!folioFiscalInput.trim()}
+        onCancel={() => { setFacturarRecibo(null); setFolioFiscalInput(''); }}
+        onConfirm={async () => {
+          const folio = folioFiscalInput.trim().toUpperCase();
+          if (!folio) return;
+          const error = await updateReciboFactura(facturarRecibo.id, folio);
+          if (error) throw new Error('No se pudo guardar la factura. ' + error);
+          actualizarReciboEnVista(facturarRecibo.id, { estatus_factura: 'FACTURADO', folio_fiscal: folio });
+          setFacturarRecibo(null);
+          setFolioFiscalInput('');
+          if (onDataRefresh) onDataRefresh();
+        }} />}
 
-      {/* Modal Facturación */}
-      {facturarRecibo && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl shadow-[var(--shadow-brand)] w-full max-w-sm overflow-hidden animate-in fade-in zoom-in duration-200">
-            <div className="p-6">
-              <div className="w-12 h-12 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center mb-4">
-                <FileText size={24} />
-              </div>
-              <h3 className="text-lg font-black text-gray-900 mb-2">Asentar Factura</h3>
-              <p className="text-sm text-[#8e8e93] mb-4">
-                Ingresa el folio fiscal o el identificador de la factura emitida para el folio <strong>{facturarRecibo.folio}</strong>.
-              </p>
-              <input
-                type="text"
-                autoFocus
-                className="w-full border border-gray-300 rounded-[8px] p-2.5 outline-none focus:ring-2 focus:ring-amber-500 font-mono text-sm uppercase mb-6"
-                placeholder="Ej. ABC123XYZ, FAC-001..."
-                value={folioFiscalInput}
-                onChange={e => setFolioFiscalInput(e.target.value)}
-              />
-              <div className="flex items-center justify-end gap-3 font-semibold">
-                <button 
-                  onClick={() => { setFacturarRecibo(null); setFolioFiscalInput(''); }} 
-                  className="px-4 py-2 hover:bg-gray-100 text-[#45515e] rounded-[13px] transition-colors"
-                >
-                  Cancelar
-                </button>
-                <button 
-                  disabled={!folioFiscalInput.trim()}
-                  onClick={async () => {
-                     const f = folioFiscalInput.trim().toUpperCase();
-                     if (!f) return;
-                     const err = await updateReciboFactura(facturarRecibo.id, f);
-                     if (err) {
-                        toast.error(`Error guardando factura: ${err}`);
-                     } else {
-                        // Actualizamos en local para no tener que refrescar toda la data
-                        const rIndex = recibos.findIndex(r => r.id === facturarRecibo.id);
-                        if (rIndex > -1) {
-                           recibos[rIndex].estatus_factura = 'FACTURADO';
-                           recibos[rIndex].folio_fiscal = f;
-                        }
-                        // Refrescar plan view string replacement locally if needed? DataRefresh will handle it, but for now we just close model
-                        setFacturarRecibo(null);
-                        setFolioFiscalInput('');
-                        if (onDataRefresh) onDataRefresh();
-                     }
-                  }} 
-                  className="px-5 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-[13px] shadow-lg shadow-amber-600/20 transition-all active:scale-95 disabled:opacity-50"
-                >
-                  Guardar Factura
-                </button>
-              </div>
-            </div>
+      {editingFormaPago && <ModalConfirmacion isOpen title="Modificar forma de pago" type="info"
+        message={<div className="space-y-3 text-left">
+          <p>Recibo R-{editingFormaPago.folio}</p>
+          <div>
+            <label className="mb-1 block font-semibold" htmlFor="editar-forma-recibo">Forma de pago</label>
+            <select id="editar-forma-recibo" className="ui-campo w-full" value={formaPagoInput} onChange={e => setFormaPagoInput(e.target.value)}>
+              <option value="">Selecciona una forma de pago</option>
+              <option value="Depósito Bancario">Depósito Bancario</option>
+              <option value="Transferencia bancaria">Transferencia bancaria</option>
+              <option value="Tarjeta de Débito">Tarjeta de Débito</option>
+              <option value="Tarjeta de Crédito">Tarjeta de Crédito</option>
+              <option value="Efectivo">Efectivo</option>
+            </select>
           </div>
-        </div>
-      )}
-
-      {/* Modal Forma de Pago */}
-      {editingFormaPago && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl shadow-[var(--shadow-brand)] w-full max-w-sm overflow-hidden animate-in fade-in zoom-in duration-200">
-            <div className="p-6">
-              <h3 className="text-lg font-black text-gray-900 mb-2">Modificar Forma de Pago</h3>
-              <p className="text-sm text-[#8e8e93] mb-4">
-                Recibo: <strong>{editingFormaPago.folio}</strong>
-              </p>
-              
-              <div className="space-y-3 mb-6">
-                 <div>
-                    <label className="text-xs font-bold text-[#8e8e93] block mb-1">Método</label>
-                    <select className="w-full border border-gray-300 rounded-[8px] p-2.5 outline-none text-sm focus:ring-2 focus:ring-[#3b82f6] bg-white" value={formaPagoInput} onChange={e => setFormaPagoInput(e.target.value)}>
-                       <option value="">Seleccione...</option>
-                       <option value="Depósito Bancario">Depósito Bancario</option>
-                       <option value="Transferencia bancaria">Transferencia bancaria</option>
-                       <option value="Tarjeta de Débito">Tarjeta de Débito</option>
-                       <option value="Tarjeta de Crédito">Tarjeta de Crédito</option>
-                       <option value="Efectivo">Efectivo</option>
-                    </select>
-                 </div>
-                 <div>
-                    <label className="text-xs font-bold text-[#8e8e93] block mb-1">Banco (Opcional)</label>
-                    <input type="text" className="w-full border border-gray-300 rounded-[8px] p-2.5 outline-none text-sm focus:ring-2 focus:ring-[#3b82f6] bg-white" placeholder="Ej. BBVA, NO APLICA" value={bancoInput} onChange={e => setBancoInput(e.target.value)} />
-                 </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-3 font-semibold">
-                <button 
-                  onClick={() => { setEditingFormaPago(null); }} 
-                  className="px-4 py-2 hover:bg-gray-100 text-[#45515e] rounded-[13px] transition-colors"
-                >
-                  Cancelar
-                </button>
-                <button 
-                  onClick={async () => {
-                     const { error } = await supabase.from('recibos').update({ forma_pago: formaPagoInput, banco: bancoInput || 'NO APLICA' }).eq('id', editingFormaPago.id);
-                     if (error) { toast.error('Error: ' + error.message); return; }
-                     
-                     const rIndex = recibos.findIndex(r => r.id === editingFormaPago.id);
-                     if (rIndex > -1) {
-                         recibos[rIndex].forma_pago = formaPagoInput;
-                         recibos[rIndex].banco = bancoInput || 'NO APLICA';
-                     }
-                     if (reciboSeleccionado && reciboSeleccionado.id === editingFormaPago.id) {
-                         setReciboSeleccionado({ ...reciboSeleccionado, forma_pago: formaPagoInput, banco: bancoInput || 'NO APLICA' });
-                     }
-                     setEditingFormaPago(null);
-                  }}
-                  className="px-5 py-2 bg-blue-600 text-white rounded-[13px] shadow-lg shadow-blue-600/20 hover:bg-blue-700 transition-colors"
-                >
-                  Guardar
-                </button>
-              </div>
-            </div>
+          <div>
+            <label className="mb-1 block font-semibold" htmlFor="editar-banco-recibo">Banco (opcional)</label>
+            <input id="editar-banco-recibo" type="text" className="ui-campo w-full"
+              placeholder="Ej. BBVA" value={bancoInput} onChange={e => setBancoInput(e.target.value)} />
           </div>
-        </div>
-      )}
+        </div>}
+        confirmText="Guardar forma de pago" onCancel={() => setEditingFormaPago(null)}
+        onConfirm={async () => {
+          const cambios = { forma_pago: formaPagoInput, banco: bancoInput || 'NO APLICA' };
+          const { error } = await supabase.from('recibos').update(cambios).eq('id', editingFormaPago.id);
+          if (error) throw new Error('No se pudo guardar la forma de pago. ' + error.message);
+          actualizarReciboEnVista(editingFormaPago.id, cambios);
+          setEditingFormaPago(null);
+        }} />}
 
-      {/* Modal Fecha de Pago */}
-      {editingFechaPago && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl shadow-[var(--shadow-brand)] w-full max-w-sm overflow-hidden animate-in fade-in zoom-in duration-200">
-            <div className="p-6">
-              <h3 className="text-lg font-black text-gray-900 mb-2">Modificar Fecha de Pago</h3>
-              <p className="text-sm text-[#8e8e93] mb-4">
-                Recibo: <strong>{editingFechaPago.folio}</strong>
-              </p>
-              
-              <div className="space-y-3 mb-6">
-                 <div>
-                    <label className="text-xs font-bold text-[#8e8e93] block mb-1">Fecha de Pago</label>
-                    <input type="date" className="w-full border border-gray-300 rounded-[8px] p-2.5 outline-none text-sm focus:ring-2 focus:ring-[#3b82f6] bg-white" value={fechaPagoInput} onChange={e => setFechaPagoInput(e.target.value)} />
-                 </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-3 font-semibold">
-                <button 
-                  onClick={() => { setEditingFechaPago(null); }} 
-                  className="px-4 py-2 hover:bg-gray-100 text-[#45515e] rounded-[13px] transition-colors"
-                >
-                  Cancelar
-                </button>
-                <button 
-                  onClick={async () => {
-                     const { error } = await supabase.from('recibos').update({ fecha_pago: fechaPagoInput }).eq('id', editingFechaPago.id);
-                     if (error) { toast.error('Error: ' + error.message); return; }
-                     
-                     const rIndex = recibos.findIndex(r => r.id === editingFechaPago.id);
-                     if (rIndex > -1) {
-                         recibos[rIndex].fecha_pago = fechaPagoInput;
-                     }
-                     if (reciboSeleccionado && reciboSeleccionado.id === editingFechaPago.id) {
-                         setReciboSeleccionado({ ...reciboSeleccionado, fecha_pago: fechaPagoInput });
-                     }
-                     setEditingFechaPago(null);
-                  }}
-                  className="px-5 py-2 bg-blue-600 text-white rounded-[13px] shadow-lg shadow-blue-600/20 hover:bg-blue-700 transition-colors"
-                >
-                  Guardar
-                </button>
-              </div>
-            </div>
+      {editingFechaPago && <ModalConfirmacion isOpen title="Modificar fecha de pago" type="info"
+        message={<div className="space-y-3 text-left">
+          <p>Recibo R-{editingFechaPago.folio}</p>
+          <div>
+            <label className="mb-1 block font-semibold" htmlFor="editar-fecha-recibo">Fecha de pago</label>
+            <input id="editar-fecha-recibo" type="date" className="ui-campo w-full" value={fechaPagoInput} onChange={e => setFechaPagoInput(e.target.value)} />
           </div>
-        </div>
-      )}
+        </div>}
+        confirmText="Guardar fecha" onCancel={() => setEditingFechaPago(null)}
+        onConfirm={async () => {
+          const cambios = { fecha_pago: fechaPagoInput };
+          const { error } = await supabase.from('recibos').update(cambios).eq('id', editingFechaPago.id);
+          if (error) throw new Error('No se pudo guardar la fecha de pago. ' + error.message);
+          actualizarReciboEnVista(editingFechaPago.id, cambios);
+          setEditingFechaPago(null);
+        }} />}
 
       {/* Modal de Confirmación del Sistema */}
       <ModalConfirmacion {...systemConfirmModal} />
