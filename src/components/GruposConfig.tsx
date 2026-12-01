@@ -292,7 +292,7 @@ export default function GruposConfig() {
                   placeholder="Buscar por código, plan o licenciatura..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full rounded-lg border border-gray-200 bg-white py-2 pl-10 pr-4 text-sm text-[#222222] transition-shadow focus:outline-none focus:ring-2 focus:ring-[#1456f0] dark:border-gray-700 dark:bg-[#1c2228] dark:text-gray-200"
+                  className="ui-placeholder w-full rounded-lg border border-gray-200 bg-white py-2 pl-10 pr-4 text-sm text-[#222222] transition-shadow focus:outline-none focus:ring-2 focus:ring-[#1456f0] dark:border-gray-700 dark:bg-[#1c2228] dark:text-gray-200"
                 />
               </div>
             </div>

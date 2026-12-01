@@ -4,9 +4,7 @@
 .pagos-adeudos-alumnos .reporte-volver:hover{color:var(--inicio-acento)}
 .consulta-financiera .reporte-consulta{display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px 20px;padding-top:18px;margin-top:18px;border-top:1px solid var(--inicio-divisor)}
 .consulta-financiera .reporte-consulta>.selector-ciclo-modulo{width:280px;max-width:100%}
-.consulta-financiera .reporte-busqueda{display:block;width:360px;max-width:100%;font-size:12px;font-weight:600;color:var(--inicio-secundario)}
-.consulta-financiera .reporte-busqueda input{display:block;margin-top:6px;height:42px;width:100%;padding:0 12px}
-.consulta-financiera .reporte-busqueda>span{display:block;min-height:24px;line-height:24px}
+.consulta-financiera .reporte-busqueda{width:360px;max-width:100%}
 .consulta-financiera .reporte-filtros{display:flex;flex-wrap:wrap;gap:10px;width:100%;align-items:center}
 .consulta-financiera .cf-filtros-padron{width:100%}
 .consulta-financiera .cf-filtros-padron>summary{display:flex;align-items:center;gap:8px;min-height:36px;cursor:pointer;width:fit-content;font-size:12px;font-weight:600;color:var(--inicio-acento);border-radius:6px;list-style:none}

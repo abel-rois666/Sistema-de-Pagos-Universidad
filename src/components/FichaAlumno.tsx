@@ -24,12 +24,12 @@ import SelectorCicloModulo from './ui/SelectorCicloModulo';
 // ── Tabs disponibles ────────────────────────────────────────────────────────
 
 const TABS: TabDef[] = [
-  { id: 'datos_generales',  label: 'Datos Generales',  icon: <ClipboardList size={15} /> },
+  { id: 'datos_generales',  label: 'Datos generales',  icon: <ClipboardList size={15} /> },
   { id: 'inscripciones', label: 'Trayectoria e inscripciones', icon: <ClipboardList size={15} /> },
   { id: 'academico',        label: 'Historial académico',  icon: <BookOpen size={15} /> },
   { id: 'reportes',         label: 'Reportes',             icon: <ShieldCheck size={15} /> },
   { id: 'pagos', label: 'Pagos', icon: <FileText size={15} /> },
-  { id: 'servicio_social',  label: 'Servicio Social',  icon: <Briefcase size={15} />, adminOnly: true },
+  { id: 'servicio_social',  label: 'Servicio social',  icon: <Briefcase size={15} />, adminOnly: true },
   { id: 'certificacion',    label: 'Certificación',    icon: <ScrollText size={15} />, adminOnly: true },
   { id: 'titulacion',       label: 'Titulación',       icon: <GraduationCap size={15} />, adminOnly: true },
 ];
@@ -106,7 +106,7 @@ export default function FichaAlumno({
         <Search size={20} className="text-[#8e8e93] flex-shrink-0" />
         <input
           type="text"
-          className="w-full bg-transparent outline-none text-base text-[#222222] dark:text-gray-100"
+          className="ui-placeholder w-full bg-transparent outline-none text-base text-[#222222] dark:text-gray-100"
           style={{ fontFamily: 'var(--font-ui)' }}
           value={searchTerm}
           onChange={e => { setSearchTerm(e.target.value); setShowSuggestions(true); }}

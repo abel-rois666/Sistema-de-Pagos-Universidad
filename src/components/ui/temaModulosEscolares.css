@@ -2,24 +2,14 @@
 
 /* Misma base visual que Grupos y Calendario: superficies neutras y azul de marca. */
 .ic,.s911 {
-  --escolar-superficie: var(--bg-primary, #fff);
-  --escolar-texto: var(--text-primary, #222);
-  --escolar-secundario: var(--text-secondary, #45515e);
-  --escolar-borde: var(--border-gray, #e5e7eb);
-  --escolar-suave: #f9fafb;
+  --escolar-superficie: var(--ui-superficie);
+  --escolar-texto: var(--ui-texto);
+  --escolar-secundario: var(--ui-secundario);
+  --escolar-borde: var(--ui-borde);
+  --escolar-suave: var(--ui-suave);
   --escolar-acento: var(--brand-6, #1456f0);
-  --escolar-acento-texto: #2563eb;
-  --escolar-info-fondo: #eff6ff;
-  --escolar-info-texto: #1e40af;
+  --escolar-acento-texto: var(--ui-enlace);
+  --escolar-info-fondo: var(--ui-info-fondo);
+  --escolar-info-texto: var(--ui-info-texto);
   font-family: var(--font-ui, sans-serif);
-}
-.dark .ic,.dark .s911 {
-  --escolar-superficie: #1c2228;
-  --escolar-texto: #f3f4f6;
-  --escolar-secundario: #9ca3af;
-  --escolar-borde: #374151;
-  --escolar-suave: #222830;
-  --escolar-acento-texto: #60a5fa;
-  --escolar-info-fondo: #172b46;
-  --escolar-info-texto: #bfdbfe;
 }

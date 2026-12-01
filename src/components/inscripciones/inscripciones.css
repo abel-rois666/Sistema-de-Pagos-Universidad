@@ -24,9 +24,9 @@
 .ic textarea{min-height:82px;resize:vertical}
 .ic input:focus,.ic select:focus,.ic textarea:focus{outline:2px solid var(--escolar-acento);outline-offset:1px}
 .ic input[type=checkbox]{accent-color:var(--escolar-acento);flex-shrink:0}
-.ic button{border:1px solid var(--ic-linea);border-radius:7px;padding:9px 12px;display:inline-flex;align-items:center;justify-content:center;gap:7px;background:var(--ic-fondo);color:var(--ic-tinta);font-weight:650;font-size:12px;cursor:pointer}
-.ic button:hover:not(:disabled){border-color:var(--escolar-acento);background:var(--escolar-info-fondo);color:var(--escolar-info-texto)}
-.ic button:disabled{opacity:.45;cursor:not-allowed}
+.ic button:where(:not(.ui-boton)){border:1px solid var(--ic-linea);border-radius:7px;padding:9px 12px;display:inline-flex;align-items:center;justify-content:center;gap:7px;background:var(--ic-fondo);color:var(--ic-tinta);font-weight:650;font-size:12px;cursor:pointer}
+.ic button:where(:not(.ui-boton)):hover:not(:disabled){border-color:var(--escolar-acento);background:var(--escolar-info-fondo);color:var(--escolar-info-texto)}
+.ic button:where(:not(.ui-boton)):disabled{opacity:.45;cursor:not-allowed}
 .ic .ic-primario{background:var(--escolar-acento);border-color:var(--escolar-acento);color:#fff}
 .ic .ic-primario:hover:not(:disabled){background:var(--primary-700,#1d4ed8);border-color:var(--primary-700,#1d4ed8);color:#fff}
 .ic .ic-check{display:flex;gap:10px;align-items:flex-start;margin:14px 0;font-weight:500}
@@ -43,8 +43,8 @@
 .ic-acciones p{display:flex;gap:8px;align-items:center;flex:1;min-width:210px}
 .ic-scroll{overflow-x:auto;max-width:100%}
 .ic table{border-collapse:collapse;width:100%;font-size:12px;min-width:780px}
-.ic th{text-align:left;letter-spacing:.025em;background:var(--escolar-suave);font-size:11px;text-transform:uppercase}
-.ic th,.ic td{padding:13px 10px;vertical-align:top;border-bottom:1px solid var(--ic-linea)}
+.ic th{text-align:left;letter-spacing:.025em;background:var(--escolar-suave);font-size:var(--ui-ayuda)}
+.ic th,.ic td{padding:10px 12px;vertical-align:top;border-bottom:1px solid var(--ic-linea)}
 .ic td button{margin:0 4px 5px 0;white-space:nowrap}
 .ic-etiqueta{display:inline-block;border-radius:5px;background:#e6f3eb;color:#20573d;padding:4px 7px;font-weight:700}
 .ic-etiqueta.PENDIENTE,.ic-etiqueta.FUERA_FECHA{background:#fff0ce;color:#795412}
@@ -163,7 +163,7 @@
 @media(max-width:600px){.ic.ic-trayectoria{padding:12px}.ic-trayectoria .ic-contexto>label{max-width:none}.ic-trayectoria .ic-contexto>button{width:100%}}
 
 .ic-trayectoria .ic-panel>h3:first-child{margin-top:0}
-.ic-trayectoria button:disabled{opacity:1;color:var(--ic-muted);background:var(--escolar-suave)}
+.ic-trayectoria button:where(:not(.ui-boton)):disabled{opacity:1;color:var(--ic-muted);background:var(--escolar-suave)}
 
 /* Historial de solo lectura: encabezado fijo y detalle progresivo. */
 .ic-historial-dialog{max-width:960px}

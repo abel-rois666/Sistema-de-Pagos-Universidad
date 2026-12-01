@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CalendarClock, Copy, Loader2, X } from 'lucide-react';
+import { Check, CalendarClock, Copy, Loader2, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { supabase } from '../../lib/supabase';
 import { leerTodasFilas } from '../../horarios/consultas';
@@ -219,7 +219,7 @@ export default function ConfiguracionDocenteHorario({ docenteId, docenteNombre, 
           <div className="min-w-0 flex-1"><div className="mb-1 flex items-center gap-2 text-blue-700 dark:text-blue-400"><CalendarClock size={20}/><span className="text-xs font-bold uppercase tracking-widest">Disponibilidad por ciclo</span></div>
             <h2 className="text-xl font-bold text-slate-950 dark:text-white">{docenteNombre}</h2>
             <label htmlFor="ciclo-disponibilidad-docente" className="mt-3 block text-sm font-medium text-slate-700 dark:text-slate-200">Ciclo escolar de esta configuración</label>
-            <select id="ciclo-disponibilidad-docente" value={cicloSeleccionadoId} onChange={event => cambiarCiclo(event.target.value)} disabled={cargando || guardando} className="mt-1 w-full max-w-sm rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-white">
+            <select id="ciclo-disponibilidad-docente" value={cicloSeleccionadoId} onChange={event => cambiarCiclo(event.target.value)} disabled={cargando || guardando} className="ui-campo mt-1 w-full max-w-sm">
               <option value="">Selecciona un ciclo...</option>
               {ciclosOrdenados.map(ciclo => <option key={ciclo.id} value={ciclo.id}>{formatCicloEscolar(ciclo)}</option>)}
             </select>
@@ -233,7 +233,7 @@ export default function ConfiguracionDocenteHorario({ docenteId, docenteNombre, 
               </div>
               <div className="mb-4 flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
                 <div className="min-w-[12rem] flex-1"><label htmlFor="ciclo-origen-docente" className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200">Copiar configuración desde</label>
-                  <select id="ciclo-origen-docente" value={origenId} onChange={event => setOrigenId(event.target.value)} disabled={!configuracionesOrigen.length} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-white">
+                  <select id="ciclo-origen-docente" value={origenId} onChange={event => setOrigenId(event.target.value)} disabled={!configuracionesOrigen.length} className="ui-campo w-full">
                     <option value="">{configuracionesOrigen.length ? 'Selecciona el ciclo de origen...' : 'No hay otros ciclos configurados'}</option>
                     {ciclosOrdenados.filter(ciclo => configuracionesOrigen.some(config => config.ciclo_id === ciclo.id)).map(ciclo => <option key={ciclo.id} value={ciclo.id}>{formatCicloEscolar(ciclo)}</option>)}
                   </select>
@@ -246,7 +246,31 @@ export default function ConfiguracionDocenteHorario({ docenteId, docenteNombre, 
                 { texto: 'Mixto sábado', dias: [6] as DiaHorario[], inicio: 7, fin: 15 },
               ].map(p => <button key={p.texto} type="button" onClick={() => aplicarTurno(p.dias, p.inicio, p.fin)} className="rounded-full bg-blue-50 px-3 py-1.5 font-medium text-blue-700 hover:bg-blue-100 dark:bg-blue-950/40 dark:text-blue-300">+ {p.texto}</button>)}
                 <button type="button" onClick={() => setHoras(new Set())} className="rounded-full px-3 py-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">Limpiar</button></div>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{DIAS_HORARIO.map(dia => <div key={dia} className="rounded-xl border border-slate-200 p-3 dark:border-slate-700"><h4 className="mb-2 text-sm font-bold text-slate-800 dark:text-slate-100">{NOMBRES_DIAS[dia]}</h4><div className="grid grid-cols-4 gap-1.5">{Array.from({length:14},(_,i) => i+7).map(hora => <button key={hora} type="button" aria-label={`${NOMBRES_DIAS[dia]}, ${String(hora).padStart(2,'0')}:00 a ${String(hora + 1).padStart(2,'0')}:00`} aria-pressed={horas.has(claveHora(dia,hora))} onClick={() => alternarHora(dia,hora)} className={`rounded-md px-1 py-1.5 text-xs font-semibold transition-colors ${horas.has(claveHora(dia,hora)) ? 'bg-[#1456f0] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'}`}>{String(hora).padStart(2,'0')}:00</button>)}</div></div>)}</div>
+              <p className="ui-texto-secundario mb-3 text-sm">La marca de verificación indica que esa hora está disponible.</p>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {DIAS_HORARIO.map(dia => (
+                  <div key={dia} className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+                    <h4 className="mb-2 text-sm font-semibold">{NOMBRES_DIAS[dia]}</h4>
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {Array.from({ length: 14 }, (_, indice) => indice + 7).map(hora => {
+                        const disponible = horas.has(claveHora(dia, hora));
+                        const inicio = String(hora).padStart(2, '0') + ':00';
+                        const fin = String(hora + 1).padStart(2, '0') + ':00';
+                        const estilo = disponible ? 'ui-estado-exito border-[currentColor]'
+                          : 'ui-texto-secundario border-dashed border-[var(--ui-borde-control)] bg-[var(--ui-superficie)] hover:bg-[var(--ui-suave)]';
+                        return (
+                          <button key={hora} type="button" aria-label={NOMBRES_DIAS[dia] + ", " + inicio + " a " + fin}
+                            aria-pressed={disponible} onClick={() => alternarHora(dia, hora)}
+                            className={'flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-md border px-1 py-1 text-xs font-semibold tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-foco)] ' + estilo}>
+                            {disponible && <Check size={12} aria-hidden="true" />}
+                            {inicio}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
             </section>
             <section className="rounded-xl border border-blue-200 bg-blue-50/50 p-4 dark:border-blue-900 dark:bg-blue-950/20">
               <label htmlFor="max-horas-docente" className="block text-sm font-bold text-slate-900 dark:text-white">Máximo de horas presenciales por semana</label>

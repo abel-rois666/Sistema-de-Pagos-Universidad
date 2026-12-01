@@ -239,9 +239,7 @@
   font-size: 12px;
 }
 .s911 th {
-  font-size: 10px;
-  letter-spacing: .06em;
-  text-transform: uppercase;
+  font-size: var(--ui-ayuda);
   background: var(--escolar-suave);
   text-align: left;
   color: var(--escolar-secundario);

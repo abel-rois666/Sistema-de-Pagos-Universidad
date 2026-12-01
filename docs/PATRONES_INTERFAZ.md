@@ -2,6 +2,17 @@
 
 Acuerdo del usuario del 29/10/2026. Aplicar en pantallas nuevas y al modificar componentes existentes, conservando las reglas de cada módulo. Las correcciones de Inscripciones y Estadística 911 sirven de referencia; este documento no supone una auditoría completa del resto de las pantallas.
 
+## Tema y estilo de texto
+
+- Usa los tokens `--ui-*` de `src/index.css` para las superficies, texto, bordes de controles, foco y estados. Mide como mínimo 4.5:1 para texto normal, incluidos placeholders, y 3:1 para texto grande e indicadores visuales necesarios para operar. Revisa el color renderizado sobre su superficie en ambos temas.
+- Usa Outfit en títulos de página y sección, y DM Sans en controles, navegación y tablas. El tamaño base recomendado es 26 px para títulos de página, 18 px para secciones, 14 px para controles y 12 px para ayudas breves. Alinea importes a la derecha con cifras tabulares.
+- Escribe los textos de interfaz en tipo oración. Aplica la convención al menú, cabeceras, botones, etiquetas, estados y columnas. Conserva los nombres oficiales de las áreas, las siglas, las claves y el texto recibido de registros. Usa verbos concretos en las acciones, como «Consultar recibos».
+- Reutiliza las variantes de `controles.css` para botones primarios, secundarios, discretos y destructivos, y `Buscador.tsx` para búsquedas con etiqueta visible, limpieza y recuperación de foco. Los controles habituales tienen al menos 42 px de altura. Usa iconos Lucide de 16 px en filas compactas y 18 px en controles ordinarios, con nombre accesible en acciones sin texto.
+- Revisa teclado, toque, mensajes de error, solo lectura y deshabilitado. Comprueba el desplazamiento dentro de las tablas, la jerarquía de modales y el contraste de los estados. Verifica las vistas de impresión y exportación según sus formatos propios.
+- En asistentes, muestra el paso activo y los completados con `PasosAsistente`. Conserva el número de pasos que exige cada trámite y nombra la acción siguiente por su efecto, por ejemplo «Elegir firmantes».
+- En listados, coloca la paginación debajo de la tabla con «Anterior», «Siguiente» y «Página X de Y». Si el listado permite cambiar la cantidad, rotula el selector «Filas por página». Usa botones para ordenar por teclado y señala la columna y dirección activas.
+- En los PDF tabulares internos, repite el título y un contexto breve del ciclo o consulta en la continuación. Numera todas las páginas, incluidas las que contienen filtros antes de la tabla.
+
 ## Alineación y tipografía por jerarquía
 
 - Componentes equivalentes en una misma fila comparten alineación, altura, espaciado y tratamiento visual. Revisar etiquetas, ayudas, bordes y contenido de los controles, no solo sus contenedores.

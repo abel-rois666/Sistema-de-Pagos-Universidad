@@ -100,7 +100,7 @@ function Section({ icon, title, children }: SectionProps) {
       <div className="flex items-center gap-2 mb-3">
         <span className="text-[#1456f0] dark:text-[#60a5fa]">{icon}</span>
         <h3
-          className="text-xs font-bold uppercase tracking-widest text-[#8e8e93] dark:text-[#6b7280]"
+          className="text-sm font-semibold [color:var(--ui-texto)]"
           style={{ fontFamily: 'var(--font-ui)' }}
         >
           {title}
@@ -137,7 +137,7 @@ function Field({
   return (
     <div className={spanClass}>
       <label
-        className="block text-xs font-semibold text-[#45515e] dark:text-[#8e8e93] mb-1"
+        className="block text-sm font-semibold ui-texto-secundario mb-1"
         style={{ fontFamily: 'var(--font-ui)' }}
       >
         {label}
@@ -149,7 +149,7 @@ function Field({
           onChange={e => onChange(name, e.target.value)}
           placeholder={placeholder ?? label}
           maxLength={maxLength}
-          className="w-full px-3 py-2 rounded-[8px] bg-white dark:bg-[#181e25] border border-[#e5e7eb] dark:border-[rgba(255,255,255,0.12)] text-sm text-[#222222] dark:text-gray-100 outline-none focus:ring-2 focus:ring-[#3b82f6] transition-shadow"
+          className="ui-campo w-full"
           style={{ fontFamily: 'var(--font-ui)' }}
         />
       ) : (
@@ -180,7 +180,7 @@ function SelectField({ label, value, editing, name, onChange, options, colSpan }
   return (
     <div className={spanClass}>
       <label
-        className="block text-xs font-semibold text-[#45515e] dark:text-[#8e8e93] mb-1"
+        className="block text-sm font-semibold ui-texto-secundario mb-1"
         style={{ fontFamily: 'var(--font-ui)' }}
       >
         {label}
@@ -189,7 +189,7 @@ function SelectField({ label, value, editing, name, onChange, options, colSpan }
         <select
           value={value ?? ''}
           onChange={e => onChange(name, e.target.value)}
-          className="w-full px-3 py-2 rounded-[8px] bg-white dark:bg-[#181e25] border border-[#e5e7eb] dark:border-[rgba(255,255,255,0.12)] text-sm text-[#222222] dark:text-gray-100 outline-none focus:ring-2 focus:ring-[#3b82f6] transition-shadow"
+          className="ui-campo w-full"
           style={{ fontFamily: 'var(--font-ui)' }}
         >
           <option value="">— Seleccionar —</option>
@@ -270,7 +270,7 @@ function StateSelector({ label, value, editing, onChange, colSpan }: StateSelect
   return (
     <div className={spanClass}>
       <label
-        className="block text-xs font-semibold text-[#45515e] dark:text-[#8e8e93] mb-1"
+        className="block text-sm font-semibold ui-texto-secundario mb-1"
         style={{ fontFamily: 'var(--font-ui)' }}
       >
         {label}
@@ -291,7 +291,7 @@ function StateSelector({ label, value, editing, onChange, colSpan }: StateSelect
             autoComplete="off"
             onFocus={openDropdown}
             onChange={e => { setQuery(e.target.value); if (!open) openDropdown(); }}
-            className="w-full px-3 py-2 pr-8 rounded-[8px] bg-white dark:bg-[#181e25] border border-[#e5e7eb] dark:border-[rgba(255,255,255,0.12)] text-sm text-[#222222] dark:text-gray-100 outline-none focus:ring-2 focus:ring-[#3b82f6] transition-shadow"
+            className="ui-campo w-full pr-8"
             style={{ fontFamily: 'var(--font-ui)' }}
           />
           <span className="absolute inset-y-0 right-2 flex items-center pointer-events-none text-[#8e8e93]">
@@ -308,7 +308,7 @@ function StateSelector({ label, value, editing, onChange, colSpan }: StateSelect
                 width: dropPos.width,
                 zIndex: 9999,
               }}
-              className="max-h-52 overflow-y-auto bg-white dark:bg-[#1c2228] border border-[#e5e7eb] dark:border-[rgba(255,255,255,0.10)] rounded-[10px] shadow-[0_8px_32px_rgba(0,0,0,0.18)] py-1"
+              className="max-h-52 overflow-y-auto [background:var(--ui-superficie)] border [border-color:var(--ui-borde)] rounded-[10px] shadow-[0_8px_32px_rgba(0,0,0,0.18)] py-1"
             >
               {filtered.length === 0 ? (
                 <li className="px-3 py-2 text-xs text-[#8e8e93] italic" style={{ fontFamily: 'var(--font-ui)' }}>Sin resultados</li>
@@ -875,23 +875,23 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
 
 
       {/* ── Barra de acciones ─────────────────────────────────────────── */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="ui-cabecera-seccion mb-6">
         <div>
-          <h2 className="text-lg font-semibold text-[#222222] dark:text-gray-100" style={{ fontFamily: 'var(--font-display)' }}>
-            Datos Generales del Alumno
+          <h2 className="ui-seccion [color:var(--ui-texto)]">
+            Datos generales
           </h2>
-          <p className="text-xs text-[#8e8e93] dark:text-[#6b7280] mt-0.5" style={{ fontFamily: 'var(--font-ui)' }}>
+          <p className="text-sm ui-texto-secundario mt-0.5" style={{ fontFamily: 'var(--font-ui)' }}>
             Información personal, de contacto y académica de procedencia.
           </p>
         </div>
         {isAdmin && (
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2">
             {editing ? (
               <>
                 <button
                   onClick={handleCancel}
                   disabled={saving}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#45515e] dark:text-gray-300 hover:bg-[#f0f0f0] dark:hover:bg-[rgba(255,255,255,0.08)] rounded-[8px] transition-colors disabled:opacity-50"
+                  className="ui-boton ui-boton-secundario"
                   style={{ fontFamily: 'var(--font-ui)' }}
                 >
                   <X size={14} /> Cancelar
@@ -900,11 +900,7 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
                   onClick={handleSave}
                   disabled={saving || Object.keys(contactErrors).length > 0}
                   title={Object.keys(contactErrors).length > 0 ? 'Corrige los errores de contacto antes de guardar' : ''}
-                  className={`flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold text-white rounded-[8px] shadow-sm transition-colors disabled:opacity-50 active:scale-95 ${
-                    Object.keys(contactErrors).length > 0
-                      ? 'bg-rose-500 hover:bg-rose-600 cursor-not-allowed'
-                      : 'bg-[#1456f0] hover:bg-[#1d4ed8]'
-                  }`}
+                  className="ui-boton ui-boton-primario"
                   style={{ fontFamily: 'var(--font-ui)' }}
                 >
                   {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
@@ -914,7 +910,7 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
             ) : (
               <button
                 onClick={() => setEditing(true)}
-                className="flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold text-[#1456f0] dark:text-[#60a5fa] border border-[#1456f0]/40 dark:border-[#60a5fa]/40 hover:bg-[#1456f0]/8 dark:hover:bg-[#60a5fa]/10 rounded-[8px] transition-colors"
+                className="ui-boton ui-boton-primario"
                 style={{ fontFamily: 'var(--font-ui)' }}
               >
                 <Edit2 size={14} /> Editar
@@ -931,15 +927,16 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
         <div className="mb-6 bg-blue-50/50 dark:bg-[#1c2228] border border-blue-100 dark:border-[rgba(255,255,255,0.08)] rounded-[12px] p-4">
           <div className="flex flex-col md:flex-row md:items-end gap-3">
             <div className="flex-1">
-              <label className="flex items-center gap-2 text-xs font-bold text-[#1456f0] dark:text-[#60a5fa] uppercase tracking-wider mb-2" style={{ fontFamily: 'var(--font-ui)' }}>
-                <Search size={14} /> Sincronización con Sistema Legado
+              <label htmlFor="ficha-busqueda-legado" className="mb-2 flex items-center gap-2 text-sm font-semibold ui-enlace">
+                <Search size={14} /> Sincronización con el sistema legado
               </label>
               <input 
                 type="text" 
+                id="ficha-busqueda-legado"
                 value={terminoBusqueda}
                 onChange={e => setTerminoBusqueda(e.target.value)}
                 placeholder="Nombre del alumno..."
-                className="w-full px-3 py-2 rounded-[8px] bg-white dark:bg-[#181e25] border border-blue-200 dark:border-[rgba(255,255,255,0.12)] text-sm text-[#222222] dark:text-gray-100 outline-none focus:ring-2 focus:ring-[#3b82f6]"
+                className="ui-campo w-full"
                 style={{ fontFamily: 'var(--font-ui)' }}
               />
             </div>
@@ -947,10 +944,10 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
               type="button"
               onClick={handleBuscarGES}
               disabled={buscandoGes || !terminoBusqueda.trim()}
-              className="px-4 py-2 bg-[#1456f0] hover:bg-[#1d4ed8] text-white text-sm font-semibold rounded-[8px] transition-colors disabled:opacity-50 h-[38px] flex items-center justify-center min-w-[160px]"
+              className="ui-boton ui-boton-secundario"
               style={{ fontFamily: 'var(--font-ui)' }}
             >
-              {buscandoGes ? <Loader2 size={16} className="animate-spin" /> : 'Buscar Coincidencias'}
+              {buscandoGes ? <Loader2 size={16} className="animate-spin" /> : 'Buscar coincidencias'}
             </button>
           </div>
           
@@ -976,59 +973,59 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
       )}
 
       {/* ── Sección 1: Situación Académica y Escolar (Nueva Sección Unificada) ───────── */}
-      <Section icon={<GraduationCap size={15} />} title="Situación Académica y Escolar">
+      <Section icon={<GraduationCap size={15} />} title="Situación académica">
         {/* Nombre estructurado en modo edición */}
         {editing ? (
           <>
             <div>
-              <label className="block text-xs font-semibold text-[#45515e] dark:text-[#8e8e93] mb-1">
+              <label className="block text-sm font-semibold ui-texto-secundario mb-1">
                 Apellido Paterno <span className="text-red-500">*</span>
               </label>
               <input
                 type="text"
                 value={academicForm.apellido_paterno}
                 onChange={e => setAcademicForm(prev => ({ ...prev, apellido_paterno: e.target.value.toUpperCase() }))}
-                className="w-full border border-gray-300 dark:border-[rgba(255,255,255,0.08)] rounded-[8px] px-3 py-1.5 text-sm bg-white dark:bg-[#1c2228] text-gray-900 dark:text-gray-100 outline-none focus:ring-2 focus:ring-[#3b82f6]"
+                className="ui-campo w-full"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#45515e] dark:text-[#8e8e93] mb-1">
+              <label className="block text-sm font-semibold ui-texto-secundario mb-1">
                 Apellido Materno
               </label>
               <input
                 type="text"
                 value={academicForm.apellido_materno}
                 onChange={e => setAcademicForm(prev => ({ ...prev, apellido_materno: e.target.value.toUpperCase() }))}
-                className="w-full border border-gray-300 dark:border-[rgba(255,255,255,0.08)] rounded-[8px] px-3 py-1.5 text-sm bg-white dark:bg-[#1c2228] text-gray-900 dark:text-gray-100 outline-none focus:ring-2 focus:ring-[#3b82f6]"
+                className="ui-campo w-full"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#45515e] dark:text-[#8e8e93] mb-1">
+              <label className="block text-sm font-semibold ui-texto-secundario mb-1">
                 Nombre(s) <span className="text-red-500">*</span>
               </label>
               <input
                 type="text"
                 value={academicForm.nombres}
                 onChange={e => setAcademicForm(prev => ({ ...prev, nombres: e.target.value.toUpperCase() }))}
-                className="w-full border border-gray-300 dark:border-[rgba(255,255,255,0.08)] rounded-[8px] px-3 py-1.5 text-sm bg-white dark:bg-[#1c2228] text-gray-900 dark:text-gray-100 outline-none focus:ring-2 focus:ring-[#3b82f6]"
+                className="ui-campo w-full"
               />
             </div>
           </>
         ) : (
           <div className="sm:col-span-2 xl:col-span-3 mb-1">
-            <span className="text-xs font-semibold text-[#45515e] dark:text-[#8e8e93] block mb-0.5">Nombre Completo</span>
+            <span className="text-sm font-semibold ui-texto-secundario block mb-0.5">Nombre Completo</span>
             <p className="text-sm font-bold text-[#222222] dark:text-gray-100">{alumno.nombre_completo}</p>
           </div>
         )}
 
         {/* Grado */}
         <div>
-          <label className="block text-xs font-semibold text-[#45515e] dark:text-[#8e8e93] mb-1">Grado Actual</label>
+          <label className="block text-sm font-semibold ui-texto-secundario mb-1">Grado actual</label>
           {editing ? (
             <select
               value={academicForm.grado_actual}
               onChange={e => setAcademicForm(prev => ({ ...prev, grado_actual: e.target.value }))}
-              className="w-full border border-gray-300 dark:border-[rgba(255,255,255,0.08)] rounded-[8px] px-3 py-1.5 text-sm bg-white dark:bg-[#1c2228] text-gray-900 dark:text-gray-100 outline-none focus:ring-2 focus:ring-[#3b82f6]"
+              className="ui-campo w-full"
             >
               {(catalogos?.grados || ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'EGRESADO']).map(g => (
                 <option key={g} value={g}>{g}</option>
@@ -1041,12 +1038,12 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
 
         {/* Turno */}
         <div>
-          <label className="block text-xs font-semibold text-[#45515e] dark:text-[#8e8e93] mb-1">Turno</label>
+          <label className="block text-sm font-semibold ui-texto-secundario mb-1">Turno</label>
           {editing ? (
             <select
               value={academicForm.turno}
               onChange={e => setAcademicForm(prev => ({ ...prev, turno: e.target.value }))}
-              className="w-full border border-gray-300 dark:border-[rgba(255,255,255,0.08)] rounded-[8px] px-3 py-1.5 text-sm bg-white dark:bg-[#1c2228] text-gray-900 dark:text-gray-100 outline-none focus:ring-2 focus:ring-[#3b82f6]"
+              className="ui-campo w-full"
             >
               {(catalogos?.turnos || ['MATUTINO', 'VESPERTINO', 'MIXTO', 'SABATINO']).map(t => (
                 <option key={t} value={t}>{t}</option>
@@ -1057,9 +1054,9 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
           )}
         </div>
 
-        {/* Estatus Institucional */}
+        {/* Estatus institucional */}
         <div>
-          <label className="block text-xs font-semibold text-[#45515e] dark:text-[#8e8e93] mb-1">
+          <label className="block text-sm font-semibold ui-texto-secundario mb-1">
             Estatus Institucional
           </label>
           <div className="flex flex-wrap items-center gap-2 pt-0.5">
@@ -1083,7 +1080,7 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
 
         {/* Beca Tipo y Porcentaje */}
         <div>
-          <label className="block text-xs font-semibold text-[#45515e] dark:text-[#8e8e93] mb-1">Beca</label>
+          <label className="block text-sm font-semibold ui-texto-secundario mb-1">Beca</label>
           {editing ? (
             <div className="grid grid-cols-2 gap-2">
               <select
@@ -1114,14 +1111,14 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
 
         {/* Observaciones de pago / titulación */}
         <div className="sm:col-span-2">
-          <label className="block text-xs font-semibold text-[#45515e] dark:text-[#8e8e93] mb-1">Observaciones Académicas / Pago</label>
+          <label className="block text-sm font-semibold ui-texto-secundario mb-1">Observaciones académicas o de pago</label>
           {editing ? (
             <input
               type="text"
               value={academicForm.observaciones_pago_titulacion}
               onChange={e => setAcademicForm(prev => ({ ...prev, observaciones_pago_titulacion: e.target.value }))}
               placeholder="Notas u observaciones de titulación..."
-              className="w-full border border-gray-300 dark:border-[rgba(255,255,255,0.08)] rounded-[8px] px-3 py-1.5 text-sm bg-white dark:bg-[#1c2228] text-gray-900 dark:text-gray-100 outline-none focus:ring-2 focus:ring-[#3b82f6]"
+              className="ui-campo w-full"
             />
           ) : (
             <p className="text-sm text-[#222222] dark:text-gray-100 italic">
@@ -1136,7 +1133,7 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
         <Section icon={<Baby size={15} />} title="Nacimiento">
           <div>
             <label
-              className="block text-xs font-semibold text-[#45515e] dark:text-[#8e8e93] mb-1"
+              className="block text-sm font-semibold ui-texto-secundario mb-1"
               style={{ fontFamily: 'var(--font-ui)' }}
             >
               Fecha de Nacimiento
@@ -1146,7 +1143,7 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
                 type="date"
                 value={form.fecha_nacimiento ?? ''}
                 onChange={e => handleChange('fecha_nacimiento', e.target.value)}
-                className="w-full px-3 py-2 rounded-[8px] bg-white dark:bg-[#181e25] border border-[#e5e7eb] dark:border-[rgba(255,255,255,0.12)] text-sm text-[#222222] dark:text-gray-100 outline-none focus:ring-2 focus:ring-[#3b82f6] transition-shadow"
+                className="ui-campo w-full"
                 style={{ fontFamily: 'var(--font-ui)' }}
               />
             ) : (
@@ -1159,7 +1156,7 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
             )}
             {/* Edad inline en modo edición */}
             {editing && edad !== null && (
-              <p className="text-xs text-[#8e8e93] dark:text-[#6b7280] mt-1 pl-1" style={{ fontFamily: 'var(--font-ui)' }}>
+              <p className="text-sm ui-texto-secundario mt-1 pl-1" style={{ fontFamily: 'var(--font-ui)' }}>
                 Edad calculada: <strong className="text-[#1456f0] dark:text-[#60a5fa]">{edad} años</strong>
               </p>
             )}
@@ -1207,7 +1204,7 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
         {/* ── Campo CURP con validación RENAPO ── */}
         <div className="sm:col-span-2">
           <label
-            className="block text-xs font-semibold text-[#45515e] dark:text-[#8e8e93] mb-1"
+            className="block text-sm font-semibold ui-texto-secundario mb-1"
             style={{ fontFamily: 'var(--font-ui)' }}
           >
             CURP
@@ -1309,7 +1306,7 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
           {/* ── Campo C.P. con autocomplete ── */}
           <div>
             <label
-              className="block text-xs font-semibold text-[#45515e] dark:text-[#8e8e93] mb-1"
+              className="block text-sm font-semibold ui-texto-secundario mb-1"
               style={{ fontFamily: 'var(--font-ui)' }}
             >
               C.P.
@@ -1359,7 +1356,7 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
           {/* Municipio — solo lectura, se rellena desde la API del CP */}
           <div>
             <label
-              className="block text-xs font-semibold text-[#45515e] dark:text-[#8e8e93] mb-1"
+              className="block text-sm font-semibold ui-texto-secundario mb-1"
               style={{ fontFamily: 'var(--font-ui)' }}
             >
               Municipio / Alcaldía
@@ -1384,7 +1381,7 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
           {/* Estado — solo lectura, se rellena desde la API del CP */}
           <div>
             <label
-              className="block text-xs font-semibold text-[#45515e] dark:text-[#8e8e93] mb-1"
+              className="block text-sm font-semibold ui-texto-secundario mb-1"
               style={{ fontFamily: 'var(--font-ui)' }}
             >
               Estado
@@ -1418,7 +1415,7 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
 
         {/* ── Teléfono fijo ── */}
         <div>
-          <label className="block text-xs font-semibold text-[#45515e] dark:text-[#8e8e93] mb-1" style={{ fontFamily: 'var(--font-ui)' }}>
+          <label className="block text-sm font-semibold ui-texto-secundario mb-1" style={{ fontFamily: 'var(--font-ui)' }}>
             Teléfono (fijo)
           </label>
           {editing ? (
@@ -1463,7 +1460,7 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
 
         {/* ── Celular ── */}
         <div>
-          <label className="block text-xs font-semibold text-[#45515e] dark:text-[#8e8e93] mb-1" style={{ fontFamily: 'var(--font-ui)' }}>
+          <label className="block text-sm font-semibold ui-texto-secundario mb-1" style={{ fontFamily: 'var(--font-ui)' }}>
             Celular
           </label>
           {editing ? (
@@ -1508,7 +1505,7 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
 
         {/* ── Correo electrónico ── */}
         <div>
-          <label className="block text-xs font-semibold text-[#45515e] dark:text-[#8e8e93] mb-1" style={{ fontFamily: 'var(--font-ui)' }}>
+          <label className="block text-sm font-semibold ui-texto-secundario mb-1" style={{ fontFamily: 'var(--font-ui)' }}>
             Correo Electrónico
           </label>
           {editing ? (
@@ -1553,7 +1550,7 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
       </Section>
 
       {/* ── Sección: Escolaridad de Procedencia ──────────────────────── */}
-      <Section icon={<School size={15} />} title="Escolaridad de Procedencia">
+      <Section icon={<School size={15} />} title="Escolaridad de procedencia">
         <Field
           label="Escuela de Procedencia"
           name="escuela_procedencia"
@@ -1572,7 +1569,7 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
       </Section>
 
       {/* ── Sección: Datos Complementarios ───────────────────────────── */}
-      <Section icon={<HeartHandshake size={15} />} title="Datos Complementarios">
+      <Section icon={<HeartHandshake size={15} />} title="Datos complementarios">
         <Field
           label="Discapacidad"
           name="discapacidad"
@@ -1594,7 +1591,7 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
 
       {/* ── Nota informativa (no admin) ───────────────────────────────── */}
       {!isAdmin && (
-        <p className="mt-4 text-xs text-[#8e8e93] dark:text-[#6b7280] text-center" style={{ fontFamily: 'var(--font-ui)' }}>
+        <p className="mt-4 text-sm ui-texto-secundario text-center" style={{ fontFamily: 'var(--font-ui)' }}>
           Sólo los administradores pueden editar estos datos.
         </p>
       )}

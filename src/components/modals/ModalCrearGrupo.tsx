@@ -1,3 +1,6 @@
+import PasosAsistente from '../ui/PasosAsistente';
+import Buscador from '../ui/Buscador';
+import { useDialogoPersonal } from '../../hooks/useDialogoPersonal';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, BookOpen, Check, ChevronLeft, ChevronRight, Loader2, Users, X } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -25,7 +28,7 @@ type ConfirmacionPendiente =
   | { tipo: 'grado'; valor: number }
   | { tipo: 'modo'; valor: boolean }
   | { tipo: 'rango'; inicio: number | null; fin: number | null };
-const campo = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-[#1456f0] focus:ring-2 focus:ring-[#1456f0]/15 dark:border-slate-600 dark:bg-slate-800 dark:text-white';
+const campo = 'ui-campo w-full';
 const etiqueta = 'mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200';
 
 const textosConfirmacion: Record<ConfirmacionPendiente['tipo'], { titulo: string; mensaje: string; confirmar: string }> = {
@@ -61,6 +64,7 @@ export default function ModalCrearGrupo({ isOpen, onClose, onGrupoCreated }: Pro
   const [errorAsignaturas, setErrorAsignaturas] = useState(false);
   const [errorAlumnos, setErrorAlumnos] = useState(false);
   const [guardando, setGuardando] = useState(false);
+  const [busquedaMateria, setBusquedaMateria] = useState('');
   const [busquedaAlumno, setBusquedaAlumno] = useState('');
   const [alumnosInicializadosPara, setAlumnosInicializadosPara] = useState('');
   const [confirmacion, setConfirmacion] = useState<ConfirmacionPendiente | null>(null);
@@ -72,6 +76,10 @@ export default function ModalCrearGrupo({ isOpen, onClose, onGrupoCreated }: Pro
   const periodos = useMemo(() => periodosDelPlan(asignaturas), [asignaturas]);
   const gradosDisponibles = useMemo(() => Array.from({ length: Math.max(plan?.total_periodos || 0, ...periodos, 1) }, (_, index) => index + 1), [plan?.total_periodos, periodos]);
   const asignaturasOrdenadas = useMemo(() => ordenarAsignaturasGrupo(asignaturas.filter(item => item.activo !== false), grado || 0), [asignaturas, grado]);
+  const terminoMateria = busquedaMateria.trim().toLocaleLowerCase('es-MX');
+  const materiasVisibles = asignaturasOrdenadas.filter(materia =>
+    [materia.nombre, materia.clave_legado].some(valor => valor?.toLocaleLowerCase('es-MX').includes(terminoMateria)));
+
   const carrera = plan?.carrera?.nombre || '';
   const esSugerido = (alumno: AlumnoNuevoGrupo) => esMultigrado
     ? gradoInicio !== null && gradoFin !== null && coincideAlumnoMultigrado(alumno, planId, gradoInicio, gradoFin, turno)
@@ -96,7 +104,7 @@ export default function ModalCrearGrupo({ isOpen, onClose, onGrupoCreated }: Pro
     setPaso(1);
     setCodigo(''); setCicloId(''); setPlanId(''); setTurno('Matutino'); setEstatus('activo');
     setGrado(null); setEsMultigrado(false); setGradoInicio(null); setGradoFin(null); setAsignaturaIds(new Set()); setAlumnoIds(new Set());
-    setPlanes([]); setAsignaturas([]); setAlumnos([]); setBusquedaAlumno(''); setAlumnosInicializadosPara('');
+    setPlanes([]); setAsignaturas([]); setAlumnos([]); setBusquedaAlumno(''); setBusquedaMateria(''); setAlumnosInicializadosPara('');
     setConfirmacion(null); setGradoAdvertido(false);
     setCargandoAsignaturas(false); setCargandoAlumnos(false); setErrorAsignaturas(false); setErrorAlumnos(false);
     setCargandoPlanes(true);
@@ -125,6 +133,7 @@ export default function ModalCrearGrupo({ isOpen, onClose, onGrupoCreated }: Pro
 
   const aplicarPlan = (nuevoId: string) => {
     solicitudAlumnos.current += 1;
+    setBusquedaMateria('');
     setPlanId(nuevoId); setGrado(null); setEsMultigrado(false); setGradoInicio(null); setGradoFin(null);
     setAsignaturaIds(new Set()); setAlumnoIds(new Set()); setAlumnosInicializadosPara(''); setAlumnos([]);
   };
@@ -245,19 +254,18 @@ export default function ModalCrearGrupo({ isOpen, onClose, onGrupoCreated }: Pro
     } finally { setGuardando(false); }
   };
 
+  const { dialogo, teclado } = useDialogoPersonal(isOpen, cerrar);
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/70 p-2 sm:p-5" role="dialog" aria-modal="true" aria-label="Crear grupo">
-      <div className="flex max-h-[96vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-[#1c2228]">
+    <div ref={dialogo} onKeyDown={teclado} className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/70 p-2 sm:p-5" role="dialog" aria-modal="true" aria-label="Crear grupo">
+      <div className="flex max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2.5rem)] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-[var(--ui-superficie)] text-[var(--ui-texto)] shadow-2xl dark:border-slate-700">
         <header className="border-b border-slate-200 px-5 py-4 dark:border-slate-700 sm:px-7">
           <div className="flex items-start justify-between gap-4">
-            <div><p className="text-xs font-bold uppercase tracking-widest text-[#1456f0] dark:text-blue-400">Alta de grupo</p><h2 className="mt-1 text-xl font-bold text-slate-950 dark:text-white">Nuevo Grupo</h2><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Los datos se guardan juntos al terminar los tres pasos.</p></div>
-            <button type="button" onClick={cerrar} disabled={guardando} aria-label="Cerrar" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 disabled:opacity-50 dark:hover:bg-slate-800"><X size={20}/></button>
+            <div><h2 className="ui-titulo">Nuevo grupo</h2><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Los datos se guardan juntos al terminar los tres pasos.</p></div>
+            <button type="button" onClick={cerrar} disabled={guardando} aria-label="Cerrar" className="ui-boton ui-boton-discreto"><X size={20}/></button>
           </div>
-          <ol className="mt-5 grid grid-cols-3 gap-2" aria-label="Progreso de creación">
-            {(['Datos del grupo', 'Bloque y materias', 'Alumnos'] as const).map((nombre, indice) => <li key={nombre} className={`rounded-lg border px-2 py-2 text-center text-xs font-semibold sm:text-sm ${paso === indice + 1 ? 'border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300' : paso > indice + 1 ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300' : 'border-slate-200 text-slate-500 dark:border-slate-700 dark:text-slate-400'}`} aria-current={paso === indice + 1 ? 'step' : undefined}>{indice + 1}. {nombre}</li>)}
-          </ol>
+          <div className="mt-4"><PasosAsistente paso={paso} etapas={['Datos del grupo', 'Bloque y materias', 'Alumnos']} /></div>
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-7 sm:py-6">
@@ -272,21 +280,23 @@ export default function ModalCrearGrupo({ isOpen, onClose, onGrupoCreated }: Pro
 
           {paso === 2 && <div className="space-y-5">
             <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 dark:border-blue-900 dark:bg-blue-950/30"><div className="flex items-center gap-2 font-semibold text-blue-900 dark:text-blue-200"><BookOpen size={18}/> Materias del plan</div><p className="mt-1 text-sm text-blue-800 dark:text-blue-300">{esMultigrado ? 'Elige el bloque común de materias. En el siguiente paso definirás por separado el rango de grados de los alumnos.' : 'Elige un grado existente. Sus materias se marcarán automáticamente; puedes ajustar la selección.'}</p></div>
-            <div className="flex flex-wrap items-end justify-between gap-3"><div className="w-full max-w-xs"><label htmlFor="grupo-grado" className={etiqueta}>{esMultigrado ? 'Bloque de materias *' : 'Grado / bloque *'}</label><select id="grupo-grado" value={grado ?? ''} onChange={event => cambiarGrado(Number(event.target.value))} className={campo}><option value="" disabled>Selecciona un bloque...</option>{periodos.map(numero => <option key={numero} value={numero}>{formatGrado(numero)} · {asignaturasDelGrado(asignaturas, numero).length} materias</option>)}</select></div><span className="text-sm font-semibold text-[#1456f0] dark:text-blue-400">{asignaturaIds.size} materias elegidas</span></div>
-            {cargandoAsignaturas ? <div className="flex justify-center py-12"><Loader2 className="animate-spin text-blue-600"/></div> : <div className="grid gap-3 md:grid-cols-2">{asignaturasOrdenadas.map(asignatura => <label key={asignatura.id} className={`flex cursor-pointer gap-3 rounded-xl border p-3 transition-colors ${asignaturaIds.has(asignatura.id) ? 'border-blue-400 bg-blue-50/70 dark:border-blue-700 dark:bg-blue-950/30' : 'border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800'}`}><input type="checkbox" checked={asignaturaIds.has(asignatura.id)} onChange={() => setAsignaturaIds(actual => { const siguiente = new Set(actual); if (siguiente.has(asignatura.id)) siguiente.delete(asignatura.id); else siguiente.add(asignatura.id); return siguiente; })} className="mt-1 accent-[#1456f0]"/><span className="min-w-0"><strong className="block text-sm text-slate-900 dark:text-white">{asignatura.nombre}</strong><span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">{asignatura.clave_legado} · Grado {asignatura.numero_periodo ?? 'sin definir'}</span></span></label>)}</div>}
+            <div className="flex flex-wrap items-end justify-between gap-3"><div className="w-full max-w-xs"><label htmlFor="grupo-grado" className={etiqueta}>{esMultigrado ? 'Bloque de materias *' : 'Grado / bloque *'}</label><select id="grupo-grado" value={grado ?? ''} onChange={event => cambiarGrado(Number(event.target.value))} className={campo}><option value="" disabled>Selecciona un bloque...</option>{periodos.map(numero => <option key={numero} value={numero}>{formatGrado(numero)} · {asignaturasDelGrado(asignaturas, numero).length} materias</option>)}</select></div><span className="text-sm font-semibold text-[#1456f0] dark:text-blue-400">{asignaturaIds.size} materias seleccionadas</span></div>
+            <Buscador etiqueta="Buscar materia" valor={busquedaMateria} onChange={setBusquedaMateria} placeholder="Nombre o clave" className="w-full max-w-md" disabled={cargandoAsignaturas} />
+            {!cargandoAsignaturas && !materiasVisibles.length && <p role="status" className="ui-texto-secundario text-sm">{terminoMateria ? 'No hay materias que coincidan con la búsqueda.' : 'Este plan no tiene materias disponibles.'}</p>}
+            {cargandoAsignaturas ? <div className="flex justify-center py-12"><Loader2 className="animate-spin text-blue-600"/></div> : <div className="grid gap-3 md:grid-cols-2">{materiasVisibles.map(asignatura => <label key={asignatura.id} className={`flex cursor-pointer gap-3 rounded-xl border p-3 transition-colors ${asignaturaIds.has(asignatura.id) ? 'border-blue-400 bg-blue-50/70 dark:border-blue-700 dark:bg-blue-950/30' : 'border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800'}`}><input type="checkbox" checked={asignaturaIds.has(asignatura.id)} onChange={() => setAsignaturaIds(actual => { const siguiente = new Set(actual); if (siguiente.has(asignatura.id)) siguiente.delete(asignatura.id); else siguiente.add(asignatura.id); return siguiente; })} className="mt-1 accent-[#1456f0]"/><span className="min-w-0"><strong className="block text-sm text-slate-900 dark:text-white">{asignatura.nombre}</strong><span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">{asignatura.clave_legado} · Grado {asignatura.numero_periodo ?? 'sin definir'}</span></span></label>)}</div>}
           </div>}
 
           {paso === 3 && <div className="space-y-4">
             <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 dark:border-blue-900 dark:bg-blue-950/30"><div className="flex items-center gap-2 font-semibold text-blue-900 dark:text-blue-200"><Users size={18}/> Alumnos del grupo</div><p className="mt-1 text-sm text-blue-800 dark:text-blue-300">{esMultigrado ? `Se sugieren alumnos activos del plan ${plan?.nombre || ''}, turno ${turno} y grados del rango elegido. Todos cursarán las mismas materias.` : `Se sugieren alumnos activos de ${carrera || 'la carrera'} con grado ${formatGrado(grado)} y turno ${turno}.`} Puedes guardar el grupo sin alumnos.</p></div>
             {esMultigrado && <SelectorRangoMultigrado grados={gradosDisponibles} inicio={gradoInicio} fin={gradoFin} alumnosSugeridos={alumnosSugeridos} onChange={cambiarRango} />}
-            <div className="flex flex-wrap items-center justify-between gap-3"><input type="search" value={busquedaAlumno} onChange={event => setBusquedaAlumno(event.target.value)} placeholder="Buscar por nombre o matrícula..." aria-label="Buscar alumno" className={`${campo} max-w-md`}/><span className="text-sm font-semibold text-[#1456f0] dark:text-blue-400">{alumnoIds.size} alumnos seleccionados</span></div>
+            <div className="flex flex-wrap items-center justify-between gap-3"><Buscador etiqueta="Buscar alumno" valor={busquedaAlumno} onChange={setBusquedaAlumno} placeholder="Nombre o matrícula" className="w-full max-w-md" /><span className="text-sm font-semibold text-[#1456f0] dark:text-blue-400">{alumnoIds.size} alumnos seleccionados</span></div>
             {cargandoAlumnos ? <div className="flex justify-center py-12"><Loader2 className="animate-spin text-blue-600"/></div> : errorAlumnos ? <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">No se pudieron cargar los alumnos. <button type="button" onClick={() => void irAAlumnos()} className="font-semibold underline">Reintentar</button></div> : <div className="max-h-80 space-y-2 overflow-y-auto rounded-xl border border-slate-200 p-2 dark:border-slate-700">{alumnosVisibles.length ? alumnosVisibles.slice(0, 100).map(alumno => { const sugerido = esSugerido(alumno); return <label key={alumno.id} className="flex cursor-pointer items-start gap-3 rounded-lg p-2 hover:bg-slate-50 dark:hover:bg-slate-800"><input type="checkbox" checked={alumnoIds.has(alumno.id)} onChange={() => setAlumnoIds(actual => { const siguiente = new Set(actual); if (siguiente.has(alumno.id)) siguiente.delete(alumno.id); else siguiente.add(alumno.id); return siguiente; })} className="mt-1 accent-[#1456f0]"/><span className="min-w-0 flex-1"><strong className="block text-sm text-slate-900 dark:text-white">{alumno.nombre_completo}</strong><span className="text-xs text-slate-500 dark:text-slate-400">{alumno.matricula || 'Sin matrícula'} · Grado {formatGrado(alumno.grado_actual)} · {alumno.turno || 'Sin turno'}</span></span>{!sugerido && alumnoIds.has(alumno.id) && <AlertTriangle size={16} className="shrink-0 text-amber-500" aria-label="Revisar grado o turno"/>}</label>; }) : <p className="p-4 text-sm text-slate-500 dark:text-slate-400">{busquedaAlumno ? 'No hay coincidencias. Prueba otra búsqueda.' : esMultigrado && gradoInicio === null ? 'Elige el rango de grados para ver alumnos sugeridos.' : 'No hay alumnos sugeridos; puedes buscar y seleccionar alumnos activos.'}</p>}{alumnosVisibles.length > 100 && <p className="p-2 text-xs text-slate-500">Se muestran 100 resultados. Busca por nombre o matrícula para encontrar más.</p>}</div>}
             <div className="rounded-xl bg-slate-50 p-3 text-sm text-slate-700 dark:bg-slate-800/60 dark:text-slate-200"><strong>Resumen:</strong> {plan?.nombre} · {turno} · Bloque {grado} {esMultigrado ? `· Grados ${gradoInicio ?? '—'}–${gradoFin ?? '—'}` : ''} · {asignaturaIds.size} materias · {alumnoIds.size} alumnos</div>
             <p className="text-xs text-slate-500 dark:text-slate-400">Al guardar, cada alumno elegido se vincula a las {asignaturaIds.size} materias seleccionadas. Los docentes se asignan después.</p>
           </div>}
         </div>
 
-        <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 px-5 py-4 dark:border-slate-700 sm:px-7"><button type="button" onClick={cerrar} disabled={guardando} className="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-50 dark:text-slate-300 dark:hover:bg-slate-800">Cancelar</button><div className="flex items-center gap-2">{paso > 1 && <button type="button" onClick={() => setPaso(paso === 3 ? 2 : 1)} disabled={guardando} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 dark:border-slate-600 dark:text-slate-200"><ChevronLeft size={16}/> Atrás</button>}{paso === 1 ? <button type="button" onClick={irAMaterias} disabled={cargandoPlanes || cargandoAsignaturas} className="inline-flex items-center gap-1 rounded-lg bg-[#1456f0] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Materias <ChevronRight size={16}/></button> : paso === 2 ? <button type="button" onClick={() => void irAAlumnos()} disabled={cargandoAsignaturas} className="inline-flex items-center gap-1 rounded-lg bg-[#1456f0] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Alumnos <ChevronRight size={16}/></button> : <button type="button" onClick={() => void guardar()} disabled={guardando || cargandoAlumnos || !alumnosInicializadosPara} className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{guardando ? <Loader2 size={16} className="animate-spin"/> : <Check size={16}/>} Guardar grupo</button>}</div></footer>
+        <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 px-5 py-4 dark:border-slate-700 sm:px-7"><button type="button" onClick={cerrar} disabled={guardando} className="ui-boton ui-boton-secundario">Cancelar</button><div className="flex flex-wrap items-center justify-end gap-2">{paso > 1 && <button type="button" onClick={() => setPaso(paso === 3 ? 2 : 1)} disabled={guardando} className="ui-boton ui-boton-secundario"><ChevronLeft size={16}/> Atrás</button>}{paso === 1 ? <button type="button" onClick={irAMaterias} disabled={cargandoPlanes || cargandoAsignaturas} className="ui-boton ui-boton-primario">Elegir materias <ChevronRight size={16}/></button> : paso === 2 ? <button type="button" onClick={() => void irAAlumnos()} disabled={cargandoAsignaturas} className="ui-boton ui-boton-primario">Elegir alumnos <ChevronRight size={16}/></button> : <button type="button" onClick={() => void guardar()} disabled={guardando || cargandoAlumnos || !alumnosInicializadosPara} className="ui-boton ui-boton-primario">{guardando ? <Loader2 size={16} className="animate-spin"/> : <Check size={16}/>} Guardar grupo</button>}</div></footer>
       </div>
       <ModalConfirmacion isOpen={confirmacion !== null} title={confirmacion ? textosConfirmacion[confirmacion.tipo].titulo : ''} message={confirmacion ? textosConfirmacion[confirmacion.tipo].mensaje : ''} confirmText={confirmacion ? textosConfirmacion[confirmacion.tipo].confirmar : 'Continuar'} cancelText={confirmacion?.tipo === 'cerrar' ? 'Seguir editando' : 'Conservar selección'} type={confirmacion?.tipo === 'cerrar' ? 'danger' : 'warning'} onConfirm={confirmarCambio} onCancel={() => setConfirmacion(null)} />
     </div>

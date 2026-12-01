@@ -104,7 +104,7 @@ export const AppConfigSettings: React.FC<Props> = ({ onBack }) => {
 
   const isBase64 = (logoUrl || '').startsWith('data:');
 
-  const INPUT = 'w-full p-3 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:ring-2 focus:ring-indigo-500 outline-none transition-all text-sm';
+  const INPUT = 'ui-campo w-full py-2';
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950 p-4 sm:p-8 transition-colors duration-300">

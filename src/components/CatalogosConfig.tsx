@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
     ArrowLeft, Plus, Edit2, Save, X, Trash2,
@@ -14,6 +14,7 @@ interface CatalogosConfigProps {
 }
 
 type TabKey = 'concepto' | 'licenciatura' | 'beca_tipo' | 'beca_porcentaje' | 'grado' | 'turno' | 'estatus_alumno' | 'empresa_ss' | 'modalidad_titulacion' | 'observacion_plan';
+const CONCEPTOS_POR_PAGINA = 20;
 
 const TAB_CONFIG: { key: TabKey; label: string; icon: React.ReactNode; color: string; bgColor: string; borderColor: string }[] = [
     { key: 'concepto', label: 'Conceptos', icon: <Tag size={16} />, color: 'text-blue-700', bgColor: 'bg-blue-50', borderColor: 'border-blue-200' },
@@ -31,6 +32,7 @@ const TAB_CONFIG: { key: TabKey; label: string; icon: React.ReactNode; color: st
 export default function CatalogosConfig({ onBack }: CatalogosConfigProps) {
     const { catalogoItems: items, setCatalogoItems: setItems } = useAppStore();
     const [activeTab, setActiveTab] = useState<TabKey>('concepto');
+    const [paginaConceptos, setPaginaConceptos] = useState(1);
     const [editingId, setEditingId] = useState<string | null>(null);
     const [editValue, setEditValue] = useState('');
     const [editMetaTipoAcademico, setEditMetaTipoAcademico] = useState<'LICENCIATURA' | 'ESPECIALIDAD'>('LICENCIATURA');
@@ -65,6 +67,15 @@ export default function CatalogosConfig({ onBack }: CatalogosConfigProps) {
     const filteredItems = items
         .filter(i => i.tipo === activeTab)
         .sort((a, b) => a.orden - b.orden);
+    const paginarConceptos = activeTab === 'concepto';
+    const paginasConceptos = Math.max(1, Math.ceil(filteredItems.length / CONCEPTOS_POR_PAGINA));
+    const paginaVisible = Math.min(paginaConceptos, paginasConceptos);
+    const inicioVisible = paginarConceptos ? (paginaVisible - 1) * CONCEPTOS_POR_PAGINA : 0;
+    const filasVisibles = paginarConceptos ? filteredItems.slice(inicioVisible, inicioVisible + CONCEPTOS_POR_PAGINA) : filteredItems;
+
+    useEffect(() => {
+        if (paginarConceptos && paginaConceptos > paginasConceptos) setPaginaConceptos(paginasConceptos);
+    }, [paginarConceptos, paginaConceptos, paginasConceptos]);
 
     const activeConfig = TAB_CONFIG.find(t => t.key === activeTab)!;
 
@@ -296,7 +307,7 @@ export default function CatalogosConfig({ onBack }: CatalogosConfigProps) {
                     </button>
                     <div className="text-right">
                         <h1 className="text-2xl font-semibold text-[#222222] dark:text-gray-100">Catálogos de Configuración</h1>
-                        <p className="text-sm text-[#8e8e93] dark:text-[#8e8e93]">Gestiona las opciones predefinidas del sistema</p>
+                        <p className="text-sm ui-texto-secundario">Gestiona las opciones predefinidas del sistema</p>
                     </div>
                 </div>
 
@@ -321,7 +332,7 @@ export default function CatalogosConfig({ onBack }: CatalogosConfigProps) {
                             className={`flex items-center gap-2 px-4 py-2 rounded-[13px] font-semibold text-sm border transition-all
                 ${activeTab === tab.key
                                     ? `${tab.bgColor} ${tab.color} ${tab.borderColor} shadow-[var(--shadow-subtle)]`
-                                    : 'bg-white dark:bg-gray-900 text-[#8e8e93] dark:text-[#8e8e93] border-[#e5e7eb] dark:border-[rgba(255,255,255,0.08)] hover:bg-[#f2f3f5] dark:hover:bg-[#1c2228]'}`}
+                                    : 'bg-white dark:bg-gray-900 ui-texto-secundario border-[#e5e7eb] dark:border-[rgba(255,255,255,0.08)] hover:bg-[#f2f3f5] dark:hover:bg-[#1c2228]'}`}
                         >
                             {tab.icon}
                             {tab.label}
@@ -341,7 +352,7 @@ export default function CatalogosConfig({ onBack }: CatalogosConfigProps) {
                         <span className={activeConfig.color}>{activeConfig.icon}</span>
                         <div>
                             <h2 className={`font-bold text-base ${activeConfig.color}`}>{activeConfig.label}</h2>
-                            <p className="text-xs text-[#8e8e93] dark:text-[#8e8e93]">
+                            <p className="text-xs ui-texto-secundario">
                                 {filteredItems.filter(i => i.activo).length} activos · {filteredItems.filter(i => !i.activo).length} inactivos
                             </p>
                         </div>
@@ -356,13 +367,12 @@ export default function CatalogosConfig({ onBack }: CatalogosConfigProps) {
                                 onChange={e => setNewValue(e.target.value)}
                                 onKeyDown={e => e.key === 'Enter' && handleAdd()}
                                 placeholder={`Nuevo valor para ${activeConfig.label.toLowerCase()}...`}
-                                className="flex-grow min-w-[200px] border border-gray-300 dark:border-[rgba(255,255,255,0.08)] rounded-[8px] px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#3b82f6] focus:border-blue-500 uppercase placeholder:normal-case bg-white dark:bg-[#1c2228] text-gray-900 dark:text-gray-100"
+                                aria-label={`Nuevo valor para ${activeConfig.label.toLowerCase()}`} className="ui-campo w-full max-w-md flex-1 basis-48 uppercase placeholder:normal-case"
                             />
                             <button
                                 onClick={handleAdd}
                                 disabled={!newValue.trim() || saving}
-                                className={`flex items-center gap-2 px-4 py-2 rounded-[8px] font-semibold text-sm transition-all disabled:opacity-50
-                ${activeConfig.bgColor} ${activeConfig.color} border ${activeConfig.borderColor} hover:shadow-[var(--shadow-subtle)]`}
+                                className="ui-boton ui-boton-primario"
                             >
                                 {saving ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}
                                 Agregar
@@ -380,7 +390,7 @@ export default function CatalogosConfig({ onBack }: CatalogosConfigProps) {
                             <button
                                 onClick={() => fileInputRef.current?.click()}
                                 disabled={saving}
-                                className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-[#1c2228] hover:bg-gray-100 dark:hover:bg-gray-700 text-[#45515e] dark:text-gray-300 border border-gray-300 dark:border-gray-600 rounded-[8px] font-semibold text-sm transition-all shadow-[var(--shadow-subtle)] hover:shadow"
+                                className="ui-boton ui-boton-secundario"
                             >
                                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
                                 Importar CSV
@@ -389,46 +399,46 @@ export default function CatalogosConfig({ onBack }: CatalogosConfigProps) {
                         {/* Selectores extra SOLO para Licenciaturas */}
                         {activeTab === 'licenciatura' && (
                             <div className="flex flex-wrap gap-3 items-center pt-2 border-t border-[#e5e7eb]">
-                                <span className="text-xs font-semibold text-[#8e8e93] uppercase tracking-wider">Atributos:</span>
-                                <div className="flex items-center gap-2">
-                                    <label className="text-xs text-[#45515e] font-medium">Tipo académico:</label>
+                                <span className="text-xs font-semibold ui-texto-secundario uppercase tracking-wider">Atributos:</span>
+                                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                                    <label className="text-xs ui-texto-secundario font-semibold">Tipo académico:</label>
                                     <select
-                                        value={newMetaTipoAcademico}
+                                        aria-label="Tipo académico" value={newMetaTipoAcademico}
                                         onChange={e => setNewMetaTipoAcademico(e.target.value as 'LICENCIATURA' | 'ESPECIALIDAD')}
-                                        className="border border-indigo-200 rounded-[8px] px-2 py-1 text-xs outline-none focus:ring-2 focus:ring-indigo-400 bg-indigo-50 text-[#1456f0] font-semibold"
+                                        className="ui-campo min-w-0 max-w-full"
                                     >
                                         <option value="LICENCIATURA">Licenciatura</option>
                                         <option value="ESPECIALIDAD">Especialidad</option>
                                     </select>
                                 </div>
-                                <div className="flex items-center gap-2">
-                                    <label className="text-xs text-[#45515e] font-medium">Tipo de periodo:</label>
+                                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                                    <label className="text-xs ui-texto-secundario font-semibold">Tipo de periodo:</label>
                                     <select
-                                        value={newMetaTipoPeriodo}
+                                        aria-label="Tipo de periodo" value={newMetaTipoPeriodo}
                                         onChange={e => setNewMetaTipoPeriodo(e.target.value as 'CUATRIMESTRAL' | 'SEMESTRAL')}
-                                        className="border border-cyan-200 rounded-[8px] px-2 py-1 text-xs outline-none focus:ring-2 focus:ring-cyan-400 bg-cyan-50 text-cyan-700 font-semibold"
+                                        className="ui-campo min-w-0 max-w-full"
                                     >
                                         <option value="CUATRIMESTRAL">Cuatrimestral</option>
                                         <option value="SEMESTRAL">Semestral</option>
                                     </select>
                                 </div>
-                                <div className="flex items-center gap-2">
-                                    <label className="text-xs text-[#45515e] font-medium">RVOE / No. Acuerdo:</label>
+                                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                                    <label className="text-xs ui-texto-secundario font-semibold">RVOE / No. Acuerdo:</label>
                                     <input
                                         type="text"
-                                        value={newMetaRvoe}
+                                        aria-label="RVOE o número de acuerdo" value={newMetaRvoe}
                                         onChange={e => setNewMetaRvoe(e.target.value)}
                                         placeholder="Ej. 20090890"
-                                        className="border border-violet-200 rounded-[8px] px-2 py-1 text-xs outline-none focus:ring-2 focus:ring-violet-400 bg-violet-50 text-violet-700 font-semibold w-32"
+                                        className="ui-campo min-w-0 max-w-full"
                                     />
                                 </div>
-                                <div className="flex items-center gap-2">
-                                    <label className="text-xs text-[#45515e] font-medium">Fecha acuerdo:</label>
+                                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                                    <label className="text-xs ui-texto-secundario font-semibold">Fecha acuerdo:</label>
                                     <input
                                         type="date"
-                                        value={newMetaRvoeFecha}
+                                        aria-label="Fecha de acuerdo" value={newMetaRvoeFecha}
                                         onChange={e => setNewMetaRvoeFecha(e.target.value)}
-                                        className="border border-rose-200 rounded-[8px] px-2 py-1 text-xs outline-none focus:ring-2 focus:ring-rose-400 bg-rose-50 text-rose-700 font-semibold"
+                                        className="ui-campo min-w-0 max-w-full"
                                     />
                                 </div>
                             </div>
@@ -445,11 +455,11 @@ export default function CatalogosConfig({ onBack }: CatalogosConfigProps) {
                     {/* Items list */}
                     <div className="divide-y divide-gray-100 dark:divide-gray-800">
                         {filteredItems.length === 0 && (
-                            <div className="px-6 py-12 text-center text-[#8e8e93] dark:text-[#45515e] text-sm">
+                            <div className="px-6 py-12 text-center ui-texto-secundario text-sm">
                                 No hay ítems. Agrega el primero arriba.
                             </div>
                         )}
-                        {filteredItems.map((item, idx) => (
+                        {filasVisibles.map((item, idx) => (
                             <motion.div
                                 initial={{ opacity: 0, x: -10 }} 
                                 animate={{ opacity: 1, x: 0 }} 
@@ -459,7 +469,7 @@ export default function CatalogosConfig({ onBack }: CatalogosConfigProps) {
                   ${item.activo ? 'hover:bg-[#f2f3f5] dark:hover:bg-gray-800/50' : 'bg-[#f2f3f5] dark:bg-gray-800/30 opacity-60'}`}
                             >
                                 {/* Order badge */}
-                                <span className="text-xs font-bold text-gray-300 w-6 text-center">{idx + 1}</span>
+                                <span className="ui-texto-tenue w-6 shrink-0 text-center text-xs font-bold tabular-nums">{inicioVisible + idx + 1}</span>
 
                                 {/* Value */}
                                 {editingId === item.id ? (
@@ -470,45 +480,45 @@ export default function CatalogosConfig({ onBack }: CatalogosConfigProps) {
                                             value={editValue}
                                             onChange={e => setEditValue(e.target.value)}
                                             onKeyDown={e => { if (e.key === 'Enter') handleSaveEdit(item); if (e.key === 'Escape') setEditingId(null); }}
-                                            className="w-full border border-blue-300 rounded-[8px] px-3 py-1.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-[#3b82f6] uppercase"
+                                            aria-label="Valor del catálogo" className="ui-campo w-full uppercase"
                                         />
                                         {item.tipo === 'licenciatura' && (
                                             <div className="flex flex-col gap-2">
                                                 <div className="flex flex-wrap gap-2 items-center">
                                                     <select
-                                                        value={editMetaTipoAcademico}
+                                                        aria-label="Tipo académico" value={editMetaTipoAcademico}
                                                         onChange={e => setEditMetaTipoAcademico(e.target.value as 'LICENCIATURA' | 'ESPECIALIDAD')}
-                                                        className="border border-indigo-200 rounded-[8px] px-2 py-1 text-xs outline-none focus:ring-2 focus:ring-indigo-400 bg-indigo-50 text-[#1456f0] font-semibold"
+                                                        className="ui-campo min-w-0 max-w-full"
                                                     >
                                                         <option value="LICENCIATURA">Licenciatura</option>
                                                         <option value="ESPECIALIDAD">Especialidad</option>
                                                     </select>
                                                     <select
-                                                        value={editMetaTipoPeriodo}
+                                                        aria-label="Tipo de periodo" value={editMetaTipoPeriodo}
                                                         onChange={e => setEditMetaTipoPeriodo(e.target.value as 'CUATRIMESTRAL' | 'SEMESTRAL')}
-                                                        className="border border-cyan-200 rounded-[8px] px-2 py-1 text-xs outline-none focus:ring-2 focus:ring-cyan-400 bg-cyan-50 text-cyan-700 font-semibold"
+                                                        className="ui-campo min-w-0 max-w-full"
                                                     >
                                                         <option value="CUATRIMESTRAL">Cuatrimestral</option>
                                                         <option value="SEMESTRAL">Semestral</option>
                                                     </select>
                                                 </div>
-                                                <div className="flex items-center gap-2">
-                                                    <label className="text-xs text-[#45515e] font-medium shrink-0">RVOE / No. Acuerdo:</label>
+                                                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                                                    <label className="text-xs ui-texto-secundario font-semibold">RVOE / No. Acuerdo:</label>
                                                     <input
                                                         type="text"
-                                                        value={editMetaRvoe}
+                                                        aria-label="RVOE o número de acuerdo" value={editMetaRvoe}
                                                         onChange={e => setEditMetaRvoe(e.target.value)}
                                                         placeholder="Ej. 20090890"
-                                                        className="border border-violet-200 rounded-[8px] px-2 py-1 text-xs outline-none focus:ring-2 focus:ring-violet-400 bg-violet-50 text-violet-700 font-semibold w-36"
+                                                        className="ui-campo min-w-0 max-w-full"
                                                     />
                                                 </div>
-                                                <div className="flex items-center gap-2">
-                                                    <label className="text-xs text-[#45515e] font-medium shrink-0">Fecha acuerdo:</label>
+                                                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                                                    <label className="text-xs ui-texto-secundario font-semibold">Fecha acuerdo:</label>
                                                     <input
                                                         type="date"
-                                                        value={editMetaRvoeFecha}
+                                                        aria-label="Fecha de acuerdo" value={editMetaRvoeFecha}
                                                         onChange={e => setEditMetaRvoeFecha(e.target.value)}
-                                                        className="border border-rose-200 rounded-[8px] px-2 py-1 text-xs outline-none focus:ring-2 focus:ring-rose-400 bg-rose-50 text-rose-700 font-semibold"
+                                                        className="ui-campo min-w-0 max-w-full"
                                                     />
                                                 </div>
                                             </div>
@@ -516,7 +526,7 @@ export default function CatalogosConfig({ onBack }: CatalogosConfigProps) {
                                     </div>
                                 ) : (
                                     <div className="flex-grow flex flex-col gap-0.5">
-                                        <span className={`text-sm font-semibold ${item.activo ? 'text-[#222222] dark:text-gray-100' : 'text-[#8e8e93] dark:text-[#45515e] line-through'}`}>
+                                        <span className={`text-sm font-semibold ${item.activo ? 'text-[#222222] dark:text-gray-100' : 'ui-texto-secundario line-through'}`}>
                                             {item.valor}
                                         </span>
                                         {item.tipo === 'licenciatura' && item.metadata && (
@@ -546,25 +556,25 @@ export default function CatalogosConfig({ onBack }: CatalogosConfigProps) {
                                 <span className={`hidden sm:inline-block text-xs px-2 py-0.5 rounded-full font-bold border
                   ${item.activo
                                         ? 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800'
-                                        : 'bg-gray-100 dark:bg-[#1c2228] text-[#8e8e93] dark:text-[#45515e] border-[#e5e7eb] dark:border-[rgba(255,255,255,0.08)]'}`}>
+                                        : 'bg-gray-100 dark:bg-[#1c2228] ui-texto-secundario border-[#e5e7eb] dark:border-[rgba(255,255,255,0.08)]'}`}>
                                     {item.activo ? 'Activo' : 'Inactivo'}
                                 </span>
 
                                 {/* Actions */}
-                                <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <div className="flex items-center gap-1 flex-wrap">
                                     {editingId === item.id ? (
                                         <>
                                             <button
                                                 onClick={() => handleSaveEdit(item)}
-                                                className="p-1.5 rounded-[8px] text-emerald-600 hover:bg-emerald-50 transition-colors"
-                                                title="Guardar"
+                                                className="ui-boton ui-boton-discreto"
+                                                aria-label="Guardar"
                                             >
                                                 <Save size={15} />
                                             </button>
                                             <button
                                                 onClick={() => setEditingId(null)}
-                                                className="p-1.5 rounded-[8px] text-[#8e8e93] hover:bg-gray-100 transition-colors"
-                                                title="Cancelar"
+                                                className="ui-boton ui-boton-discreto"
+                                                aria-label="Cancelar"
                                             >
                                                 <X size={15} />
                                             </button>
@@ -573,8 +583,8 @@ export default function CatalogosConfig({ onBack }: CatalogosConfigProps) {
                                         <>
                                             <button
                                                 onClick={() => handleEdit(item)}
-                                                className="p-1.5 rounded-[8px] text-blue-500 hover:bg-[rgba(0,0,0,0.03)] transition-colors"
-                                                title="Editar"
+                                                className="ui-boton ui-boton-discreto"
+                                                aria-label="Editar"
                                             >
                                                 <Edit2 size={15} />
                                             </button>
@@ -601,10 +611,24 @@ export default function CatalogosConfig({ onBack }: CatalogosConfigProps) {
                             </motion.div>
                         ))}
                     </div>
+                    {paginarConceptos && filteredItems.length > 0 && (
+                        <nav className="ui-paginacion" aria-label="Páginas de conceptos">
+                            <span>{inicioVisible + 1}–{inicioVisible + filasVisibles.length} de {filteredItems.length} conceptos</span>
+                            <div className="ui-paginacion-grupo">
+                                <button type="button" className="ui-boton ui-boton-secundario"
+                                    disabled={saving || Boolean(editingId) || paginaVisible === 1}
+                                    onClick={() => setPaginaConceptos(paginaVisible - 1)}>Anterior</button>
+                                <span role="status">Página {paginaVisible} de {paginasConceptos}</span>
+                                <button type="button" className="ui-boton ui-boton-secundario"
+                                    disabled={saving || Boolean(editingId) || paginaVisible === paginasConceptos}
+                                    onClick={() => setPaginaConceptos(paginaVisible + 1)}>Siguiente</button>
+                            </div>
+                        </nav>
+                    )}
                 </div>
 
                 {/* Footer tip */}
-                <p className="text-xs text-[#8e8e93] dark:text-[#45515e] text-center mt-4">
+                <p className="text-xs ui-texto-secundario text-center mt-4">
                     💡 Los ítems <strong>inactivos</strong> no aparecerán en los formularios, pero se conservan en la BD.
                     Puedes reactivarlos cuando los necesites.
                 </p>

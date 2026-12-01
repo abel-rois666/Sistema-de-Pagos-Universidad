@@ -12,11 +12,14 @@ test('caja cobra y consulta finanzas sin habilitar administración académica', 
 });
 
 test('el encabezado identifica subrutas y el inicio según el área', () => {
-  assert.equal(tituloRuta('/control-ingresos/consultar'), 'Control de Ingresos');
-  assert.equal(tituloRuta('/control-ingresos/registrar'), 'Control de Ingresos');
+  assert.equal(tituloRuta('/control-ingresos/consultar'), 'Control de ingresos');
+  assert.equal(tituloRuta('/control-ingresos/registrar'), 'Control de ingresos');
   assert.equal(tituloRuta('/', 'CAJERO'), 'Control Financiero');
   assert.equal(tituloRuta('/', 'COORDINADOR CONTROL ESCOLAR'), 'Inicio');
   assert.equal(tituloRuta('/rh/evaluacion'), 'Evaluación NOM-035');
+  assert.equal(tituloRuta('/reportes-escolares?vista=boletas'), 'Generador de boletas');
+  assert.equal(tituloRuta('/reportes-escolares?vista=egresados'), 'Reporte de egresados');
+  assert.equal(tituloRuta('/reportes-escolares?vista=desconocida'), 'Reportes escolares');
 });
 test('los accesos compartidos permiten consultar recibos sin autorizar un cobro', () => {
   assert.equal(puedeAccederRuta('COORDINADOR CONTROL ESCOLAR','/control-ingresos/consultar'), true);
@@ -26,7 +29,7 @@ test('los accesos compartidos permiten consultar recibos sin autorizar un cobro'
   assert.equal(puedeAccederRuta(null,'/'), false);
 });
 
-test('Reportes Académicos se integra bajo Control Académico con acceso por rol esperado', () => {
+test('Reportes Académicos conserva acceso y aparece en el área correspondiente al perfil', () => {
   assert.deepEqual([...ROLES_REPORTES_ACADEMICOS], [
     'ADMINISTRADOR',
     'COORDINADOR ACADEMICO',
@@ -39,14 +42,17 @@ test('Reportes Académicos se integra bajo Control Académico con acceso por rol
     assert.equal(puedeAccederRuta(rolDenegado, '/reportes-academicos'), false);
   }
 
-  assert.equal(tituloRuta('/reportes-academicos'), 'Reportes Académicos');
+  assert.equal(tituloRuta('/reportes-academicos'), 'Reportes académicos');
 
-  for (const rol of ['ADMINISTRADOR', 'COORDINADOR ACADEMICO']) {
+  for (const [rol, area, rutaArea] of [
+    ['ADMINISTRADOR', 'academico', '/control-academico'],
+    ['COORDINADOR ACADEMICO', 'escolar', '/control-escolar'],
+  ] as const) {
     const menu = menuAplicacion(rol);
-    const controlAcademico = menu.find(m => m.path === '/control-academico');
-    assert.ok(controlAcademico?.children?.some(h => h.path === '/reportes-academicos'));
-    assert.equal(menuActivo(menu, '/reportes-academicos')?.path, '/control-academico');
-    assert.ok(tareasInicio(rol, 'academico').some(t => t.ruta === '/reportes-academicos'));
+    const seccion = menu.find(m => m.path === rutaArea);
+    assert.ok(seccion?.children?.some(h => h.path === '/reportes-academicos'));
+    assert.equal(menuActivo(menu, '/reportes-academicos')?.path, rutaArea);
+    assert.ok(tareasInicio(rol, area).some(t => t.ruta === '/reportes-academicos'));
   }
 
   const menuCajero = menuAplicacion('CAJERO');
@@ -54,4 +60,27 @@ test('Reportes Académicos se integra bajo Control Académico con acceso por rol
     menuCajero.some(m => m.path === '/reportes-academicos' || m.children?.some(h => h.path === '/reportes-academicos')),
     false
   );
+});
+
+test('Coordinación Académica reúne el padrón y sus funciones previas en Control Escolar, sin Estadística 911', () => {
+  const rol = 'COORDINADOR ACADEMICO';
+  const menu = menuAplicacion(rol);
+  assert.deepEqual(menu.map(item => item.path), ['/dashboard', '/control-escolar']);
+  const tareas = tareasInicio(rol, 'escolar').map(tarea => tarea.ruta);
+  assert.deepEqual(tareas.slice(0, 4), ['/alumnos', '/horarios', '/calendarios', '/planes-estudio']);
+  assert.deepEqual(new Set(tareas), new Set(['/alumnos', '/horarios', '/calendarios', '/planes-estudio', '/grupos', '/calificaciones', '/docentes', '/reportes-academicos']));
+  assert.deepEqual(new Set(menu[1].children?.map(item => item.path)), new Set(tareas));
+  for (const ruta of ['/control-escolar', '/ficha-alumno', ...tareas]) {
+    assert.equal(puedeAccederRuta(rol, ruta), true, ruta);
+    assert.equal(menuActivo(menu, ruta)?.path, '/control-escolar', ruta);
+  }
+  for (const ruta of ['/estadistica-911', '/estadistica-911/historico', '/inscripciones', '/certificacion', '/herramientas-escolares']) {
+    assert.equal(puedeAccederRuta(rol, ruta), false, ruta);
+  }
+  assert.deepEqual(tareasInicio(rol, undefined, '911'), []);
+  assert.deepEqual(tareasInicio(rol, 'academico'), []);
+  for (const otroRol of ['ADMINISTRADOR', 'COORDINADOR CONTROL ESCOLAR', 'COORDINADOR FINANCIERO', 'COORDINADOR RECURSOS HUMANOS']) {
+    assert.equal(puedeAccederRuta(otroRol, '/estadistica-911'), true);
+    assert.equal(tareasInicio(otroRol, undefined, '911')[0]?.ruta, '/estadistica-911');
+  }
 });

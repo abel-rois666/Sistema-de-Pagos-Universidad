@@ -255,6 +255,7 @@ export default function ModalEmpleado({ empleado, onClose, onSaved }: ModalEmple
         <div className="relative bg-gray-50/80 dark:bg-[#1c2228]/60 px-6 py-5 border-b border-[#f2f3f5] dark:border-[rgba(255,255,255,0.06)] text-gray-900 dark:text-white shrink-0">
           <button
             onClick={cerrar}
+            aria-label="Cerrar formulario"
             disabled={loading}
             className="absolute top-4 right-4 p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-xl transition-colors"
           >
@@ -266,13 +267,13 @@ export default function ModalEmpleado({ empleado, onClose, onSaved }: ModalEmple
               {empleado ? (empleado.nombres?.[0] || '?').toUpperCase() : '+'}
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-[10px] text-gray-400 dark:text-gray-500 font-semibold uppercase tracking-wider">
-                {empleado?.persona_id?'Configuración institucional':empleado?'Editar Ficha':'Nuevo Registro'}
+              <p className="text-xs ui-texto-secundario font-semibold">
+                {empleado?.persona_id?'Configuración institucional':empleado?'Editar ficha':'Nuevo registro'}
               </p>
-              <h2 className="text-xl font-bold truncate text-gray-900 dark:text-white leading-tight">
+              <h2 className="ui-seccion break-words">
                 {empleado
                   ? toTitleCase(`${empleado.apellido_paterno || ''} ${empleado.apellido_materno || ''} ${empleado.nombres || ''}`.trim())
-                  : 'Registrar Empleado'
+                  : 'Registrar empleado'
                 }
               </h2>
               {empleado?.puesto && (
@@ -283,113 +284,120 @@ export default function ModalEmpleado({ empleado, onClose, onSaved }: ModalEmple
         </div>
 
         {/* Tabs con indicadores */}
-        <div className="px-6 border-b border-[#f2f3f5] dark:border-[rgba(255,255,255,0.06)] bg-white dark:bg-[#181e25] flex gap-4 overflow-x-auto custom-scrollbar">
+        <div className="flex shrink-0 flex-wrap gap-x-3 border-b border-[var(--ui-borde)] bg-[var(--ui-superficie)] px-4 sm:px-6">
           {!empleado?.persona_id&&<button
             type="button"
             onClick={() => setActiveTab('generales')}
-            className={`flex items-center gap-2 py-3.5 px-2 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
+            aria-pressed={activeTab === 'generales'}
+            className={`flex min-h-10 items-center gap-1.5 border-b-2 px-1 py-2 text-left text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-foco)] ${
               activeTab === 'generales'
-                ? 'border-[#1456f0] text-[#1456f0]'
+                ? 'border-[var(--ui-foco)] ui-enlace'
                 : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'
             }`}
           >
             <StatusDot status={tabStatus.generales} />
-            Datos Generales
+            Datos generales
           </button>}
           <button
             type="button"
             onClick={() => setActiveTab('laborales')}
-            className={`flex items-center gap-2 py-3.5 px-2 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
+            aria-pressed={activeTab === 'laborales'}
+            className={`flex min-h-10 items-center gap-1.5 border-b-2 px-1 py-2 text-left text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-foco)] ${
               activeTab === 'laborales'
-                ? 'border-[#1456f0] text-[#1456f0]'
+                ? 'border-[var(--ui-foco)] ui-enlace'
                 : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'
             }`}
           >
             <StatusDot status={tabStatus.laborales} />
-            {empleado?.persona_id?'Configuración institucional':'Datos Laborales'}
+            {empleado?.persona_id?'Configuración institucional':'Datos laborales'}
           </button>
           {!empleado?.persona_id&&<button
             type="button"
             onClick={() => setActiveTab('documentos')}
-            className={`flex items-center gap-2 py-3.5 px-2 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
+            aria-pressed={activeTab === 'documentos'}
+            className={`flex min-h-10 items-center gap-1.5 border-b-2 px-1 py-2 text-left text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-foco)] ${
               activeTab === 'documentos'
-                ? 'border-[#1456f0] text-[#1456f0]'
+                ? 'border-[var(--ui-foco)] ui-enlace'
                 : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'
             }`}
           >
             <StatusDot status={tabStatus.documentos} />
-            Expediente y Documentos
+            Expediente
           </button>}
         </div>
 
         {empleado?.persona_id&&<p className="px-6 py-3 text-sm text-blue-800 dark:text-blue-200">La identidad, los vínculos laborales, la formación y el expediente se administran en la ficha compartida. Este formulario conserva la configuración institucional y de firmantes.</p>}
         {/* Body */}
-        <div className="p-6 overflow-y-auto custom-scrollbar" style={{ minHeight: '420px' }}>
+        <div className="min-h-0 overflow-y-auto p-4 custom-scrollbar sm:p-6">
           {error && (
-            <div ref={errorRef} tabIndex={-1} role="alert" className="mb-6 p-4 bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400 rounded-xl flex items-center gap-3 border border-red-100 dark:border-red-500/20">
+            <div ref={errorRef} tabIndex={-1} role="alert" className="ui-estado-error mb-4 flex items-start gap-3 rounded-xl border border-[currentColor] p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-foco)]">
               <AlertCircle size={20} className="shrink-0" />
               <p className="text-sm font-medium">{error}</p>
             </div>
           )}
 
-          <p className="mb-4 text-sm text-gray-600 dark:text-gray-300">Los campos con * son obligatorios: Nombre(s) y Apellido paterno. Los demás datos pueden completarse después.</p>
+          <p className="mb-4 text-sm text-gray-600 dark:text-gray-300">Completa los campos marcados con asterisco. Puedes llenar los demás después.</p>
           <form id="empleado-form" noValidate onSubmit={handleSubmit} className="space-y-8"><fieldset disabled={loading} className="min-w-0">
             
             {/* TAB: Datos Generales */}
             <div className={activeTab === 'generales' ? 'block' : 'hidden'}>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
                 <div className="space-y-2">
-                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                  <label htmlFor="empleado-nombres" className="text-sm font-semibold ui-texto-secundario">
                     Nombre(s) <span className="text-rose-500">*</span>
                   </label>
                   <input disabled={loading||Boolean(empleado?.persona_id)}
                     type="text"
                     required
+                    id="empleado-nombres"
+                    aria-invalid={Boolean(error && !form.nombres?.trim())}
                     value={form.nombres || ''}
                     onChange={e => setForm({...form, nombres: e.target.value.toUpperCase()})}
-                    className="w-full px-4 py-2.5 bg-white dark:bg-[#1c2228] border border-gray-200 dark:border-[rgba(255,255,255,0.1)] rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-[#1456f0] outline-none uppercase"
+                    className="ui-campo w-full uppercase"
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                    Apellido Paterno <span className="text-rose-500">*</span>
+                  <label htmlFor="empleado-apellido-paterno" className="text-sm font-semibold ui-texto-secundario">
+                    Apellido paterno <span className="text-rose-500">*</span>
                   </label>
                   <input disabled={loading||Boolean(empleado?.persona_id)}
                     type="text"
                     required
+                    id="empleado-apellido-paterno"
+                    aria-invalid={Boolean(error && !form.apellido_paterno?.trim())}
                     value={form.apellido_paterno || ''}
                     onChange={e => setForm({...form, apellido_paterno: e.target.value.toUpperCase()})}
-                    className="w-full px-4 py-2.5 bg-white dark:bg-[#1c2228] border border-gray-200 dark:border-[rgba(255,255,255,0.1)] rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-[#1456f0] outline-none uppercase"
+                    className="ui-campo w-full uppercase"
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                    Apellido Materno
+                  <label className="text-sm font-semibold ui-texto-secundario">
+                    Apellido materno
                   </label>
                   <input disabled={loading||Boolean(empleado?.persona_id)}
                     type="text"
                     value={form.apellido_materno || ''}
                     onChange={e => setForm({...form, apellido_materno: e.target.value.toUpperCase()})}
-                    className="w-full px-4 py-2.5 bg-white dark:bg-[#1c2228] border border-gray-200 dark:border-[rgba(255,255,255,0.1)] rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-[#1456f0] outline-none uppercase"
+                    className="ui-campo w-full uppercase"
                   />
                 </div>
                 
                 <div className="space-y-2">
-                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Fecha de Nacimiento <span className="font-normal text-gray-500 dark:text-gray-400">(opcional)</span></label>
+                  <label className="text-sm font-semibold ui-texto-secundario">Fecha de Nacimiento <span className="font-normal text-gray-500 dark:text-gray-400">(opcional)</span></label>
                   <input disabled={loading||Boolean(empleado?.persona_id)}
                     type="date" name="fecha_nacimiento"
                     value={form.fecha_nacimiento || ''}
                     onChange={e => setForm({...form, fecha_nacimiento: e.target.value})}
-                    className="w-full px-4 py-2.5 bg-white dark:bg-[#1c2228] border border-gray-200 dark:border-[rgba(255,255,255,0.1)] rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-[#1456f0] outline-none"
+                    className="ui-campo w-full"
                   />
                 </div>
                 
                 <div className="space-y-2">
-                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Sexo</label>
+                  <label className="text-sm font-semibold ui-texto-secundario">Sexo</label>
                   <select disabled={loading||Boolean(empleado?.persona_id)}
                     value={form.sexo || ''}
                     onChange={e => setForm({...form, sexo: e.target.value})}
-                    className="w-full px-4 py-2.5 bg-white dark:bg-[#1c2228] border border-gray-200 dark:border-[rgba(255,255,255,0.1)] rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-[#1456f0] outline-none"
+                    className="ui-campo w-full"
                   >
                     <option value="" disabled hidden>Seleccione...</option>
                     <option value="Masculino">Masculino</option>
@@ -398,11 +406,11 @@ export default function ModalEmpleado({ empleado, onClose, onSaved }: ModalEmple
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Estado Civil</label>
+                  <label className="text-sm font-semibold ui-texto-secundario">Estado Civil</label>
                   <select disabled={loading||Boolean(empleado?.persona_id)}
                     value={form.estado_civil || ''}
                     onChange={e => setForm({...form, estado_civil: e.target.value})}
-                    className="w-full px-4 py-2.5 bg-white dark:bg-[#1c2228] border border-gray-200 dark:border-[rgba(255,255,255,0.1)] rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-[#1456f0] outline-none"
+                    className="ui-campo w-full"
                   >
                     <option value="" disabled hidden>Seleccione...</option>
                     <option value="Casado">Casado</option>
@@ -414,31 +422,31 @@ export default function ModalEmpleado({ empleado, onClose, onSaved }: ModalEmple
                 </div>
 
                 <div className="space-y-2 md:col-span-2">
-                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Dirección Completa</label>
+                  <label className="text-sm font-semibold ui-texto-secundario">Dirección Completa</label>
                   <input disabled={loading||Boolean(empleado?.persona_id)}
                     type="text"
                     value={form.direccion || ''}
                     onChange={e => setForm({...form, direccion: e.target.value.toUpperCase()})}
-                    className="w-full px-4 py-2.5 bg-white dark:bg-[#1c2228] border border-gray-200 dark:border-[rgba(255,255,255,0.1)] rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-[#1456f0] outline-none uppercase"
+                    className="ui-campo w-full uppercase"
                   />
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Teléfono de Contacto</label>
+                  <label className="text-sm font-semibold ui-texto-secundario">Teléfono de Contacto</label>
                   <input disabled={loading||Boolean(empleado?.persona_id)}
                     type="tel"
                     value={form.telefono || ''}
                     onChange={e => setForm({...form, telefono: e.target.value})}
-                    className="w-full px-4 py-2.5 bg-white dark:bg-[#1c2228] border border-gray-200 dark:border-[rgba(255,255,255,0.1)] rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-[#1456f0] outline-none"
+                    className="ui-campo w-full"
                   />
                 </div>
 
                 <div className="space-y-2 md:col-span-2">
-                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Nivel de Estudios</label>
+                  <label className="text-sm font-semibold ui-texto-secundario">Nivel de Estudios</label>
                   <select disabled={loading||Boolean(empleado?.persona_id)}
                     value={form.nivel_estudios || ''}
                     onChange={e => setForm({...form, nivel_estudios: e.target.value})}
-                    className="w-full px-4 py-2.5 bg-white dark:bg-[#1c2228] border border-gray-200 dark:border-[rgba(255,255,255,0.1)] rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-[#1456f0] outline-none"
+                    className="ui-campo w-full"
                   >
                     <option value="" disabled hidden>Seleccione...</option>
                     <option value="Sin formación">Sin formación</option>
@@ -455,11 +463,11 @@ export default function ModalEmpleado({ empleado, onClose, onSaved }: ModalEmple
 
                 {form.nivel_estudios && form.nivel_estudios !== 'Sin formación' && (
                   <div className="space-y-2">
-                    <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Estado de Estudios</label>
+                    <label className="text-sm font-semibold ui-texto-secundario">Estado de Estudios</label>
                     <select disabled={loading||Boolean(empleado?.persona_id)}
                       value={form.nivel_estudios_estado || ''}
                       onChange={e => setForm({...form, nivel_estudios_estado: e.target.value})}
-                      className="w-full px-4 py-2.5 bg-white dark:bg-[#1c2228] border border-gray-200 dark:border-[rgba(255,255,255,0.1)] rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-[#1456f0] outline-none"
+                      className="ui-campo w-full"
                     >
                       <option value="" disabled hidden>Seleccione...</option>
                       <option value="Terminado">Terminado</option>
@@ -471,36 +479,36 @@ export default function ModalEmpleado({ empleado, onClose, onSaved }: ModalEmple
                 {['Licenciatura', 'Especialidad', 'Maestría', 'Doctorado'].includes(form.nivel_estudios || '') && 
                  ['Terminado', 'Titulado'].includes(form.nivel_estudios_estado || '') && (
                   <div className="space-y-2 md:col-span-1">
-                    <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Título Académico</label>
+                    <label className="text-sm font-semibold ui-texto-secundario">Título Académico</label>
                     <input disabled={loading||Boolean(empleado?.persona_id)}
                       type="text"
                       value={form.titulo_academico || ''}
                       onChange={e => setForm({...form, titulo_academico: e.target.value})}
                       placeholder="Ej. Lic. Mtro. Dr."
-                      className="w-full px-4 py-2.5 bg-white dark:bg-[#1c2228] border border-gray-200 dark:border-[rgba(255,255,255,0.1)] rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-[#1456f0] outline-none"
+                      className="ui-campo w-full"
                     />
                   </div>
                 )}
                 
                 <div className="space-y-2">
-                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">RFC</label>
+                  <label className="text-sm font-semibold ui-texto-secundario">RFC</label>
                   <input disabled={loading||Boolean(empleado?.persona_id)}
                     type="text"
                     maxLength={13}
                     value={form.rfc || ''}
                     onChange={e => setForm({...form, rfc: e.target.value.toUpperCase()})}
-                    className="w-full px-4 py-2.5 bg-white dark:bg-[#1c2228] border border-gray-200 dark:border-[rgba(255,255,255,0.1)] rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-[#1456f0] outline-none uppercase"
+                    className="ui-campo w-full uppercase"
                     placeholder="XAXX010101000"
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">CURP</label>
+                  <label className="text-sm font-semibold ui-texto-secundario">CURP</label>
                   <input disabled={loading||Boolean(empleado?.persona_id)}
                     type="text"
                     maxLength={18}
                     value={form.curp || ''}
                     onChange={e => setForm({...form, curp: e.target.value.toUpperCase()})}
-                    className="w-full px-4 py-2.5 bg-white dark:bg-[#1c2228] border border-gray-200 dark:border-[rgba(255,255,255,0.1)] rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-[#1456f0] outline-none uppercase"
+                    className="ui-campo w-full uppercase"
                   />
                 </div>
               </div>
@@ -510,22 +518,22 @@ export default function ModalEmpleado({ empleado, onClose, onSaved }: ModalEmple
             <div className={activeTab === 'laborales' ? 'block' : 'hidden'}>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div className="space-y-2">
-                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Fecha de Ingreso <span className="font-normal text-gray-500 dark:text-gray-400">(opcional)</span></label>
+                  <label className="text-sm font-semibold ui-texto-secundario">Fecha de Ingreso <span className="font-normal text-gray-500 dark:text-gray-400">(opcional)</span></label>
                   <input disabled={loading||Boolean(empleado?.persona_id)}
                     type="date" name="fecha_ingreso"
                     value={form.fecha_ingreso || ''}
                     onChange={e => setForm({...form, fecha_ingreso: e.target.value})}
-                    className="w-full px-4 py-2.5 bg-white dark:bg-[#1c2228] border border-gray-200 dark:border-[rgba(255,255,255,0.1)] rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-[#1456f0] outline-none"
+                    className="ui-campo w-full"
                   />
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">{empleado?.persona_id?'Área institucional de referencia':'Departamento'}</label>
+                  <label className="text-sm font-semibold ui-texto-secundario">{empleado?.persona_id?'Área institucional de referencia':'Departamento'}</label>
                   <select disabled={loading}
                     value={form.departamento || ''}
                     title={form.departamento || 'Seleccione'}
                     onChange={e => setForm({...form, departamento: e.target.value})}
-                    className="w-full px-4 py-2.5 bg-white dark:bg-[#1c2228] border border-gray-200 dark:border-[rgba(255,255,255,0.1)] rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-[#1456f0] outline-none text-ellipsis"
+                    className="ui-campo w-full text-ellipsis"
                   >
                     <option value="" disabled hidden>Seleccione...</option>
                     {DEPARTAMENTOS.map(dep => (
@@ -535,12 +543,12 @@ export default function ModalEmpleado({ empleado, onClose, onSaved }: ModalEmple
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">{empleado?.persona_id?'Cargo institucional para documentos':'Puesto'}</label>
+                  <label className="text-sm font-semibold ui-texto-secundario">{empleado?.persona_id?'Cargo institucional para documentos':'Puesto'}</label>
                   <select disabled={loading}
                     value={form.puesto || ''}
                     title={form.puesto || 'Seleccione'}
                     onChange={handlePuestoChange}
-                    className="w-full px-4 py-2.5 bg-white dark:bg-[#1c2228] border border-gray-200 dark:border-[rgba(255,255,255,0.1)] rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-[#1456f0] outline-none text-ellipsis"
+                    className="ui-campo w-full text-ellipsis"
                   >
                     <option value="" disabled hidden>Seleccione...</option>
                     {PUESTOS.map(p => (
@@ -550,7 +558,7 @@ export default function ModalEmpleado({ empleado, onClose, onSaved }: ModalEmple
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">{empleado?.persona_id?'Clave de cargo institucional':'Clave de Puesto'}</label>
+                  <label className="text-sm font-semibold ui-texto-secundario">{empleado?.persona_id?'Clave de cargo institucional':'Clave de Puesto'}</label>
                   <input disabled={loading}
                     type="number"
                     readOnly
@@ -561,11 +569,11 @@ export default function ModalEmpleado({ empleado, onClose, onSaved }: ModalEmple
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Tipo de Contratación</label>
+                  <label className="text-sm font-semibold ui-texto-secundario">Tipo de Contratación</label>
                   <select disabled={loading||Boolean(empleado?.persona_id)}
                     value={form.tipo_contratacion || ''}
                     onChange={e => setForm({...form, tipo_contratacion: e.target.value})}
-                    className="w-full px-4 py-2.5 bg-white dark:bg-[#1c2228] border border-gray-200 dark:border-[rgba(255,255,255,0.1)] rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-[#1456f0] outline-none"
+                    className="ui-campo w-full"
                   >
                     <option value="" disabled hidden>Seleccione...</option>
                     <option value="Determinado">Determinado</option>
@@ -576,11 +584,11 @@ export default function ModalEmpleado({ empleado, onClose, onSaved }: ModalEmple
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Tipo de Jornada</label>
+                  <label className="text-sm font-semibold ui-texto-secundario">Tipo de Jornada</label>
                   <select disabled={loading||Boolean(empleado?.persona_id)}
                     value={form.tipo_jornada || ''}
                     onChange={e => setForm({...form, tipo_jornada: e.target.value})}
-                    className="w-full px-4 py-2.5 bg-white dark:bg-[#1c2228] border border-gray-200 dark:border-[rgba(255,255,255,0.1)] rounded-xl text-gray-900 dark:text-white focus:ring-2 focus:ring-[#1456f0] outline-none"
+                    className="ui-campo w-full"
                   >
                     <option value="" disabled hidden>Seleccione...</option>
                     <option value="Diurna">Diurna (entre 6:00 y 20:00hrs)</option>
@@ -602,7 +610,7 @@ export default function ModalEmpleado({ empleado, onClose, onSaved }: ModalEmple
                               onChange={e => setForm({ ...form, firmante_certificados: e.target.checked })}
                               className="w-5 h-5 rounded border-gray-300 text-[#1456f0] focus:ring-[#1456f0]"
                             />
-                            <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Firmante de Certificados</span>
+                            <span className="text-sm font-semibold ui-texto-secundario">Firmante de Certificados</span>
                           </label>
                           <label className="flex items-center gap-3 cursor-pointer">
                             <input
@@ -611,7 +619,7 @@ export default function ModalEmpleado({ empleado, onClose, onSaved }: ModalEmple
                               onChange={e => setForm({ ...form, firmante_titulos: e.target.checked })}
                               className="w-5 h-5 rounded border-gray-300 text-[#1456f0] focus:ring-[#1456f0]"
                             />
-                            <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Firmante de Títulos</span>
+                            <span className="text-sm font-semibold ui-texto-secundario">Firmante de Títulos</span>
                           </label>
                         </>
                       )}
@@ -623,14 +631,14 @@ export default function ModalEmpleado({ empleado, onClose, onSaved }: ModalEmple
                           onChange={e => setForm({ ...form, firmante_boletas: e.target.checked })}
                           className="w-5 h-5 rounded border-gray-300 text-[#1456f0] focus:ring-[#1456f0]"
                         />
-                        <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Firmante de Boletas y Constancias</span>
+                        <span className="text-sm font-semibold ui-texto-secundario">Firmante de Boletas y Constancias</span>
                       </label>
                     </div>
 
                     {(form.firmante_titulos || form.firmante_certificados || form.firmante_boletas) && (
                       <div className="mt-4 space-y-2 border-t border-[#1456f0]/20 pt-4">
-                        {empleado?.persona_id&&<label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Abreviatura académica para documentos institucionales<input value={form.titulo_academico||''} disabled={loading} onChange={e=>setForm({...form,titulo_academico:e.target.value})} className="mt-1 w-full border border-gray-300 dark:border-gray-700 rounded-lg px-3 py-2 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100"/><span className="text-xs font-normal">Se conserva independiente del historial de formación.</span></label>}
-                        <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Firma Digital (Imagen PNG/Fondo Transparente)</label>
+                        {empleado?.persona_id&&<label className="block text-sm font-semibold ui-texto-secundario">Abreviatura académica para documentos institucionales<input value={form.titulo_academico||''} disabled={loading} onChange={e=>setForm({...form,titulo_academico:e.target.value})} className="mt-1 w-full border border-gray-300 dark:border-gray-700 rounded-lg px-3 py-2 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100"/><span className="text-xs font-normal">Se conserva independiente del historial de formación.</span></label>}
+                        <label className="text-sm font-semibold ui-texto-secundario">Firma Digital (Imagen PNG/Fondo Transparente)</label>
                         {form.firma_url && (
                           <div className="mb-2 bg-white border border-gray-200 rounded-lg p-2 inline-block">
                             <img src={form.firma_url} alt="Firma" className="max-h-24 object-contain" />
@@ -709,14 +717,14 @@ export default function ModalEmpleado({ empleado, onClose, onSaved }: ModalEmple
           const hasNext = currentIndex < TAB_ORDER.length - 1;
 
           return (
-            <div className="px-6 py-4 border-t border-[#f2f3f5] dark:border-[rgba(255,255,255,0.06)] bg-gray-50 dark:bg-gray-900/50 flex justify-between items-center gap-3">
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[var(--ui-borde)] bg-[var(--ui-superficie)] px-4 py-3 sm:px-6">
               {/* Izquierda: Cancelar + Anterior */}
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={cerrar}
                   disabled={loading}
-                  className="px-5 py-2.5 text-gray-600 dark:text-gray-300 font-medium hover:bg-gray-100 dark:hover:bg-gray-800 rounded-xl transition-colors disabled:opacity-50"
+                  className="ui-boton ui-boton-discreto"
                 >
                   Cancelar
                 </button>
@@ -725,7 +733,7 @@ export default function ModalEmpleado({ empleado, onClose, onSaved }: ModalEmple
                     type="button"
                     onClick={() => setActiveTab(TAB_ORDER[currentIndex - 1])}
                     disabled={loading}
-                    className="flex items-center gap-1.5 px-4 py-2.5 text-gray-500 dark:text-gray-400 font-medium hover:bg-gray-100 dark:hover:bg-gray-800 rounded-xl transition-colors disabled:opacity-50 text-sm"
+                    className="ui-boton ui-boton-secundario"
                   >
                     <ChevronLeft size={16} /> Anterior
                   </button>
@@ -733,12 +741,12 @@ export default function ModalEmpleado({ empleado, onClose, onSaved }: ModalEmple
               </div>
 
               {/* Derecha: Guardar + Siguiente */}
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="submit"
                   form="empleado-form"
                   disabled={loading}
-                  className="px-6 py-2.5 bg-[#1456f0] hover:bg-[#1047c6] text-white font-medium rounded-xl shadow-sm shadow-[#1456f0]/20 transition-all flex items-center gap-2 disabled:opacity-50"
+                  className="ui-boton ui-boton-primario"
                 >
                   <Save size={16} />
                   {loading ? 'Guardando...' : 'Guardar'}
@@ -748,7 +756,7 @@ export default function ModalEmpleado({ empleado, onClose, onSaved }: ModalEmple
                     type="button"
                     onClick={() => setActiveTab(TAB_ORDER[currentIndex + 1])}
                     disabled={loading}
-                    className="flex items-center gap-1.5 px-5 py-2.5 bg-gray-900 dark:bg-white text-white dark:text-gray-900 font-medium rounded-xl transition-all hover:opacity-90 disabled:opacity-50 text-sm shadow-sm"
+                    className="ui-boton ui-boton-secundario"
                   >
                     Siguiente <ChevronRight size={16} />
                   </button>

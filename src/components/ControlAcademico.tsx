@@ -712,9 +712,9 @@ export default function ControlAcademico() {
   };
 
   return (
-    <div className="max-w-[1600px] mx-auto flex flex-col md:flex-row gap-6 h-[calc(100vh-120px)]">
+    <div className="max-w-[1600px] mx-auto flex flex-col lg:flex-row gap-4 xl:gap-6 h-[calc(100vh-120px)]">
       {/* SIDEBAR: Carreras (oculto si hay un plan seleccionado en móvil) */}
-      <div className={`w-full md:w-80 flex-shrink-0 flex-col bg-white dark:bg-[#1c2228] border border-gray-200 dark:border-gray-800 rounded-[20px] shadow-sm overflow-hidden flex ${selectedPlan ? 'hidden md:flex' : 'flex'}`}>
+      <div className={`w-full lg:w-64 xl:w-72 shrink-0 flex-col bg-white dark:bg-[#1c2228] border border-gray-200 dark:border-gray-800 rounded-[20px] shadow-sm overflow-hidden flex ${selectedCarrera ? 'hidden lg:flex' : 'flex'}`}>
         <div className="p-5 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-[#1c2228]/50 flex items-center justify-between">
           <h2 className="font-bold text-gray-800 dark:text-gray-200">Carreras</h2>
           <button onClick={() => { setCarreraToEdit(null); setShowModalCarrera(true); }} className="p-2 bg-[#1456f0]/10 text-[#1456f0] dark:bg-blue-900/30 dark:text-blue-400 rounded-lg hover:bg-[#1456f0]/20 transition-colors" title="Nueva Carrera">
@@ -731,12 +731,14 @@ export default function ControlAcademico() {
                 <div className="h-px bg-blue-100 dark:bg-blue-900/30 flex-1"></div>
               </div>
               {carrerasAgrupadas[nivel].map(c => (
-                <div key={c.id} onClick={() => { setSelectedCarrera(c); setSelectedPlan(null); }} className={`p-3 rounded-[12px] cursor-pointer transition-all flex items-center justify-between group border ${selectedCarrera?.id === c.id ? 'bg-[#1456f0] text-white border-[#1456f0] shadow-md' : 'bg-transparent border-transparent hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300'}`}>
-                  <div className="pr-2 flex-1">
-                    <div className="font-semibold text-sm tracking-tight leading-snug">{getCarreraFullName(c)}</div>
-                  </div>
-                  <button onClick={(e) => { e.stopPropagation(); setCarreraToEdit(c); setShowModalCarrera(true); }} className={`p-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0 ${selectedCarrera?.id === c.id ? 'hover:bg-white/20 text-white' : 'hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-400'}`} title="Ver / Editar">
-                    <Eye size={14} />
+                <div key={c.id} className={`flex min-w-0 items-center gap-1 rounded-lg border ${selectedCarrera?.id === c.id ? 'border-[var(--ui-foco)] bg-[var(--ui-seleccion)]' : 'border-transparent hover:bg-[var(--ui-suave)]'}`}>
+                  <button type="button" onClick={() => { setSelectedCarrera(c); setSelectedPlan(null); }}
+                    aria-pressed={selectedCarrera?.id === c.id} className="ui-boton min-w-0 flex-1 justify-start break-words text-left text-[var(--ui-texto)]">
+                    {getCarreraFullName(c)}
+                  </button>
+                  <button type="button" onClick={() => { setCarreraToEdit(c); setShowModalCarrera(true); }} className="ui-boton ui-boton-discreto shrink-0"
+                    aria-label={`Ver o editar ${getCarreraFullName(c)}`}>
+                    <Eye size={16} aria-hidden="true" />
                   </button>
                 </div>
               ))}
@@ -751,7 +753,7 @@ export default function ControlAcademico() {
       </div>
 
       {/* MAIN CONTENT */}
-      <div className={`flex-1 flex flex-col min-w-0 ${selectedPlan ? 'flex' : 'hidden md:flex'}`}>
+      <div className={`flex-1 flex flex-col min-w-0 ${selectedCarrera ? 'flex' : 'hidden lg:flex'}`}>
         {/* HEADER */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
           <div>
@@ -761,14 +763,15 @@ export default function ControlAcademico() {
                   <RefreshCw size={14} className="rotate-180" /> Volver a planes
                 </button>
                 <h1 className="text-2xl sm:text-3xl font-bold text-[#222222] dark:text-gray-100 tracking-tight" style={{ fontFamily: 'var(--font-display)' }}>
-                  Retícula Académica
+                  Retícula académica
                 </h1>
                 <p className="text-[#45515e] dark:text-gray-400 mt-1">Plan: {getCarreraFullName(carreras.find(c => c.id === selectedPlan.carrera_id))}</p>
               </>
             ) : selectedCarrera ? (
               <>
-                <h1 className="text-2xl sm:text-3xl font-bold text-[#222222] dark:text-gray-100 tracking-tight flex items-center gap-3" style={{ fontFamily: 'var(--font-display)' }}>
-                  Planes de Estudio
+                <button type="button" className="ui-boton ui-boton-discreto mb-2 lg:hidden" onClick={() => setSelectedCarrera(null)}>Volver a carreras</button>
+                <h1 className="text-2xl sm:text-3xl font-bold text-[#222222] dark:text-gray-100 tracking-tight flex flex-wrap items-center gap-3" style={{ fontFamily: 'var(--font-display)' }}>
+                  Planes de estudio
                   {selectedCarrera.clave && (
                     <span className="text-sm bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400 px-2.5 py-1 rounded-lg font-semibold border border-indigo-200 dark:border-indigo-800/50 mt-1">
                       {selectedCarrera.clave}
@@ -904,8 +907,8 @@ export default function ControlAcademico() {
                 });
 
                 return (
-                  <div key={etapa} className="bg-white dark:bg-[#1c2228] p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
-                    <div className="flex items-center gap-3 mb-6 pb-4 border-b border-gray-100 dark:border-gray-800">
+                  <div key={etapa} className="bg-white dark:bg-[#1c2228] p-3 sm:p-4 xl:p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
+                    <div className="flex flex-wrap items-center gap-2 sm:gap-3 mb-4 pb-3 border-b border-gray-100 dark:border-gray-800">
                       <button 
                         onClick={() => toggleEtapa(etapaIds)}
                         className={`p-1 rounded transition-colors ${someSelected ? 'text-[#1456f0]' : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'}`}
@@ -916,12 +919,12 @@ export default function ControlAcademico() {
                         <div className="w-1.5 h-6 bg-[#1456f0] rounded-full"></div>
                         {obtenerNombreBloque(etapa, selectedPlan.modelo, selectedPlan.tipo_periodo)}
                       </h3>
-                      <div className="ml-auto flex items-center gap-3">
+                      <div className="ml-auto flex flex-wrap items-center gap-2">
                         <button 
                           onClick={() => setIsCreatingAsignatura({ isOpen: true, periodo: etapa })}
-                          className="text-sm px-3 py-1 bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 rounded hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+                          className="ui-boton ui-boton-secundario"
                         >
-                          + Añadir Asignatura
+                          Añadir asignatura
                         </button>
                         <span className="text-sm text-gray-500 bg-gray-100 dark:bg-gray-800 px-3 py-1 rounded-full font-medium">
                           {asigsEtapa.length} materias

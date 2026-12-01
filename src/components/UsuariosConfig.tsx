@@ -1,7 +1,9 @@
+import { useDialogoPersonal } from '../hooks/useDialogoPersonal';
+import Buscador from './ui/Buscador';
 import React, { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import {
-  ArrowLeft, Plus, Search, Edit2, Loader2, Shield,
+  ArrowLeft, Plus, Edit2, Loader2, Shield,
   Eye, EyeOff, UserX, UserCheck, KeyRound,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
@@ -136,6 +138,7 @@ export default function UsuariosConfig({ onBack }: UsuariosConfigProps) {
     setFormData({ username: '', email: '', password: '', rol: 'CAJERO' });
     setErrorInput('');
   };
+  const { dialogo, teclado } = useDialogoPersonal(showModal, () => { if (!isSaving) closeModal(); });
 
   // ── Guardar (Crear / Editar rol / Cambiar contraseña) ─────────────────────
   const handleSubmit = async (e: React.FormEvent) => {
@@ -247,9 +250,9 @@ export default function UsuariosConfig({ onBack }: UsuariosConfigProps) {
             <div>
               <h1 className="text-2xl sm:text-3xl font-semibold text-gray-900 dark:text-white tracking-tight flex items-center gap-2">
                 <Shield className="text-amber-500" size={28} />
-                Gestión de Usuarios
+                Usuarios
               </h1>
-              <p className="text-[#8e8e93] dark:text-[#8e8e93] mt-1 text-sm">Administra los accesos y roles del sistema</p>
+              <p className="ui-texto-secundario mt-1 text-sm">Administra los accesos y roles del sistema</p>
             </div>
           </div>
 
@@ -258,22 +261,14 @@ export default function UsuariosConfig({ onBack }: UsuariosConfigProps) {
             className="flex items-center gap-2 px-5 py-2.5 bg-[#1456f0] text-white hover:bg-[#1d4ed8] rounded-[13px] font-semibold transition-all shadow-[var(--shadow-subtle)] hover:shadow-md w-full sm:w-auto justify-center"
           >
             <Plus size={20} />
-            Nuevo Usuario
+            Nuevo usuario
           </button>
         </div>
 
         {/* Barra de filtros */}
-        <div className="flex flex-col sm:flex-row gap-3 mb-6">
-          <div className="flex-1 bg-white dark:bg-gray-900 p-3 sm:p-4 rounded-[20px] shadow-[var(--shadow-subtle)] border border-[#f2f3f5] dark:border-gray-800 flex items-center gap-3 transition-colors">
-            <Search className="text-[#8e8e93] dark:text-[#8e8e93] shrink-0" size={20} />
-            <input
-              type="text"
-              placeholder="Buscar usuario..."
-              className="w-full text-[#45515e] dark:text-gray-200 outline-none bg-transparent placeholder-gray-400 dark:placeholder-gray-500"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
-          </div>
+        <div className="flex flex-col sm:flex-row sm:items-end gap-3 mb-6">
+          <Buscador className="w-full max-w-xl flex-1" etiqueta="Buscar usuario"
+            placeholder="Nombre de usuario…" valor={searchTerm} onChange={setSearchTerm}/>
           <div className="flex gap-2">
             {(['active', 'inactive', 'all'] as FilterStatus[]).map(f => (
               <button
@@ -296,7 +291,7 @@ export default function UsuariosConfig({ onBack }: UsuariosConfigProps) {
           {loading ? (
             <LoadingSkeleton type="list" text="Cargando usuarios..." />
           ) : filteredUsuarios.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-20 text-[#8e8e93] dark:text-[#45515e]">
+            <div className="flex flex-col items-center justify-center py-20 ui-texto-secundario">
               <Shield size={48} className="mb-4 text-gray-300 dark:text-[#45515e]" />
               <p className="text-lg">No se encontraron usuarios</p>
             </div>
@@ -304,7 +299,7 @@ export default function UsuariosConfig({ onBack }: UsuariosConfigProps) {
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse min-w-[500px]">
                 <thead>
-                  <tr className="bg-gray-50/80 dark:bg-gray-800/60 border-b border-[#f2f3f5] dark:border-gray-800 uppercase text-xs font-bold text-[#8e8e93] dark:text-[#8e8e93] tracking-wider">
+                  <tr className="bg-gray-50/80 dark:bg-gray-800/60 border-b border-[#f2f3f5] dark:border-gray-800 uppercase text-xs font-bold ui-texto-secundario tracking-wider">
                     <th className="p-4 pl-5">Usuario</th>
                     <th className="p-4">Rol</th>
                     <th className="p-4">Estado</th>
@@ -437,18 +432,18 @@ export default function UsuariosConfig({ onBack }: UsuariosConfigProps) {
       {/* ── Modal CRUD ───────────────────────────────────────────────────────── */}
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/60 backdrop-blur-sm">
-          <div className="bg-white dark:bg-gray-900 rounded-3xl shadow-[var(--shadow-brand)] w-full max-w-md overflow-hidden flex flex-col max-h-[90vh] border border-[#e5e7eb] dark:border-[rgba(255,255,255,0.08)] transition-colors">
+          <div ref={dialogo} onKeyDown={teclado} role="dialog" aria-modal="true" aria-labelledby="usuario-dialogo-titulo" className="bg-[var(--ui-superficie)] text-[var(--ui-texto)] rounded-2xl shadow-[var(--shadow-brand)] w-full max-w-md overflow-hidden flex flex-col max-h-[calc(100dvh-2rem)] border border-[#e5e7eb] dark:border-[rgba(255,255,255,0.08)] transition-colors">
 
             {/* Header modal */}
             <div className="p-6 border-b border-[#f2f3f5] dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/50">
-              <h3 className="text-xl font-bold flex items-center gap-2 text-[#222222] dark:text-gray-100">
+              <h3 id="usuario-dialogo-titulo" className="ui-seccion flex items-center gap-2">
                 <Shield className="text-[#1456f0] dark:text-indigo-400" />
-                {formMode === 'create' ? 'Nuevo Usuario'
-                  : formMode === 'edit' ? 'Editar Rol'
-                  : 'Cambiar Contraseña'}
+                {formMode === 'create' ? 'Nuevo usuario'
+                  : formMode === 'edit' ? 'Editar rol'
+                  : 'Cambiar contraseña'}
               </h3>
               {formMode !== 'create' && (
-                <p className="text-sm text-[#8e8e93] dark:text-[#8e8e93] mt-1 font-mono">{editingUser?.username}</p>
+                <p className="text-sm ui-texto-secundario mt-1 font-mono">{editingUser?.username}</p>
               )}
             </div>
 
@@ -464,18 +459,16 @@ export default function UsuariosConfig({ onBack }: UsuariosConfigProps) {
               {/* Username y Email — solo en creación o edición */}
               {formMode === 'create' && (
                 <div>
-                  <label className="block text-sm font-bold text-[#45515e] dark:text-gray-300 mb-1">
-                    Nombre de Usuario
-                  </label>
+                  <label htmlFor="usuario-nombre" className="mb-1 block text-sm font-semibold">Nombre de usuario</label>
                   <input
-                    type="text"
+                    id="usuario-nombre" type="text"
                     required
                     placeholder="ej. carlos_recepcion"
                     value={formData.username}
                     onChange={(e) => setFormData({ ...formData, username: e.target.value.toLowerCase().replace(/\s/g, '_') })}
-                    className="w-full p-3 border border-[#e5e7eb] dark:border-[rgba(255,255,255,0.08)] rounded-[13px] outline-none focus:ring-2 focus:ring-[#3b82f6] transition-shadow bg-[#f2f3f5] dark:bg-[#1c2228] text-gray-900 dark:text-gray-100 font-mono placeholder-gray-400 dark:placeholder-gray-500"
+                    className="ui-campo w-full"
                   />
-                  <p className="text-xs text-[#8e8e93] dark:text-[#8e8e93] mt-1">
+                  <p className="text-xs ui-texto-secundario mt-1">
                     Solo minúsculas y guiones bajos.
                   </p>
                 </div>
@@ -483,17 +476,15 @@ export default function UsuariosConfig({ onBack }: UsuariosConfigProps) {
 
               {(formMode === 'create' || formMode === 'edit') && (
                 <div>
-                  <label className="block text-sm font-bold text-[#45515e] dark:text-gray-300 mb-1">
-                    Correo Electrónico (Opcional)
-                  </label>
+                  <label htmlFor="usuario-correo" className="mb-1 block text-sm font-semibold">Correo electrónico (opcional)</label>
                   <input
-                    type="email"
+                    id="usuario-correo" type="email"
                     placeholder="correo@ejemplo.com"
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    className="w-full p-3 border border-[#e5e7eb] dark:border-[rgba(255,255,255,0.08)] rounded-[13px] outline-none focus:ring-2 focus:ring-[#3b82f6] transition-shadow bg-[#f2f3f5] dark:bg-[#1c2228] text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500"
+                    className="ui-campo w-full"
                   />
-                  <p className="text-xs text-[#8e8e93] dark:text-[#8e8e93] mt-1">
+                  <p className="text-xs ui-texto-secundario mt-1">
                     Si se deja vacío, se generará uno automático interno: <span className="font-mono">{formData.username || 'usuario'}@cuom.sistema</span>
                   </p>
                 </div>
@@ -502,11 +493,11 @@ export default function UsuariosConfig({ onBack }: UsuariosConfigProps) {
               {/* Rol — en creación y edición de rol */}
               {(formMode === 'create' || formMode === 'edit') && (
                 <div>
-                  <label className="block text-sm font-bold text-[#45515e] dark:text-gray-300 mb-1">Rol</label>
-                  <select
+                  <label htmlFor="usuario-rol" className="mb-1 block text-sm font-semibold">Rol</label>
+                  <select id="usuario-rol"
                     value={formData.rol}
                     onChange={(e) => setFormData({ ...formData, rol: e.target.value as any })}
-                    className="w-full p-3 border border-[#e5e7eb] dark:border-[rgba(255,255,255,0.08)] rounded-[13px] outline-none bg-[#eef2ff] dark:bg-[#1c2228] text-[#45515e] dark:text-gray-200 focus:ring-2 focus:ring-[#3b82f6] cursor-pointer text-sm font-semibold"
+                    className="ui-campo w-full"
                   >
                     <option value="CAJERO">Cajero — Recibos y Cobros (Lectura académica)</option>
                     <option value="COORDINADOR CONTROL ESCOLAR">Coordinador — Control Escolar (Alumnos, Grupos)</option>
@@ -522,43 +513,42 @@ export default function UsuariosConfig({ onBack }: UsuariosConfigProps) {
               {/* Contraseña — en creación y cambio de contraseña */}
               {(formMode === 'create' || formMode === 'password') && (
                 <div>
-                  <label className="block text-sm font-bold text-[#45515e] dark:text-gray-300 mb-1">
-                    {formMode === 'create' ? 'Contraseña' : 'Nueva Contraseña'}
-                  </label>
+                  <label htmlFor="usuario-clave" className="mb-1 block text-sm font-semibold">{formMode === 'create' ? 'Contraseña' : 'Nueva contraseña'}</label>
                   <div className="relative">
                     <input
-                      type={showPassword ? 'text' : 'password'}
+                      id="usuario-clave" type={showPassword ? 'text' : 'password'}
                       required
                       placeholder="Mínimo 8 caracteres"
                       value={formData.password}
                       onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                      className="w-full p-3 border border-[#e5e7eb] dark:border-[rgba(255,255,255,0.08)] rounded-[13px] outline-none focus:ring-2 focus:ring-[#3b82f6] transition-shadow bg-[#f2f3f5] dark:bg-[#1c2228] text-gray-900 dark:text-gray-100 pr-12 placeholder-gray-400 dark:placeholder-gray-500"
+                      className="ui-campo w-full pr-10"
                     />
                     <button
                       type="button"
-                      onClick={() => setShowPassword(v => !v)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[#8e8e93] dark:text-[#8e8e93] hover:text-[#45515e] dark:hover:text-gray-300 focus:outline-none"
+                      onClick={() => setShowPassword(v => !v)} aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                      className="ui-boton ui-boton-discreto absolute right-1 top-1/2 -translate-y-1/2 !min-h-8 !p-1.5"
                     >
                       {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                     </button>
                   </div>
-                  <p className="text-xs text-[#8e8e93] dark:text-[#8e8e93] mt-1">Mínimo 8 caracteres.</p>
+                  <p className="text-xs ui-texto-secundario mt-1">Mínimo 8 caracteres.</p>
                 </div>
               )}
 
               {/* Botones */}
-              <div className="flex gap-3 justify-end pt-2">
+              <div className="flex flex-wrap gap-3 justify-end pt-2">
                 <button
                   type="button"
                   onClick={closeModal}
-                  className="px-5 py-2.5 text-[#45515e] dark:text-gray-300 bg-gray-100 dark:bg-[#1c2228] hover:bg-gray-200 dark:hover:bg-gray-700 rounded-[13px] font-semibold transition-colors text-sm"
+                  disabled={isSaving}
+                  className="ui-boton ui-boton-secundario"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={isSaving}
-                  className="px-5 py-2.5 bg-[#1456f0] text-white hover:bg-[#1d4ed8] rounded-[13px] font-bold transition-all text-sm shadow-[var(--shadow-subtle)] flex items-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
+                  className="ui-boton ui-boton-primario"
                 >
                   {isSaving && <Loader2 size={16} className="animate-spin" />}
                   {isSaving ? 'Guardando...' : 'Guardar'}

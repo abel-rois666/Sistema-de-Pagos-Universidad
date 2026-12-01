@@ -224,26 +224,26 @@ export const ReporteEgresados: React.FC<Props> = ({ onBack }) => {
     if (loading || errorConsulta) return;
     const doc = new jsPDF({orientation:'landscape'});
     
-    doc.setFontSize(16);
-    doc.text('Reporte de Egresados y Titulados', 14, 15);
-    
-    doc.setFontSize(11);
-    doc.text(`Ciclo de Egreso: ${nombreCicloSeleccionado}`, 14, 23);
-    doc.text(`Licenciatura: ${selectedLicenciaturas.length === 0 ? 'Todas' : selectedLicenciaturas.join(', ')}`, 14, 29);
-    
-    let segmentoText = 'Todos los Egresados';
-    if (selectedSegmento === 'TITULADOS') segmentoText = 'Solo Titulados';
-    if (selectedSegmento === 'NO_TITULADOS') segmentoText = 'Egresados No Titulados';
-    doc.text(`Segmento: ${segmentoText}`, 14, 35);
+    const anchoPagina = doc.internal.pageSize.getWidth();
+    const altoPagina = doc.internal.pageSize.getHeight();
+    const segmento = selectedSegmento === 'TITULADOS' ? 'Solo titulados'
+      : selectedSegmento === 'NO_TITULADOS' ? 'Egresados sin titular' : 'Todos los egresados';
+    const contexto = `Ciclo de egreso: ${nombreCicloSeleccionado} · Segmento: ${segmento}`;
+    doc.setFontSize(9);
+    const filtroLicenciaturas = `Licenciaturas: ${selectedLicenciaturas.join(', ') || 'Todas'}`;
+    const lineasLicenciaturas: string[] = doc.splitTextToSize(filtroLicenciaturas, anchoPagina - 28);
+    const resumenLicenciaturas = lineasLicenciaturas.length > 2
+      ? [`Licenciaturas seleccionadas: ${selectedLicenciaturas.length}`] : lineasLicenciaturas;
+    const inicioTabla = 28 + resumenLicenciaturas.length * 4;
     
     const head = [];
-    if (visibleCols.nombre) head.push('Nombre Completo');
+    if (visibleCols.nombre) head.push('Nombre completo');
     if (visibleCols.licenciatura) head.push('Licenciatura');
     if (visibleCols.estatus) head.push('Estatus');
-    if (visibleCols.ciclo) head.push('Ciclo Egreso');
+    if (visibleCols.ciclo) head.push('Ciclo de egreso');
     if (visibleCols.telefonos) head.push('Teléfonos');
     if (visibleCols.email) head.push('Correo');
-    if (visibleCols.pagoTitulacion) head.push('Pago Titulación');
+    if (visibleCols.pagoTitulacion) head.push('Pago de titulación');
     if (visibleCols.pagoCertificado) head.push('Pago del certificado');
     if (visibleCols.certificacion) head.push('Trámite de certificación');
     
@@ -280,7 +280,8 @@ export const ReporteEgresados: React.FC<Props> = ({ onBack }) => {
     });
 
     autoTable(doc, {
-      startY: 40,
+      startY: inicioTabla,
+      margin: { top: inicioTabla, bottom: 16 },
       head: [head],
       body: tableData,
       theme: 'grid',
@@ -288,6 +289,20 @@ export const ReporteEgresados: React.FC<Props> = ({ onBack }) => {
       styles: { fontSize: 8 },
       headStyles: { fillColor: [147, 51, 234] },
     });
+
+    const paginas = doc.getNumberOfPages();
+    for (let pagina = 1; pagina <= paginas; pagina++) {
+      doc.setPage(pagina);
+      doc.setTextColor(23, 32, 51);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(15);
+      doc.text('Reporte de egresados y titulados', 14, 14);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9);
+      doc.text(contexto, 14, 20);
+      doc.text(resumenLicenciaturas, 14, 25);
+      doc.text(`Página ${pagina} de ${paginas}`, anchoPagina - 14, altoPagina - 8, { align: 'right' });
+    }
 
     if (action === 'download') {
       doc.save(`reporte_egresados_${new Date().toISOString().split('T')[0]}.pdf`);
@@ -317,7 +332,7 @@ export const ReporteEgresados: React.FC<Props> = ({ onBack }) => {
           <GraduationCap className="text-purple-600 dark:text-purple-400" size={28} />
         </div>
         <div>
-          <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100 font-display">Reporte de Egresados</h2>
+          <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100 font-display">Reporte de egresados</h2>
           <p className="text-gray-500 dark:text-gray-400">Segmentación de egresados y titulados por ciclo de egreso</p>
         </div>
       </div>
@@ -408,17 +423,19 @@ export const ReporteEgresados: React.FC<Props> = ({ onBack }) => {
               <button 
                 onClick={() => setGroupByCiclo(!groupByCiclo)}
                 disabled={selectedCicloEgreso !== 'TODOS'}
-                className={`flex items-center gap-2 text-sm px-3 py-1.5 rounded-full transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${groupByCiclo ? 'bg-fuchsia-100 text-fuchsia-700 dark:bg-fuchsia-900/40 dark:text-fuchsia-300 border border-fuchsia-200 dark:border-fuchsia-800' : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400 border border-gray-200 dark:border-gray-600'}`}
+                aria-pressed={groupByCiclo}
+                className={`ui-boton ui-boton-secundario ${groupByCiclo ? 'bg-[var(--ui-seleccion)]' : ''}`}
                 title={selectedCicloEgreso !== 'TODOS' ? "Solo disponible al ver todos los ciclos" : "Agrupar lista por ciclo de egreso"}
               >
                 <Layers size={16}/>
-                {groupByCiclo ? 'Agrupado por Ciclo' : 'Agrupar por Ciclo'}
+                {groupByCiclo ? 'Agrupado por ciclo' : 'Agrupar por ciclo'}
               </button>
 
               <div className="relative" ref={colMenuRef}>
                 <button 
                   onClick={() => setShowColMenu(!showColMenu)}
-                  className="flex items-center gap-2 text-sm px-3 py-1.5 rounded-full transition-colors bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400 border border-gray-200 dark:border-gray-600"
+                  aria-expanded={showColMenu}
+                  className="ui-boton ui-boton-secundario"
                 >
                   <Columns size={16}/> Columnas
                 </button>
@@ -459,7 +476,7 @@ export const ReporteEgresados: React.FC<Props> = ({ onBack }) => {
               </button>
               <button 
                 onClick={() => handleExportPDF('download')}
-                className="flex items-center gap-2 px-4 py-2 bg-red-50 hover:bg-red-100 dark:bg-red-900/30 dark:hover:bg-red-800/50 text-red-600 dark:text-red-400 rounded-lg transition-colors font-medium text-sm border border-red-200 dark:border-red-800/50"
+                className="flex items-center gap-2 px-4 py-2 bg-red-50 hover:bg-red-100 dark:bg-red-900/30 dark:hover:bg-red-800/50 text-red-700 dark:text-red-300 rounded-lg transition-colors font-medium text-sm border border-red-200 dark:border-red-800/50"
               >
                 <Download size={18} /> PDF
               </button>
@@ -475,67 +492,46 @@ export const ReporteEgresados: React.FC<Props> = ({ onBack }) => {
 
           <div className="flex-1 overflow-auto border border-gray-200 dark:border-gray-700 rounded-xl bg-white dark:bg-transparent">
             <table className="w-full text-left border-collapse">
-              <thead className="bg-gray-50 dark:bg-[#2a3441] sticky top-0 z-10 shadow-sm">
+              <thead className="ui-tabla-encabezado sticky top-0 z-10 shadow-sm">
                 <tr>
-                  <th className="p-3 text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider border-b border-gray-200 dark:border-gray-700">#</th>
+                  <th scope="col" className="px-3 py-2.5 text-xs font-semibold border-b border-[var(--ui-borde)]">#</th>
                   {visibleCols.nombre && (
-                    <th 
-                      className="p-3 text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider border-b border-gray-200 dark:border-gray-700 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
-                      onClick={() => handleSort('nombre')}
-                    >
-                      Nombre Completo <SortIcon columnKey="nombre" />
+                    <th scope="col" aria-sort={sortConfig.key === 'nombre' ? (sortConfig.direction === 'asc' ? 'ascending' : 'descending') : undefined} className="px-3 py-2.5 text-xs font-semibold border-b border-[var(--ui-borde)]">
+                      <button type="button" className="ui-tabla-orden" onClick={() => handleSort('nombre')}>Nombre completo <SortIcon columnKey="nombre" /></button>
                     </th>
                   )}
                   {visibleCols.licenciatura && (
-                    <th 
-                      className="p-3 text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider border-b border-gray-200 dark:border-gray-700 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
-                      onClick={() => handleSort('licenciatura')}
-                    >
-                      Licenciatura <SortIcon columnKey="licenciatura" />
+                    <th scope="col" aria-sort={sortConfig.key === 'licenciatura' ? (sortConfig.direction === 'asc' ? 'ascending' : 'descending') : undefined} className="px-3 py-2.5 text-xs font-semibold border-b border-[var(--ui-borde)]">
+                      <button type="button" className="ui-tabla-orden" onClick={() => handleSort('licenciatura')}>Licenciatura <SortIcon columnKey="licenciatura" /></button>
                     </th>
                   )}
                   {visibleCols.estatus && (
-                    <th 
-                      className="p-3 text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider border-b border-gray-200 dark:border-gray-700 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
-                      onClick={() => handleSort('estatus')}
-                    >
-                      Estatus <SortIcon columnKey="estatus" />
+                    <th scope="col" aria-sort={sortConfig.key === 'estatus' ? (sortConfig.direction === 'asc' ? 'ascending' : 'descending') : undefined} className="px-3 py-2.5 text-xs font-semibold border-b border-[var(--ui-borde)]">
+                      <button type="button" className="ui-tabla-orden" onClick={() => handleSort('estatus')}>Estatus <SortIcon columnKey="estatus" /></button>
                     </th>
                   )}
                   {visibleCols.ciclo && (
-                    <th 
-                      className="p-3 text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider border-b border-gray-200 dark:border-gray-700 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
-                      onClick={() => handleSort('ciclo')}
-                    >
-                      Ciclo Egreso <SortIcon columnKey="ciclo" />
+                    <th scope="col" aria-sort={sortConfig.key === 'ciclo' ? (sortConfig.direction === 'asc' ? 'ascending' : 'descending') : undefined} className="px-3 py-2.5 text-xs font-semibold border-b border-[var(--ui-borde)]">
+                      <button type="button" className="ui-tabla-orden" onClick={() => handleSort('ciclo')}>Ciclo de egreso <SortIcon columnKey="ciclo" /></button>
                     </th>
                   )}
                   {visibleCols.telefonos && (
-                    <th className="p-3 text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider border-b border-gray-200 dark:border-gray-700">Teléfonos</th>
+                    <th scope="col" className="px-3 py-2.5 text-xs font-semibold border-b border-[var(--ui-borde)]">Teléfonos</th>
                   )}
                   {visibleCols.email && (
-                    <th 
-                      className="p-3 text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider border-b border-gray-200 dark:border-gray-700 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
-                      onClick={() => handleSort('email')}
-                    >
-                      Correo Electrónico <SortIcon columnKey="email" />
+                    <th scope="col" aria-sort={sortConfig.key === 'email' ? (sortConfig.direction === 'asc' ? 'ascending' : 'descending') : undefined} className="px-3 py-2.5 text-xs font-semibold border-b border-[var(--ui-borde)]">
+                      <button type="button" className="ui-tabla-orden" onClick={() => handleSort('email')}>Correo electrónico <SortIcon columnKey="email" /></button>
                     </th>
                   )}
                   {visibleCols.pagoTitulacion && (
-                    <th 
-                      className="p-3 text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider border-b border-gray-200 dark:border-gray-700 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
-                      onClick={() => handleSort('pagoTitulacion')}
-                    >
-                      Pago Titulación <SortIcon columnKey="pagoTitulacion" />
+                    <th scope="col" aria-sort={sortConfig.key === 'pagoTitulacion' ? (sortConfig.direction === 'asc' ? 'ascending' : 'descending') : undefined} className="px-3 py-2.5 text-xs font-semibold border-b border-[var(--ui-borde)]">
+                      <button type="button" className="ui-tabla-orden" onClick={() => handleSort('pagoTitulacion')}>Pago de titulación <SortIcon columnKey="pagoTitulacion" /></button>
                     </th>
                   )}
-                  {visibleCols.pagoCertificado && <th className="p-3 text-xs font-bold text-gray-500 dark:text-gray-400 border-b border-gray-200 dark:border-gray-700"><button type="button" onClick={()=>handleSort('pagoCertificado')}>Pago del certificado <SortIcon columnKey="pagoCertificado"/></button></th>}
+                  {visibleCols.pagoCertificado && <th scope="col" aria-sort={sortConfig.key === 'pagoCertificado' ? (sortConfig.direction === 'asc' ? 'ascending' : 'descending') : undefined} className="px-3 py-2.5 text-xs font-semibold border-b border-[var(--ui-borde)]"><button type="button" className="ui-tabla-orden" onClick={()=>handleSort('pagoCertificado')}>Pago del certificado <SortIcon columnKey="pagoCertificado"/></button></th>}
                   {visibleCols.certificacion && (
-                    <th 
-                      className="p-3 text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider border-b border-gray-200 dark:border-gray-700 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
-                      onClick={() => handleSort('certificacion')}
-                    >
-                      Trámite de certificación <SortIcon columnKey="certificacion" />
+                    <th scope="col" aria-sort={sortConfig.key === 'certificacion' ? (sortConfig.direction === 'asc' ? 'ascending' : 'descending') : undefined} className="px-3 py-2.5 text-xs font-semibold border-b border-[var(--ui-borde)]">
+                      <button type="button" className="ui-tabla-orden" onClick={() => handleSort('certificacion')}>Trámite de certificación <SortIcon columnKey="certificacion" /></button>
                     </th>
                   )}
                 </tr>
@@ -627,11 +623,11 @@ export const ReporteEgresados: React.FC<Props> = ({ onBack }) => {
 
           {/* Paginación */}
           {filteredEgresados.length > 0 && (
-            <div className="p-4 border-t border-[#f2f3f5] dark:border-gray-800 bg-[#f2f3f5] dark:bg-gray-800/50 flex flex-col md:flex-row items-center justify-between gap-4 rounded-b-xl mt-0">
+            <nav className="ui-paginacion" aria-label="Páginas de egresados">
               <div className="flex items-center gap-3">
-                <span className="text-sm text-[#8e8e93] dark:text-[#8e8e93] font-medium">Mostrar</span>
+                <span className="text-sm ui-texto-secundario font-medium">Mostrar</span>
                 <select
-                  className="border border-gray-300 dark:border-[rgba(255,255,255,0.08)] rounded-md text-sm p-1.5 bg-white dark:bg-[#1c2228] text-[#222222] dark:text-gray-200 outline-none focus:ring-2 focus:ring-[#3b82f6] font-medium cursor-pointer"
+                  aria-label="Filas por página" className="ui-campo"
                   value={itemsPerPage}
                   onChange={(e) => setItemsPerPage(Number(e.target.value))}
                 >
@@ -640,16 +636,16 @@ export const ReporteEgresados: React.FC<Props> = ({ onBack }) => {
                   <option value={50}>50</option>
                   <option value={100}>100</option>
                 </select>
-                <span className="text-sm text-[#8e8e93] dark:text-[#8e8e93] font-medium">alumnos</span>
+                <span className="text-sm ui-texto-secundario font-medium">alumnos</span>
               </div>
-              <div className="text-sm text-[#8e8e93] dark:text-[#8e8e93] font-medium bg-white dark:bg-[#1c2228] px-3 py-1.5 rounded-[8px] border border-[#e5e7eb] dark:border-[rgba(255,255,255,0.08)] shadow-[var(--shadow-subtle)]">
+              <div className="text-sm ui-texto-secundario font-medium bg-white dark:bg-[#1c2228] px-3 py-1.5 rounded-[8px] border border-[#e5e7eb] dark:border-[rgba(255,255,255,0.08)] shadow-[var(--shadow-subtle)]">
                 Mostrando <span className="text-gray-900 dark:text-gray-100 font-bold">{startIndex + 1}</span> a <span className="text-gray-900 dark:text-gray-100 font-bold">{endIndex}</span> de <span className="text-gray-900 dark:text-gray-100 font-bold">{filteredEgresados.length}</span>
               </div>
-              <div className="flex flex-wrap justify-center items-center gap-2">
+              <div className="ui-paginacion-grupo">
                 <button
                   disabled={currentPage === 1}
                   onClick={() => setCurrentPage(p => p - 1)}
-                  className="px-4 py-1.5 text-sm border border-gray-300 dark:border-[rgba(255,255,255,0.08)] rounded-[8px] disabled:opacity-40 hover:bg-white dark:hover:bg-gray-700 text-[#45515e] dark:text-gray-300 font-bold transition-all shadow-[var(--shadow-subtle)] hover:shadow active:scale-95"
+                  className="ui-boton ui-boton-secundario"
                 >
                   Anterior
                 </button>
@@ -660,7 +656,7 @@ export const ReporteEgresados: React.FC<Props> = ({ onBack }) => {
                     min={1}
                     max={totalPages || 1}
                     value={currentPage || ''}
-                    title="Ir a página"
+                    aria-label="Ir a página"
                     onChange={(e) => {
                       const val = e.target.value;
                       if (val === '') {
@@ -676,19 +672,19 @@ export const ReporteEgresados: React.FC<Props> = ({ onBack }) => {
                     onBlur={() => {
                       if (!currentPage || currentPage < 1) setCurrentPage(1);
                     }}
-                    className="w-16 border border-gray-300 dark:border-[rgba(255,255,255,0.08)] rounded-md p-1.5 text-center text-sm font-bold bg-white dark:bg-[#1c2228] text-gray-900 dark:text-gray-100 outline-none focus:ring-2 focus:ring-[#3b82f6] transition-all"
+                    className="ui-campo w-16 px-2 text-center"
                   />
                   <span className="text-sm text-[#45515e] dark:text-gray-300 font-medium">de {totalPages || 1}</span>
                 </div>
                 <button
                   disabled={currentPage === totalPages || totalPages === 0}
                   onClick={() => setCurrentPage(p => p + 1)}
-                  className="px-4 py-1.5 text-sm border border-gray-300 dark:border-[rgba(255,255,255,0.08)] rounded-[8px] disabled:opacity-40 hover:bg-white dark:hover:bg-gray-700 text-[#45515e] dark:text-gray-300 font-bold transition-all shadow-[var(--shadow-subtle)] hover:shadow active:scale-95"
+                  className="ui-boton ui-boton-secundario"
                 >
                   Siguiente
                 </button>
               </div>
-            </div>
+            </nav>
           )}
         </>
       )}

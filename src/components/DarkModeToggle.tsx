@@ -41,12 +41,13 @@ export default function DarkModeToggle({ initialTheme, onChange }: Props) {
         setIsDark(newVal);
         if (onChange) onChange(newVal);
       }}
-      className="relative w-[64px] h-[32px] rounded-full bg-[#dcdbe4] border border-[#d0cbdc] dark:bg-gray-700 dark:border-gray-600 transition-colors shadow-inner flex items-center px-1 shrink-0"
-      aria-label="Alternar Modo Oscuro"
+      className="relative w-[64px] h-[32px] rounded-full bg-[var(--ui-suave)] border border-[var(--ui-borde-control)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-foco)] transition-colors shadow-inner flex items-center px-1 shrink-0"
+      aria-label="Modo oscuro"
+      aria-pressed={isDark}
     >
       <div className="absolute w-full left-0 px-2.5 flex justify-between items-center pointer-events-none">
-        <Moon size={14} className="text-[#3d2793] dark:text-[#8e8e93]" />
-        <Sun size={15} className="text-amber-500" />
+        <Moon size={14} className="text-[var(--ui-info-texto)]" aria-hidden="true" />
+        <Sun size={15} className="text-[var(--ui-aviso-texto)]" aria-hidden="true" />
       </div>
 
       <div 
@@ -54,7 +55,7 @@ export default function DarkModeToggle({ initialTheme, onChange }: Props) {
           isDark ? 'translate-x-[30px]' : 'translate-x-0'
         }`}
       >
-         {isDark ? <Sun size={13} className="text-amber-500" /> : <Moon size={13} className="text-[#3d2793]" />}
+         {isDark ? <Sun size={13} className="text-[var(--ui-aviso-texto)]" aria-hidden="true" /> : <Moon size={13} className="text-[var(--ui-info-texto)]" aria-hidden="true" />}
       </div>
     </button>
   );

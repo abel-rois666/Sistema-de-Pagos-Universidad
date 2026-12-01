@@ -149,7 +149,7 @@ export default function Login({ onLogin, connectionError }: LoginProps) {
               style={{ fontFamily: 'var(--font-display)' }}>
             Bienvenido al Sistema de Pagos
           </h2>
-          <p className="mt-3 text-center text-base font-normal text-[#45515e] dark:text-[#8e8e93] max-w-sm mx-auto leading-[1.50]">
+          <p className="mt-3 text-center text-base font-normal ui-texto-secundario max-w-sm mx-auto leading-[1.50]">
             Inicia sesión para gestionar alumnos y pagos
           </p>
         </motion.div>
@@ -164,11 +164,11 @@ export default function Login({ onLogin, connectionError }: LoginProps) {
         <div className="glass-card py-8 px-4 sm:rounded-[24px] sm:px-10 transition-colors duration-300">
           <form className="space-y-6" onSubmit={handleLogin}>
             <div>
-              <label htmlFor="username" className="block text-[13px] font-semibold text-[#45515e] dark:text-[#8e8e93] uppercase tracking-wider mb-1.5">
+              <label htmlFor="username" className="block text-[13px] font-semibold ui-texto-secundario mb-1.5">
                 Nombre de Usuario
               </label>
               <div className="relative rounded-[8px]">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#8e8e93]">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none ui-texto-tenue">
                   <User size={17} />
                 </div>
                 <input
@@ -179,18 +179,18 @@ export default function Login({ onLogin, connectionError }: LoginProps) {
                   autoComplete="username"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  className="block w-full pl-10 sm:text-base rounded-[8px] bg-white dark:bg-[#181e25] py-3 border border-[#e5e7eb] dark:border-[rgba(255,255,255,0.12)] text-[#222222] dark:text-gray-100 placeholder-[#8e8e93] outline-none focus:ring-2 focus:ring-[#3b82f6] focus:border-transparent transition-all"
+                  className="ui-campo block w-full pl-10 py-2"
                   placeholder="usuario"
                 />
               </div>
             </div>
 
             <div>
-              <label htmlFor="password" className="block text-[13px] font-semibold text-[#45515e] dark:text-[#8e8e93] uppercase tracking-wider mb-1.5">
+              <label htmlFor="password" className="block text-[13px] font-semibold ui-texto-secundario mb-1.5">
                 Contraseña
               </label>
               <div className="relative rounded-[8px]">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#8e8e93]">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none ui-texto-tenue">
                   <Lock size={17} />
                 </div>
                 <input
@@ -201,7 +201,7 @@ export default function Login({ onLogin, connectionError }: LoginProps) {
                   autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="block w-full pl-10 sm:text-base rounded-[8px] bg-white dark:bg-[#181e25] py-3 border border-[#e5e7eb] dark:border-[rgba(255,255,255,0.12)] text-[#222222] dark:text-gray-100 placeholder-[#8e8e93] outline-none focus:ring-2 focus:ring-[#3b82f6] focus:border-transparent transition-all"
+                  className="ui-campo block w-full pl-10 py-2"
                   placeholder="••••••••"
                 />
               </div>
@@ -220,10 +220,10 @@ export default function Login({ onLogin, connectionError }: LoginProps) {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full flex justify-center items-center gap-2.5 py-3 px-5 border border-transparent rounded-[8px] text-base font-medium text-white bg-[#181e25] hover:bg-[#222222] dark:bg-[#3b82f6] dark:hover:bg-[#2563eb] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#3b82f6] dark:focus:ring-offset-[#181e25] transition-colors disabled:opacity-70 shadow-[var(--shadow-subtle)]"
+                className="ui-boton ui-boton-primario w-full"
               >
                 {loading ? <Loader2 size={18} className="animate-spin" /> : <LogIn size={18} />}
-                {loading ? 'Verificando...' : 'Iniciar Sesión'}
+                {loading ? 'Verificando...' : 'Iniciar sesión'}
               </button>
             </div>
           </form>

@@ -1,31 +1,112 @@
-/* Solo captura/edición: el documento imprimible conserva su aspecto de papel. */
-.plan-pago-modal :is(input:not([type=checkbox]):not([type=radio]), select, textarea) {
-  transition: background-color .15s, border-color .15s;
+/* El formulario tiene un solo área de desplazamiento. El pie queda a la vista. */
+.plan-pago-modal {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  width: min(100%, 54rem);
+  max-height: calc(100dvh - 1rem);
+  border: 1px solid var(--ui-borde);
+  border-radius: 1rem;
+  background: var(--ui-superficie);
+  color: var(--ui-texto);
+  box-shadow: var(--shadow-brand);
 }
-.plan-pago-modal :is(input:not([type=checkbox]):not([type=radio]), select, textarea):not(:disabled):not([readonly]):hover {
-  border-color: #94a3b8;
+
+.plan-pago-cuerpo {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1rem;
 }
-.plan-pago-modal :is(button, input, select, textarea):focus-visible {
-  outline: 2px solid #3b82f6;
+
+.plan-pago-pie {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  flex: none;
+  align-items: center;
+  gap: .5rem 1rem;
+  padding: .75rem 1rem;
+  border-top: 1px solid var(--ui-borde);
+  border-radius: 0 0 1rem 1rem;
+  background: var(--ui-suave);
+}
+
+.plan-pago-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  justify-content: end;
+  gap: .5rem;
+}
+
+.plan-pago-eliminar:not(:disabled) { color: var(--ui-error-texto); }
+.plan-pago-pie .ui-boton { padding-inline: .625rem; }
+
+.plan-pago-seccion {
+  display: grid;
+  gap: .75rem;
+  min-width: 0;
+  border: 1px solid var(--ui-borde);
+  border-radius: .75rem;
+  padding: .75rem;
+}
+
+.plan-pago-campos, .plan-pago-fila {
+  display: grid;
+  gap: .625rem;
+}
+
+.plan-pago-campo {
+  display: grid;
+  align-content: start;
+  gap: .3rem;
+  min-width: 0;
+}
+
+.plan-pago-campo label { font-size: var(--ui-etiqueta); font-weight: 600; }
+.plan-pago-modal input[type="date"] { min-width: 0; padding-inline: .5rem; }
+.plan-pago-modal :is(button, input, select):focus-visible {
+  outline: 2px solid var(--ui-foco);
   outline-offset: 2px;
 }
-.dark .plan-pago-modal {
-  background-color: #1c2228;
-  color: #e5e7eb;
+
+.plan-pago-fila {
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  align-items: start;
+  border: 1px solid var(--ui-borde);
+  border-radius: var(--ui-control-radio);
+  padding: .625rem;
+  background: var(--ui-suave);
 }
-.dark .plan-pago-modal :is(label, h3, h4) { color: #e5e7eb; }
-.dark .plan-pago-modal :is(input:not([type=checkbox]):not([type=radio]), select, textarea) {
-  background-color: #111827;
-  border-color: #475569;
-  color: #f1f5f9;
+
+.plan-pago-numero {
+  grid-column: 1 / -1;
+  color: var(--ui-secundario);
+  font-size: .875rem;
+  font-weight: 600;
 }
-.dark .plan-pago-modal :is(input, textarea)::placeholder { color: #aebcd0; }
-.dark .plan-pago-modal :is(input:not([type=checkbox]):not([type=radio]), select, textarea):not(:disabled):not([readonly]):hover {
-  background-color: #2b3747;
-  border-color: #94a3b8;
+
+.plan-pago-concepto { grid-column: 1 / -1; }
+
+@media (max-width: 639px) {
+  .plan-pago-fila-programada { grid-template-columns: 1.125rem minmax(0, 1fr) minmax(0, 1fr); }
+  .plan-pago-fila-programada .plan-pago-numero { grid-column: 1; align-self: end; padding-block: .625rem; }
+  .plan-pago-fila-programada .plan-pago-concepto { grid-column: 2 / -1; }
+  .plan-pago-fila-programada .plan-pago-fecha { grid-column: 1 / 3; }
 }
-.dark .plan-pago-modal :is(input, select, textarea):disabled {
-  background-color: #222a34;
-  color: #b3c0d2;
-  cursor: not-allowed;
+
+@media (min-width: 640px) {
+  .plan-pago-modal { max-height: calc(100dvh - 2.5rem); }
+  .plan-pago-cuerpo { padding: 1.25rem 1.5rem; }
+  .plan-pago-pie { display: flex; padding: .875rem 1.5rem; }
+  .plan-pago-pie > :first-child { margin-inline-end: auto; }
+  .plan-pago-pie .ui-boton { padding-inline: .875rem; }
+  .plan-pago-seccion { padding: 1rem; }
+  .plan-pago-campos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .plan-pago-fila { grid-template-columns: 2rem minmax(0, 1fr) minmax(8.75rem, 10rem) minmax(6rem, 8rem); }
+  .plan-pago-numero { grid-column: auto; align-self: end; padding-block: .625rem; text-align: center; }
+  .plan-pago-concepto { grid-column: auto; }
+  .plan-pago-fila-servicio {
+    grid-template-columns: minmax(0, 1fr) minmax(4.5rem, 5.5rem) minmax(7rem, 9rem) minmax(5rem, 7rem) auto;
+  }
 }

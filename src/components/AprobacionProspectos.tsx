@@ -1,6 +1,7 @@
+import Buscador from './ui/Buscador';
 import { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
-import { UserCheck, XCircle, CheckCircle, Loader2, Inbox, Search, RefreshCw } from 'lucide-react';
+import { UserCheck, XCircle, CheckCircle, Loader2, Inbox, RefreshCw } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import ModalConfirmacion from './ui/ModalConfirmacion';
 import type { ModalConfirmacionProps } from './ui/ModalConfirmacion';
@@ -182,16 +183,8 @@ export default function AprobacionProspectos() {
       </div>
 
       {/* Barra de Búsqueda */}
-      <div className="relative mb-4">
-        <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-        <input
-          type="text"
-          placeholder="Buscar por nombre, licenciatura o email..."
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          className="w-full pl-9 pr-4 py-2.5 border border-gray-200 dark:border-gray-700 rounded-xl bg-white dark:bg-[#1c2228] text-sm text-[#222222] dark:text-gray-200 outline-none focus:ring-2 focus:ring-blue-500/30 transition-all"
-        />
-      </div>
+      <Buscador className="mb-4 max-w-xl" etiqueta="Buscar prospecto"
+        placeholder="Nombre, licenciatura o correo…" valor={searchTerm} onChange={setSearchTerm}/>
 
       {/* Tabla / Contenido */}
       <div className="bg-white dark:bg-[#1c2228] rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm overflow-hidden">

@@ -1,7 +1,8 @@
+import Buscador from '../ui/Buscador';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertCircle, CalendarDays, CheckCircle2, CloudUpload, Copy, ExternalLink, FileCheck2,
-  RefreshCw, Search, Send, ShieldOff, Trash2 } from 'lucide-react';
+  RefreshCw, Send, ShieldOff, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { supabase } from '../../lib/supabase';
 import { useAppStore } from '../../store/useAppStore';
@@ -244,47 +245,41 @@ export default function ComunicadosEscolares() {
   return <div className="mx-auto max-w-7xl space-y-6 pb-12 text-slate-900 dark:text-slate-100">
     <ResumenInscripcionesCiclo cicloId={cicloId}/>
     <header className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-[#1c2228]">
-      <div className="flex flex-col gap-5 bg-gradient-to-r from-[#163959] to-[#1b4c72] px-6 py-7 text-white md:flex-row md:items-end md:justify-between md:px-8">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-sky-200">Control Escolar · preparación</p>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight md:text-3xl">Comunicados personalizados</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-sky-100">Revisa los documentos de cada alumno antes de preparar su entrega en Drive y su mensaje individual de Telegram.</p>
+      <div className="ui-cabecera-seccion border-b border-[var(--ui-borde)] bg-[var(--ui-suave)] p-4 sm:p-6">
+        <div className="min-w-0">
+          <h1 className="ui-titulo">Comunicados</h1>
+          <p className="ui-texto-secundario mt-1 max-w-xl text-sm leading-relaxed">Revisa los documentos del alumno antes de preparar su entrega en Drive y su mensaje en Telegram.</p>
         </div>
-        <div className="flex items-center gap-3 rounded-xl border border-white/20 bg-white/10 px-4 py-3 backdrop-blur-sm">
-          <CloudUpload size={22} className="text-sky-200" />
-          <div><p className="text-xs font-semibold">Conexión institucional de Drive</p>
-            <p className="text-xs text-sky-200">{conexion?.correo || 'Pendiente de configuración'}</p></div>
+        <div className="flex min-w-0 max-w-full items-center gap-3 rounded-xl border border-[var(--ui-borde)] bg-[var(--ui-superficie)] px-3 py-2">
+          <CloudUpload size={20} className="ui-enlace shrink-0" aria-hidden="true" />
+          <div className="min-w-0 break-words"><p className="text-sm font-semibold">Drive institucional</p>
+            <p className="ui-texto-secundario text-sm">{conexion?.correo || 'Pendiente de configuración'}</p></div>
         </div>
       </div>
-      <div className="grid gap-4 px-6 py-5 md:grid-cols-2 md:items-end lg:grid-cols-[minmax(180px,1fr)_minmax(180px,1fr)_minmax(180px,1fr)_auto] md:px-8">
-        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">Ciclo en curso · entrega
+      <div className="grid gap-4 p-4 sm:grid-cols-2 sm:items-end sm:p-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_auto]">
+        <label className="block text-sm font-semibold">Ciclo en curso · entrega
           <select value={cicloId} disabled={Boolean(trabajando)} onChange={evento => { setCicloId(evento.target.value); setBusqueda(''); }}
-            className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-500 dark:border-slate-600 dark:bg-slate-800 dark:text-white">
+            className="ui-campo mt-1.5 w-full">
             <option value="">Selecciona un ciclo</option>
             {[...ciclos].sort((a, b) => b.nombre.localeCompare(a.nombre, 'es', { numeric: true }))
               .map(item => <option key={item.id} value={item.id}>{item.nombre} · {item.tipo_periodo || 'Tipo sin definir'}</option>)}
           </select>
         </label>
-        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">Ciclo anterior · boleta
+        <label className="block text-sm font-semibold">Ciclo anterior · boleta
           <select value={cicloBoletaId} disabled={!ciclo || Boolean(trabajando)}
             onChange={evento => setSeleccionBoleta({ cicloEntregaId: cicloId, cicloBoletaId: evento.target.value })}
-            className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-500 dark:border-slate-600 dark:bg-slate-800 dark:text-white">
+            className="ui-campo mt-1.5 w-full">
             <option value="">Selecciona el ciclo de la boleta</option>
             {anteriores.map(item => <option key={item.id} value={item.id}>{item.nombre} · {item.tipo_periodo}</option>)}
           </select>
         </label>
-        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">Buscar alumno
-          <span className="relative mt-2 block"><Search size={16} className="absolute left-3 top-3 text-slate-400" />
-            <input value={busqueda} disabled={Boolean(trabajando)} onChange={evento => setBusqueda(evento.target.value)} placeholder="Nombre o matrícula"
-              className="w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-10 pr-3 text-sm text-slate-900 outline-none focus:border-blue-500 dark:border-slate-600 dark:bg-slate-800 dark:text-white" />
-          </span>
-        </label>
+        <Buscador etiqueta="Buscar alumno" placeholder="Nombre o matrícula" valor={busqueda} onChange={setBusqueda} disabled={Boolean(trabajando)} />
         <button type="button" onClick={actualizar} disabled={!cicloId || cargando || Boolean(trabajando)}
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-slate-300 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800">
+          className="ui-boton ui-boton-primario">
           <RefreshCw size={15} className={cargando ? 'animate-spin' : ''} /> Revisar datos
         </button>
       </div>
-      {ciclo && <p className="px-6 pb-5 text-xs text-slate-500 dark:text-slate-400 md:px-8">
+      {ciclo && <p className="ui-texto-secundario px-4 pb-4 text-sm sm:px-6 sm:pb-6">
         Boleta: {cicloBoleta?.nombre || 'elige un ciclo anterior'} para alumnos con historial; nuevo ingreso no la recibe.
         Calendario, horario y pagos: {ciclo.nombre}.
       </p>}

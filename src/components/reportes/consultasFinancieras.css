@@ -22,14 +22,14 @@
 .consulta-financiera .cf-campo{display:flex;flex-direction:column;gap:6px;width:210px;max-width:100%;font-size:12px;font-weight:600;color:var(--inicio-secundario);line-height:1.5}
 .consulta-financiera .cf-contexto{display:flex;flex-direction:column;gap:6px;min-height:66px;justify-content:center;font-size:12px;color:var(--inicio-secundario)}
 .consulta-financiera .cf-contexto strong{font-size:14px;color:var(--inicio-texto)}
-.consulta-financiera .cf-campo select,.consulta-financiera .reporte-busqueda input,.consulta-financiera .cf-paginacion select,.consulta-financiera .cf-paginacion input,.consulta-financiera .cf-busqueda input{min-width:0;min-height:42px;background:var(--inicio-fondo);color:var(--inicio-texto);border:1px solid var(--inicio-borde);border-radius:8px;font-family:inherit;font-size:13px;font-weight:500;padding:0 12px;outline:none}
+.consulta-financiera .cf-campo select,.consulta-financiera .cf-paginacion select,.consulta-financiera .cf-paginacion input{min-width:0;min-height:42px;background:var(--inicio-fondo);color:var(--inicio-texto);border:1px solid var(--ui-borde-control);border-radius:var(--ui-control-radio);font-family:inherit;font-size:13px;font-weight:500;padding:0 12px;outline:none}
 .consulta-financiera .cf-campo select{width:100%}
 .consulta-financiera input::placeholder{color:var(--inicio-secundario);opacity:1}
-.consulta-financiera .cf-campo select:hover,.consulta-financiera .reporte-busqueda input:hover,.consulta-financiera .cf-busqueda input:hover{border-color:var(--inicio-borde-hover);background:var(--inicio-suave)}
+.consulta-financiera .cf-campo select:hover{border-color:var(--inicio-borde-hover);background:var(--inicio-suave)}
 .consulta-financiera .selector-ciclo-modulo label,.consulta-financiera .campo-con-ayuda-etiqueta{color:var(--inicio-secundario);font-size:12px;min-height:18px;font-weight:600;line-height:1.5}
 .consulta-financiera .selector-ciclo-modulo label{margin-bottom:6px}
-.consulta-financiera .selector-busqueda-control{border-color:var(--inicio-borde);background:var(--inicio-fondo);color:var(--inicio-texto);font-size:13px}
-.consulta-financiera .selector-busqueda-control:not(:disabled):hover{border-color:var(--inicio-borde-hover);background:var(--inicio-suave)}
+.consulta-financiera .selector-busqueda-control:not(:disabled){border-color:var(--ui-borde-control);background:var(--inicio-fondo);color:var(--inicio-texto);font-size:13px}
+.consulta-financiera .selector-busqueda-control:not(:disabled):hover{border-color:var(--ui-borde-control);background:var(--inicio-suave)}
 .consulta-financiera .cf-checkbox{display:flex;align-items:center;gap:9px;min-height:42px;max-width:100%;font-size:13px;line-height:1.5;color:var(--inicio-texto);cursor:pointer}
 .consulta-financiera input[type=checkbox]{accent-color:#1456f0;flex-shrink:0;width:16px;height:16px}
 .consulta-financiera .cf-cuerpo{display:flex;flex-direction:column;gap:20px;padding:20px 24px;min-width:0}
@@ -65,7 +65,7 @@
 .consulta-financiera .cf-tabla-desplazable{overflow:auto;max-width:100%;scrollbar-color:var(--inicio-borde-hover) var(--inicio-pie);scrollbar-width:thin}
 .consulta-financiera .cf-tabla{width:100%;text-align:left;border-collapse:separate;border-spacing:0;font-size:12px;line-height:1.5;color:var(--inicio-texto)}
 .consulta-financiera .cf-tabla-saldos{min-width:1060px}
-.consulta-financiera .cf-tabla thead th{position:sticky;top:0;z-index:1;padding:10px 12px;background:var(--inicio-icono-seleccion);color:var(--inicio-texto);border-top:1px solid var(--inicio-separador);border-bottom:1px solid var(--inicio-separador);font-size:11px;font-weight:600;letter-spacing:.02em;line-height:1.5}
+.consulta-financiera .cf-tabla thead th{position:sticky;top:0;z-index:1;padding:10px 12px;background:var(--inicio-icono-seleccion);color:var(--inicio-texto);border-top:1px solid var(--inicio-separador);border-bottom:1px solid var(--inicio-separador);font-size:var(--ui-ayuda);font-weight:600;line-height:1.5}
 .consulta-financiera .cf-tabla td{padding:10px 12px;border-bottom:1px solid var(--inicio-divisor);background:var(--inicio-fondo)}
 .consulta-financiera .cf-tabla tr:hover td{background:var(--inicio-suave)}
 .consulta-financiera .cf-tabla tbody tr:last-child td{border-bottom:0}
@@ -92,12 +92,9 @@
 .consulta-financiera .cf-deudores-contenido{display:flex;flex-direction:column;gap:18px;min-width:0;padding-bottom:24px}
 .consulta-financiera .cf-volver{display:inline-flex;align-items:center;gap:8px;min-height:42px;align-self:flex-start;font-size:13px;font-weight:600;border-radius:8px;color:var(--inicio-secundario)}
 .consulta-financiera .cf-volver:hover{color:var(--inicio-acento)}
+.consulta-financiera .cf-busqueda{width:340px;max-width:100%}
 .consulta-financiera .cf-controles-deudores{display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px;margin-top:18px;padding-top:18px;border-top:1px solid var(--inicio-divisor)}
 .consulta-financiera .cf-controles-deudores>.selector-ciclo-modulo{width:270px;max-width:100%}
-.consulta-financiera .cf-busqueda{width:340px;max-width:100%;font-size:12px;font-weight:600;line-height:1.5;color:var(--inicio-secundario)}
-.consulta-financiera .cf-busqueda>span{display:flex;align-items:center;position:relative;margin-top:6px}
-.consulta-financiera .cf-busqueda svg{position:absolute;left:12px;color:var(--inicio-secundario)}
-.consulta-financiera .cf-busqueda input{width:100%;padding-left:38px}
 .consulta-financiera .cf-fecha-deudores{margin-top:14px;font-size:11px}
 .consulta-financiera .cf-contador{border-radius:20px;padding:1px 6px;background:#1456f0;color:#fff;font-size:11px}
 .consulta-financiera .cf-filtros-panel{padding:16px}
@@ -132,7 +129,7 @@
 .consulta-financiera .reporte-filtros>div>button,.consulta-financiera .cf-filtros>div>button{min-height:42px;border-color:var(--inicio-borde);background:var(--inicio-fondo);color:var(--inicio-texto);font-size:12px}
 .consulta-financiera .reporte-filtros>div>button:hover,.consulta-financiera .cf-filtros>div>button:hover{background:var(--inicio-suave);border-color:var(--inicio-borde-hover)}
 .consulta-financiera .reporte-filtros>div>button[aria-expanded=true],.consulta-financiera .cf-filtros>div>button[aria-expanded=true]{border-color:var(--inicio-acento);color:var(--inicio-acento)}
-.consulta-financiera button:focus-visible,.consulta-financiera summary:focus-visible,.consulta-financiera .cf-tabla-desplazable:focus-visible,.consulta-financiera input:focus-visible,.consulta-financiera select:focus-visible{outline:2px solid var(--inicio-acento);outline-offset:2px}
+.consulta-financiera button:focus-visible,.consulta-financiera summary:focus-visible,.consulta-financiera .cf-tabla-desplazable:focus-visible,.consulta-financiera input:focus-visible,.consulta-financiera select:focus-visible{outline:2px solid var(--ui-foco);outline-offset:2px}
 .consulta-financiera.cf-modal-fondo{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:#0009;backdrop-filter:blur(4px);padding:16px}
 .consulta-financiera .cf-modal-panel{display:flex;flex-direction:column;max-height:90vh;max-width:1340px;overflow:hidden}
 .consulta-financiera .cf-modal-panel .cf-cuerpo{overflow:auto;flex:1;min-height:0}

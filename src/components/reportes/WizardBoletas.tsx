@@ -1,3 +1,4 @@
+import PasosAsistente from '../ui/PasosAsistente';
 import React, { useState, useEffect, useRef } from 'react';
 import { supabase, getAppConfig } from '../../lib/supabase';
 import { Search, ChevronRight, FileText, ChevronLeft, UserPlus, X, Settings, Printer, Calendar, ChevronDown, CheckCircle } from 'lucide-react';
@@ -7,6 +8,8 @@ import type { AppConfig, Empleado, CicloEscolar } from '../../types';
 import { renderBoletasHTML } from '../../utils/boletasExportUtils';
 import { useAppStore } from '../../store/useAppStore';
 import { useCicloModulo } from '../../hooks/useCicloModulo';
+
+const etapasBoletas = ["Elegir modalidad", "Seleccionar alumnos", "Configurar boletas", "Revisar y generar"] as const;
 
 const getCicloWeight = (cicloStr?: string | null): number => {
   if (!cicloStr || cicloStr === '-') return 999999;
@@ -827,68 +830,70 @@ export const WizardBoletas: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   });
 
   return (
-    <div className="flex flex-col h-full bg-white dark:bg-[#1c2228] p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
-      <div className="flex items-center justify-between mb-8">
+    <div className="flex flex-col min-w-0 bg-white dark:bg-[#1c2228] p-4 sm:p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
+      <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-3">
-          <button onClick={onBack} className="p-2 text-gray-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-full transition-colors">
+          <button type="button" aria-label="Volver a Reportes escolares" onClick={onBack} className="ui-boton ui-boton-discreto">
             <ChevronLeft size={24} />
           </button>
           <div className="p-3 bg-emerald-50 dark:bg-emerald-900/30 rounded-xl">
             <FileText className="text-emerald-600 dark:text-emerald-400" size={28} />
           </div>
           <div>
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100 font-display">Generador de Boletas</h2>
-            <p className="text-gray-500 dark:text-gray-400">Paso {step} de 4</p>
+            <h2 className="ui-titulo text-[var(--ui-texto)]">Generador de boletas</h2>
           </div>
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto">
+      <PasosAsistente paso={step} etapas={etapasBoletas} />
+
+      <div className="min-w-0">
                 {step === 1 && (
-          <div className="flex flex-col items-center justify-center h-[500px] space-y-6">
-            <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">¿Qué modalidad de impresión deseas?</h3>
+          <div className="flex flex-col items-center justify-center py-5 sm:py-10 gap-4">
+            <h3 className="ui-seccion text-[var(--ui-texto)] text-center">Elige una modalidad de impresión</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 w-full max-w-3xl">
               <button 
                 onClick={() => { setMode('individual'); setStep(2); }}
-                className="flex flex-col items-center justify-center p-8 border-2 border-gray-200 dark:border-gray-700 rounded-2xl hover:border-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-all group"
+                className="flex flex-col items-center justify-center p-5 sm:p-8 border border-[var(--ui-borde-control)] rounded-xl hover:bg-[var(--ui-suave)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-foco)] group"
               >
                 <div className="w-16 h-16 bg-gray-100 dark:bg-gray-800 rounded-full flex items-center justify-center mb-4 group-hover:bg-emerald-100 dark:group-hover:bg-emerald-800/50">
                   <UserPlus size={32} className="text-gray-500 dark:text-gray-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-400" />
                 </div>
                 <h4 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-2">Individual</h4>
-                <p className="text-sm text-gray-500 dark:text-gray-400 text-center">Genera la boleta de un solo alumno específico buscándolo por nombre o matrícula.</p>
+                <p className="text-sm ui-texto-secundario text-center">Genera la boleta de un solo alumno específico buscándolo por nombre o matrícula.</p>
               </button>
 
               <button 
                 onClick={() => { setMode('masivo'); setStep(2); }}
-                className="flex flex-col items-center justify-center p-8 border-2 border-gray-200 dark:border-gray-700 rounded-2xl hover:border-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-all group"
+                className="flex flex-col items-center justify-center p-5 sm:p-8 border border-[var(--ui-borde-control)] rounded-xl hover:bg-[var(--ui-suave)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-foco)] group"
               >
                 <div className="w-16 h-16 bg-gray-100 dark:bg-gray-800 rounded-full flex items-center justify-center mb-4 group-hover:bg-emerald-100 dark:group-hover:bg-emerald-800/50">
                   <Printer size={32} className="text-gray-500 dark:text-gray-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-400" />
                 </div>
                 <h4 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-2">Masivo</h4>
-                <p className="text-sm text-gray-500 dark:text-gray-400 text-center">Genera decenas de boletas al mismo tiempo filtrando por ciclo, carrera o grupo.</p>
+                <p className="text-sm ui-texto-secundario text-center">Genera decenas de boletas al mismo tiempo filtrando por ciclo, carrera o grupo.</p>
               </button>
             </div>
           </div>
         )}
 
         {step === 2 && mode === 'individual' && (
-          <div className="max-w-2xl mx-auto space-y-6 py-4 h-[500px] flex flex-col">
+          <div className="max-w-2xl mx-auto space-y-4 py-4 flex flex-col">
             <div className="flex items-center gap-4 mb-2">
-              <button onClick={() => setStep(1)} className="text-gray-500 hover:text-emerald-600"><ChevronLeft size={24} /></button>
-              <h3 className="text-xl font-bold text-gray-900 dark:text-white">Búsqueda Individual</h3>
+              <button onClick={() => setStep(1)} type="button" aria-label="Volver al paso anterior" className="ui-boton ui-boton-discreto"><ChevronLeft size={20} /></button>
+              <h3 className="text-xl font-bold text-gray-900 dark:text-white">Búsqueda individual</h3>
             </div>
             <div className="flex gap-2">
               <input
                 type="text"
-                placeholder="Ingresa Nombre o Matrícula..."
+                aria-label="Buscar alumno por nombre o matrícula"
+                placeholder="Nombre o matrícula…"
                 value={searchTerm}
                 onChange={e => setSearchTerm(e.target.value)}
                 onKeyDown={e => e.key === 'Enter' && handleSearch()}
-                className="flex-1 px-4 py-3 border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 rounded-xl outline-none focus:ring-2 focus:ring-emerald-500 text-lg"
+                className="ui-campo flex-1"
               />
-              <button onClick={handleSearch} disabled={loading} className="px-6 py-3 bg-emerald-600 text-white rounded-xl hover:bg-emerald-700 font-medium">
+              <button onClick={handleSearch} disabled={loading} className="ui-boton ui-boton-primario">
                 Buscar
               </button>
             </div>
@@ -919,8 +924,8 @@ export const WizardBoletas: React.FC<{ onBack: () => void }> = ({ onBack }) => {
         {step === 2 && mode === 'masivo' && (
           <div className="max-w-3xl mx-auto space-y-6 py-4">
             <div className="flex items-center gap-4 mb-2">
-              <button onClick={() => setStep(1)} className="text-gray-500 hover:text-emerald-600"><ChevronLeft size={24} /></button>
-              <h3 className="text-xl font-bold text-gray-900 dark:text-white">Selección Masiva</h3>
+              <button onClick={() => setStep(1)} type="button" aria-label="Volver al paso anterior" className="ui-boton ui-boton-discreto"><ChevronLeft size={20} /></button>
+              <h3 className="text-xl font-bold text-gray-900 dark:text-white">Selección masiva</h3>
             </div>
             
             <div className="bg-white dark:bg-[#252d36] p-6 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm space-y-6 min-h-[450px]">
@@ -1087,7 +1092,7 @@ export const WizardBoletas: React.FC<{ onBack: () => void }> = ({ onBack }) => {
                   <button 
                     onClick={handleLoadMasivo}
                     disabled={loadingGrupos}
-                    className="w-full py-4 bg-emerald-600 text-white rounded-xl font-bold hover:bg-emerald-700 shadow-md transition-all disabled:opacity-50 text-lg"
+                    className="ui-boton ui-boton-primario w-full"
                   >
                     {loadingGrupos ? 'Buscando Alumnos...' : 'Preparar Boletas'}
                   </button>
@@ -1100,7 +1105,7 @@ export const WizardBoletas: React.FC<{ onBack: () => void }> = ({ onBack }) => {
         {step === 3 && (
           <div className="max-w-2xl mx-auto space-y-8 py-4">
             <div className="flex items-center gap-4 mb-2">
-              <button onClick={() => setStep(2)} className="text-gray-500 hover:text-emerald-600"><ChevronLeft size={24} /></button>
+              <button onClick={() => setStep(2)} type="button" aria-label="Volver al paso anterior" className="ui-boton ui-boton-discreto"><ChevronLeft size={20} /></button>
               <h3 className="text-xl font-bold text-gray-900 dark:text-white">Configuración del Documento</h3>
             </div>
             <div className="bg-white dark:bg-[#252d36] p-6 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm space-y-6">
@@ -1179,7 +1184,7 @@ export const WizardBoletas: React.FC<{ onBack: () => void }> = ({ onBack }) => {
               <button 
                 onClick={() => setStep(4)}
                 disabled={mode === 'individual' && !selectedCicloId}
-                className="flex items-center gap-2 px-8 py-3 bg-emerald-600 text-white rounded-xl font-bold hover:bg-emerald-700 disabled:opacity-50 text-lg shadow-md"
+                className="ui-boton ui-boton-primario"
               >
                 Continuar <ChevronRight size={20} />
               </button>
@@ -1188,7 +1193,7 @@ export const WizardBoletas: React.FC<{ onBack: () => void }> = ({ onBack }) => {
         )}
 
         {step === 4 && (
-          <div className="flex flex-col items-center justify-center h-[500px] text-center max-w-md mx-auto">
+          <div className="flex flex-col items-center justify-center py-6 sm:py-12 text-center max-w-md mx-auto">
             {zipProgress.total > 0 ? (
               <div className="w-full space-y-4">
                 <div className="w-20 h-20 bg-emerald-50 text-emerald-500 rounded-full flex items-center justify-center mx-auto mb-6">
@@ -1214,7 +1219,7 @@ export const WizardBoletas: React.FC<{ onBack: () => void }> = ({ onBack }) => {
                 <div className="w-20 h-20 bg-emerald-50 text-emerald-500 rounded-full flex items-center justify-center mb-6">
                   <Printer size={40} />
                 </div>
-                <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">Listo para Generar</h3>
+                <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">Revisa antes de generar</h3>
                 <p className="text-gray-500 dark:text-gray-400 mb-8">
                   {mode === 'individual' ? 'Se generará la boleta para el alumno seleccionado.' : `Se generarán boletas para ${selectedAlumnos.length} alumnos.`}
                 </p>
@@ -1225,34 +1230,34 @@ export const WizardBoletas: React.FC<{ onBack: () => void }> = ({ onBack }) => {
                       <button 
                         onClick={handleGenerate}
                         disabled={loading}
-                        className="flex items-center justify-center gap-2 px-8 py-3 bg-emerald-600 text-white rounded-xl font-bold hover:bg-emerald-700 shadow-sm transition-all disabled:opacity-50 w-full"
+                        className="ui-boton ui-boton-secundario w-full"
                       >
-                        {loading && !zipProgress.total ? 'Generando...' : 'Previsualizar / Imprimir'}
+                        {loading && !zipProgress.total ? 'Generando...' : 'Previsualizar e imprimir'}
                       </button>
                       <button 
                         onClick={handleGenerateIndividualPDF}
                         disabled={loading}
-                        className="flex items-center justify-center gap-2 px-8 py-3 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 shadow-sm transition-all disabled:opacity-50 w-full"
+                        className="ui-boton ui-boton-primario w-full"
                       >
-                        {loading && zipProgress.total ? 'Generando PDF...' : 'Descargar PDF Directo'}
+                        {loading && zipProgress.total ? 'Generando PDF...' : 'Descargar PDF'}
                       </button>
                     </>
                   ) : (
                     <button 
                       onClick={handleGenerateZip}
                       disabled={loading}
-                      className="flex items-center justify-center gap-2 px-8 py-3 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 shadow-sm hover:shadow transition-all disabled:opacity-50 w-full"
+                      className="ui-boton ui-boton-primario w-full"
                     >
-                      {loading ? 'Generando...' : 'Descargar ZIP (PDFs Individuales)'}
+                      {loading ? 'Generando...' : 'Descargar ZIP de boletas'}
                     </button>
                   )}
                   
                   <button 
                     onClick={() => setStep(3)}
                     disabled={loading}
-                    className="px-6 py-3 border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 rounded-xl font-medium hover:bg-gray-50 dark:hover:bg-gray-800 w-full mt-2"
+                    className="ui-boton ui-boton-discreto w-full mt-2"
                   >
-                    Regresar
+                    Volver a la configuración
                   </button>
                 </div>
               </>

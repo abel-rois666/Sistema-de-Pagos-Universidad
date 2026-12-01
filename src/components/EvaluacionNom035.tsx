@@ -368,8 +368,8 @@ export default function EvaluacionNom035({ onBack }: EvaluacionNom035Props) {
                 onClick={() => handleGuiaChange('GUIA_I')}
                 className={`flex-1 py-2 text-sm font-medium rounded-lg transition-colors ${
                   tipoGuia === 'GUIA_I' 
-                    ? 'bg-white dark:bg-[#2d3748] text-blue-600 shadow-sm' 
-                    : 'text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
+                    ? 'bg-white dark:bg-[#2d3748] ui-enlace shadow-sm'
+                    : 'ui-texto-secundario hover:text-[var(--ui-texto)]'
                 }`}
               >
                 Guía I (Trauma)
@@ -378,8 +378,8 @@ export default function EvaluacionNom035({ onBack }: EvaluacionNom035Props) {
                 onClick={() => handleGuiaChange('GUIA_II')}
                 className={`flex-1 py-2 text-sm font-medium rounded-lg transition-colors ${
                   tipoGuia === 'GUIA_II' 
-                    ? 'bg-white dark:bg-[#2d3748] text-blue-600 shadow-sm' 
-                    : 'text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
+                    ? 'bg-white dark:bg-[#2d3748] ui-enlace shadow-sm'
+                    : 'ui-texto-secundario hover:text-[var(--ui-texto)]'
                 }`}
               >
                 Guía II (Riesgo)

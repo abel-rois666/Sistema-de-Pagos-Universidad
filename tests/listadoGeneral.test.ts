@@ -43,5 +43,8 @@ test('PDF divide columnas anchas y conserva el último alumno del conjunto',()=>
  const doc=pdfListadoGeneral(Array.from({length:31},(_,i)=>({...alumno,id:String(i),nombre_completo:`PERSONA FICTICIA ${i+1}`})),columnas,'2026-10-30',['Ciclo de referencia: todos']);
  assert.ok(doc.internal.pageSize.getWidth()>doc.internal.pageSize.getHeight());
  assert.ok(doc.getNumberOfPages()>1);
- assert.ok(doc.output().includes('PERSONA FICTICIA 31'));
+ const salida=doc.output();
+ assert.ok(salida.includes('PERSONA FICTICIA 31'));
+ assert.equal(salida.match(/\(Listado general de alumnos\) Tj/g)?.length,doc.getNumberOfPages());
+ assert.ok(salida.includes(`${doc.getNumberOfPages()} de ${doc.getNumberOfPages()}`));
 });

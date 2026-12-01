@@ -1,15 +1,25 @@
+import Buscador from '../ui/Buscador';
+import SeleccionProgramasExportacion, { etiquetaProgramaExportacion } from '../ui/SeleccionProgramasExportacion';
+import { usePreparacionExportacion } from '../../hooks/usePreparacionExportacion';
+import ResultadosProgramasExportacion from '../ui/ResultadosProgramasExportacion';
+import PasosAsistente from '../ui/PasosAsistente';
 import React, { useState, useEffect, useRef } from 'react';
 import { supabase, getAppConfig, fetchAllSupabase } from '../../lib/supabase';
-import { Search, ChevronRight, FileSpreadsheet, AlertTriangle, CheckCircle, ChevronLeft, UserPlus, X, Settings, Users, Save, ChevronDown, ChevronUp, ShieldCheck, ShieldAlert } from 'lucide-react';
+import { ChevronRight, FileSpreadsheet, AlertTriangle, ChevronLeft, Settings, Save, ChevronDown, ChevronUp, ShieldCheck, ShieldAlert } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { generarLayoutTitulacionDGAIR, TitulacionAlumnoData, ENTIDADES_CATALOGO, TIPOS_ANTECEDENTE_CATALOGO, generateFolioControl, prepararDatosLayoutTitulacion } from '../../utils/titulacionExportUtils';
 import type { AppConfig, Empleado } from '../../types';
 import RevisionLayoutTitulacion, {AvisoDatosPropuestosTitulacion, IncidenciasLayoutTitulacion} from './RevisionLayoutTitulacion';
 import './layoutTitulacion.css';
 
+const claveResultado = (alumno: { id: string }, programa: { id?: string }) =>
+  alumno.id + "_" + programa.id;
+
 export default function WizardLayoutTitulacion() {
   const [paso, setPaso] = useState<1 | 2 | 3>(1);
   const [loading, setLoading] = useState(false);
+  const [buscando, setBuscando] = useState(false);
+  const { pendientes, reservar, liberar } = usePreparacionExportacion();
   
   // Búsqueda
   const consultaActual = useRef(0);
@@ -51,7 +61,7 @@ export default function WizardLayoutTitulacion() {
 
   useEffect(() => {
     const numeroConsulta = ++consultaActual.current;
-    if (busqueda.trim().length < 3) { setAlumnosList([]); setLoading(false); }
+    if (busqueda.trim().length < 3) { setAlumnosList([]); setBuscando(false); }
     const delayDebounceFn = setTimeout(() => {
       if (busqueda.trim().length >= 3) {
         void buscarAlumnoDinamico(busqueda.trim(), numeroConsulta);
@@ -63,7 +73,7 @@ export default function WizardLayoutTitulacion() {
   }, [busqueda]);
 
   const buscarAlumnoDinamico = async (q: string, numeroConsulta: number) => {
-    setLoading(true);
+    setBuscando(true);
     try {
       // Reemplazar vocales con comodín '_' para simular búsqueda sin acentos en SQL
       const searchPattern = q.replace(/[aeiouáéíóúAEIOUÁÉÍÓÚ]/g, '_');
@@ -79,6 +89,8 @@ export default function WizardLayoutTitulacion() {
           )
         `)
         .or(`matricula.ilike.%${searchPattern}%,nombre_completo.ilike.%${searchPattern}%`)
+        .order('nombre_completo')
+        .order('id')
         .limit(150);
       
       if (numeroConsulta !== consultaActual.current) return;
@@ -88,20 +100,26 @@ export default function WizardLayoutTitulacion() {
       if (numeroConsulta !== consultaActual.current) return;
       toast.error('Error al buscar alumno: ' + err.message);
     } finally {
-      if (numeroConsulta === consultaActual.current) setLoading(false);
+      if (numeroConsulta === consultaActual.current) setBuscando(false);
     }
   };
 
-  const agregarACola = async (al: any, prog: any) => {
+  const alternarPrograma = async (al: any, prog: any) => {
+    const uid = claveResultado(al, prog);
+    if (pendientes.has(uid)) return;
+    const existente = queue.some(q => q.alumno.uid === uid);
+    if (existente) {
+      removerDeCola(uid);
+      return;
+    }
+    if (!prog?.id || !prog.planes_estudio) {
+      toast.error('No se pudo identificar el programa del alumno. Vuelve a consultar.');
+      return;
+    }
+    if (reservar(uid) !== 'reservado') return;
     try {
-      setLoading(true);
-      
-      if (!prog?.id || !prog.planes_estudio) throw new Error('No se pudo identificar el programa del alumno. Vuelve a consultar.');
       const plan = prog.planes_estudio;
       const carrera = plan.carrera;
-      const uid = `${al.id}_${prog.id}`;
-
-      if (queue.find(q => q.alumno.uid === uid)) throw new Error('El alumno ya está en la cola.');
 
       // Obtener historial e inscripciones para las fechas
       const { data: inscDataRaw, error: errorHistorial } = await fetchAllSupabase(() => supabase
@@ -225,18 +243,16 @@ export default function WizardLayoutTitulacion() {
         }
       };
 
-      setQueue([...queue, newItem]);
-      setBusqueda('');
-      setAlumnosList([]);
+      setQueue(prev => prev.some(q => q.alumno.uid === uid) ? prev : [...prev, newItem]);
     } catch (err: any) {
-      toast.error(err.message);
+      toast.error(al.nombre_completo + ' · ' + err.message);
     } finally {
-      setLoading(false);
+      liberar(uid);
     }
   };
 
   const removerDeCola = (uid: string) => {
-    setQueue(queue.filter(q => q.alumno.uid !== uid));
+    setQueue(prev => prev.filter(q => q.alumno.uid !== uid));
     if (expandedId === uid) setExpandedId(null);
   };
 
@@ -357,132 +373,52 @@ export default function WizardLayoutTitulacion() {
   return (
     <div className="layout-titulos p-4 sm:p-6 max-w-[1400px] mx-auto space-y-6">
       
-      <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-700 pb-4">
-        <div className="flex items-center gap-4">
-          <FileSpreadsheet className="w-8 h-8 text-[#1456f0]" />
+      <div className="border-b border-[var(--ui-borde)] pb-4">
+        <div className="flex items-center gap-3">
+          <FileSpreadsheet size={24} className="ui-enlace shrink-0" aria-hidden="true" />
           <div>
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Wizard DGP: Titulación</h1>
-            <p className="text-sm text-gray-500 dark:text-gray-400">Generación de Layout de Títulos</p>
+            <h1 className="ui-titulo text-[var(--ui-texto)]">Exportar títulos</h1>
+            <p className="ui-texto-secundario text-sm">Genera el archivo oficial de títulos.</p>
           </div>
         </div>
       </div>
 
-      {/* Stepper */}
-      <div className="layout-titulos-pasos flex items-center justify-between gap-2 my-8 relative max-w-4xl mx-auto">
-        <div className="absolute top-1/2 left-0 w-full h-1 bg-gray-200 dark:bg-gray-800 -z-10 -translate-y-1/2 rounded-full"></div>
-        <div className="absolute top-1/2 left-0 h-1 bg-[#1456f0] -z-10 -translate-y-1/2 rounded-full transition-all duration-500" style={{ width: paso === 1 ? '0%' : paso === 2 ? '50%' : '100%' }}></div>
-
-        {[
-          { num: 1, label: 'Selección' },
-          { num: 2, label: 'Firmantes' },
-          { num: 3, label: 'Ajustes y Exportación' }
-        ].map((step) => (
-          <div key={step.num} className={`min-w-0 flex-1 flex flex-col items-center gap-3 px-2 sm:px-8 py-4 rounded-2xl shadow-sm border-2 transition-all duration-300 ${
-            paso === step.num 
-              ? 'border-[#1456f0] bg-white dark:bg-[#1456f0]/10 dark:border-[#1456f0]/50'
-              : paso > step.num
-                ? 'border-emerald-500 bg-white dark:bg-emerald-900/10 dark:border-emerald-500/30'
-                : 'border-gray-200 bg-white dark:bg-[#1c2228] dark:border-gray-800'
-          }`}>
-            <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm border-2 transition-all duration-300 ${
-              paso === step.num 
-                ? 'border-[#1456f0] bg-[#1456f0] text-white shadow-lg shadow-blue-500/30' 
-                : paso > step.num 
-                  ? 'border-emerald-500 bg-emerald-500 text-white shadow-lg shadow-emerald-500/30' 
-                  : 'border-gray-300 text-gray-400 dark:border-gray-700'
-            }`}>
-              {paso > step.num ? <CheckCircle size={20} /> : step.num}
-            </div>
-            <span className={`text-center text-xs sm:text-sm font-bold ${
-              paso === step.num ? 'text-[#1456f0] dark:text-blue-400' 
-              : paso > step.num ? 'text-emerald-600 dark:text-emerald-400'
-              : 'text-gray-500 dark:text-gray-500'
-            }`}>{step.label}</span>
-          </div>
-        ))}
-      </div>
+      <PasosAsistente paso={paso} etapas={["Seleccionar alumnos", "Elegir firmantes", "Revisar y exportar"]} />
 
       {/* PASO 1 */}
       {paso === 1 && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 space-y-6">
-            <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-6 flex items-center pointer-events-none">
-                {loading && busqueda.trim().length > 0 ? (
-                  <div className="w-6 h-6 border-2 border-[#1456f0] border-t-transparent rounded-full animate-spin"></div>
-                ) : (
-                  <Search className="w-6 h-6 text-gray-400 dark:text-gray-500" />
-                )}
-              </div>
-              <input 
-                type="text" 
-                placeholder="Buscar alumno para titular..." 
-                value={busqueda}
-                onChange={e => setBusqueda(e.target.value)}
-                className="w-full pl-16 pr-6 py-5 text-lg rounded-2xl bg-white dark:bg-[#1c2228] border border-gray-300 dark:border-gray-800 text-gray-900 dark:text-white dark:placeholder-gray-500 shadow-sm focus:ring-2 focus:ring-[#1456f0] outline-none transition-all"
-              />
-            </div>
-
+        <div className="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-3 lg:items-start">
+          <div className="min-w-0 space-y-4 lg:col-span-2">
+            <Buscador etiqueta="Buscar alumno" placeholder="Buscar alumno para titular..."
+              valor={busqueda} consultando={buscando} onChange={valor => {
+                consultaActual.current++;
+                setAlumnosList([]);
+                setBusqueda(valor);
+              }} />
             {alumnosList.length > 0 && (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {alumnosList.flatMap(al => {
-                  const programas = al.alumno_programas || [];
-                  if (programas.length === 0) return [];
-                  return programas.map((prog: any, idx: number) => {
-                    const isInQueue = queue.some(q => q.alumno.uid === `${al.id}_${prog.id}`);
-                    return (
-                      <div key={`${al.id}-${idx}`} onClick={() => !isInQueue && agregarACola(al, prog)} className={`p-4 border rounded-xl transition relative overflow-hidden group ${isInQueue ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-900/10 cursor-not-allowed' : 'border-gray-200 dark:border-gray-700 cursor-pointer hover:border-[#1456f0] hover:bg-blue-50 dark:hover:bg-[#1456f0]/10'}`}>
-                        {isInQueue && (
-                          <div className="absolute top-2 right-2 text-emerald-600"><CheckCircle size={20} /></div>
-                        )}
-                        <p className="font-bold text-gray-900 dark:text-white">{al.nombre_completo}</p>
-                        <p className="text-sm text-gray-500 mb-2">Matrícula: {al.matricula}</p>
-                        <span className="text-[10px] text-[#1456f0] dark:text-blue-400 font-bold bg-blue-50 dark:bg-blue-900/30 px-2 py-1 rounded-md block w-fit">
-                          {prog.planes_estudio?.carrera?.nivel_educativo || ''} {prog.planes_estudio?.carrera?.nombre || ''}
-                        </span>
-                      </div>
-                    );
-                  });
-                })}
-              </div>
+              <ResultadosProgramasExportacion
+                alumnos={alumnosList}
+                estado={(alumno, programa) => {
+                  const id = claveResultado(alumno, programa);
+                  if (pendientes.has(id)) return 'preparando';
+                  return queue.some(q => q.alumno.uid === id) ? 'seleccionado' : 'disponible';
+                }}
+                onCambiarSeleccion={alternarPrograma}
+              />
             )}
           </div>
-          
-          <div className="bg-gray-50 dark:bg-[#181e25] border border-gray-200 dark:border-gray-800 rounded-2xl p-6 flex flex-col h-[600px]">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-bold text-lg text-gray-900 dark:text-white">Alumnos a Titular</h3>
-              <span className="text-sm font-bold text-gray-500">{queue.length}</span>
-            </div>
-            
-            <div className="flex-1 overflow-y-auto space-y-3 pr-2">
-              {queue.length === 0 ? (
-                <div className="h-full flex flex-col items-center justify-center text-center text-gray-400">
-                  <UserPlus size={48} className="mb-3 opacity-20" />
-                  <p>Busca alumnos para agregarlos a la cola.</p>
-                </div>
-              ) : (
-                queue.map((q) => (
-                  <div key={q.alumno.uid} className="p-3 bg-white dark:bg-[#1c2228] border border-gray-200 dark:border-gray-700 rounded-lg flex items-center justify-between shadow-sm group">
-                    <div className="truncate pr-2">
-                      <p className="font-bold text-sm text-gray-900 dark:text-white truncate">{q.alumno.nombre_completo}</p>
-                      <p className="text-xs text-gray-500">{q.alumno.matricula}</p>
-                    </div>
-                    <button onClick={() => removerDeCola(q.alumno.uid)} className="text-gray-400 hover:text-rose-500 transition-colors shrink-0"><X size={18} /></button>
-                  </div>
-                ))
-              )}
-            </div>
-
-            <div className="pt-4 mt-4 border-t border-gray-200 dark:border-gray-700">
-              <button 
-                disabled={queue.length === 0}
-                onClick={() => setPaso(2)} 
-                className="w-full py-3 bg-[#1456f0] text-white rounded-xl hover:bg-blue-600 flex items-center justify-center gap-2 font-bold disabled:opacity-50 disabled:cursor-not-allowed shadow-md"
-              >
-                Siguiente Paso <ChevronRight size={20}/>
-              </button>
-            </div>
-          </div>
+          <SeleccionProgramasExportacion
+            seleccion={queue.map(q => ({
+              id: q.alumno.uid,
+              nombre: q.alumno.nombre_completo,
+              matricula: q.alumno.matricula,
+              programa: etiquetaProgramaExportacion(q.alumno.plan),
+            }))}
+            pendientes={pendientes.size}
+            accion="Elegir firmantes"
+            onQuitar={removerDeCola}
+            onContinuar={() => setPaso(2)}
+          />
         </div>
       )}
 
@@ -519,8 +455,8 @@ export default function WizardLayoutTitulacion() {
           </div>
 
           <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
-            <button onClick={() => setPaso(1)} className="px-6 py-2.5 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-xl font-bold hover:bg-gray-50 dark:hover:bg-gray-800">Atrás</button>
-            <button onClick={() => { if(!firmante1Id) return toast.error('Selecciona el Firmante 1'); if(incluirFirmante2 && !firmante2Id) return toast.error('Selecciona el Firmante 2'); if(!expandedId) setExpandedId(queue[0]?.alumno.uid || null); setPaso(3); }} className="px-6 py-2.5 bg-[#1456f0] text-white rounded-xl font-bold hover:bg-blue-600 flex items-center gap-2">Configurar Alumnos <ChevronRight size={18}/></button>
+            <button onClick={() => setPaso(1)} className="ui-boton ui-boton-secundario">Atrás</button>
+            <button onClick={() => { if(!firmante1Id) return toast.error('Selecciona el Firmante 1'); if(incluirFirmante2 && !firmante2Id) return toast.error('Selecciona el Firmante 2'); if(!expandedId) setExpandedId(queue[0]?.alumno.uid || null); setPaso(3); }} className="ui-boton ui-boton-primario">Revisar datos <ChevronRight size={18}/></button>
           </div>
         </div>
       )}
@@ -531,7 +467,7 @@ export default function WizardLayoutTitulacion() {
           <AvisoDatosPropuestosTitulacion/>
           <IncidenciasLayoutTitulacion errores={erroresExportacion}/>
           <div className="flex flex-wrap gap-3 items-center justify-between bg-white dark:bg-[#1c2228] p-4 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
-            <button onClick={() => setPaso(2)} className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 flex items-center gap-2 text-sm font-medium transition-colors">
+            <button onClick={() => setPaso(2)} className="ui-boton ui-boton-secundario">
               <ChevronLeft size={16}/> Volver a Firmantes
             </button>
             <p className="text-sm text-gray-600 dark:text-gray-300">Revisa {queue.length===1?'el registro':`los ${queue.length} registros`} del lote antes de exportar.</p>
@@ -707,7 +643,7 @@ export default function WizardLayoutTitulacion() {
             })}
           </div>
           <RevisionLayoutTitulacion revisado={datosRevisados} onRevisar={valor=>{setDatosRevisados(valor);setRevisionPendiente(false);}} cantidad={queue.length} busy={loading} pendiente={revisionPendiente}>
-            <button onClick={handleExportar} disabled={loading} className="shrink-0 justify-center px-6 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 flex items-center gap-2 text-sm font-bold shadow-md transition-colors disabled:opacity-50">
+            <button onClick={handleExportar} disabled={loading} className="ui-boton ui-boton-primario shrink-0">
               <Save size={18}/> Exportar Excel
             </button>
           </RevisionLayoutTitulacion>

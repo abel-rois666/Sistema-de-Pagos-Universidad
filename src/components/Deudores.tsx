@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { ArrowLeft, AlertTriangle, Search, Filter, X, Printer, ChevronDown } from 'lucide-react';
+import { ArrowLeft, AlertTriangle, Filter, X, Printer, ChevronDown } from 'lucide-react';
+import Buscador from './ui/Buscador';
 import { toTitleCase} from '../utils';
 import { printElement } from '../lib/printUtils';
 import { useAppStore } from '../store/useAppStore';
@@ -165,15 +166,17 @@ export default function Deudores({ onBack, onNavigateToAlumno }: DeudoresProps) 
   return (
     <div className="consulta-financiera paleta-dashboard cf-deudores">
       <div className="cf-deudores-contenido">
-        <button type="button" onClick={onBack} className="cf-volver"><ArrowLeft size={17}/>Volver al Inicio</button>
+        <button type="button" onClick={onBack} className="cf-volver"><ArrowLeft size={17}/>Volver al inicio</button>
         <section className="cf-panel">
-          <CabeceraConsultaFinanciera titulo="Lista de Deudores" descripcion="Saldo pendiente de conceptos cuya fecha límite ya pasó. Lo que vence hoy sigue en plazo." icono={<AlertTriangle size={23}/>}
-            acciones={<button type="button" onClick={()=>{if(printDeudoresRef.current)printElement(printDeudoresRef.current,{landscape:true});}} className="cf-boton cf-primario"><Printer size={16}/>Imprimir PDF</button>}>
+          <CabeceraConsultaFinanciera titulo="Deudores" descripcion="Saldo pendiente de conceptos cuya fecha límite ya pasó. Lo que vence hoy sigue en plazo." icono={<AlertTriangle size={23}/>}
+            acciones={<button type="button" onClick={()=>{
+              if(printDeudoresRef.current)printElement(printDeudoresRef.current,{
+                landscape:true, encabezadoReporte:`Deudores · ${activeCiclo?.nombre || 'Sin ciclo'} · ${activeCiclo?.tipo_periodo || 'Sin tipo'}`,
+              });
+            }} className="cf-boton cf-primario"><Printer size={16}/>Imprimir PDF</button>}>
             <div className="cf-controles-deudores">
               <SelectorCicloModulo ciclos={ciclos} cicloId={activeCicloId||''} label="Ciclo de deudores" onChange={id=>{setCicloModuloId(id);setCurrentPage(1);}}/>
-              <label htmlFor="deudores-busqueda" className="cf-busqueda">Buscar alumno o concepto<span><Search size={17} aria-hidden="true"/>
-                <input id="deudores-busqueda" type="text" placeholder="Buscar alumno o concepto..." value={searchTerm} onChange={e=>setSearchTerm(e.target.value)}/>
-              </span></label>
+              <Buscador className="cf-busqueda" etiqueta="Buscar alumno o concepto" placeholder="Nombre o concepto…" valor={searchTerm} onChange={setSearchTerm}/>
               <button type="button" onClick={()=>setShowFilters(!showFilters)} className="cf-boton" aria-expanded={showFilters} aria-controls="cf-deudores-filtros">
                 <Filter size={16}/>Filtros{hasActiveFilters&&<span className="cf-contador">{activeFilterSummary.length}</span>}
               </button>
@@ -335,9 +338,9 @@ export default function Deudores({ onBack, onNavigateToAlumno }: DeudoresProps) 
             onNavigateToAlumno={onNavigateToAlumno} hasActiveFilters={hasActiveFilters} searchTerm={searchTerm} clearAllFilters={clearAllFilters} onBack={onBack}/>
 
           {sortedDebtors.length > 0 && (
-            <div className="cf-paginacion">
+            <nav className="cf-paginacion ui-paginacion" aria-label="Páginas de deudores">
               <div className="flex items-center gap-3">
-                <span className="text-sm text-[#8e8e93] dark:text-[#8e8e93] font-medium">Mostrar</span>
+                <span className="text-sm ui-texto-secundario font-medium">Mostrar</span>
                 <select 
                   className="border border-gray-300 dark:border-gray-600 rounded-md text-sm p-1.5 bg-white dark:bg-gray-700 dark:text-gray-200 outline-none focus:ring-2 focus:ring-[#3b82f6] font-medium cursor-pointer"
                   aria-label="Conceptos por página"
@@ -349,16 +352,16 @@ export default function Deudores({ onBack, onNavigateToAlumno }: DeudoresProps) 
                   <option value={50}>50</option>
                   <option value={100}>100</option>
                 </select>
-                <span className="text-sm text-[#8e8e93] dark:text-[#8e8e93] font-medium">deudores</span>
+                <span className="text-sm ui-texto-secundario font-medium">deudores</span>
               </div>
               <div className="cf-paginacion-cuenta">
                 Mostrando <span className="text-gray-900 dark:text-white font-bold">{startIndex + 1}</span> a <span className="text-gray-900 dark:text-white font-bold">{endIndex}</span> de <span className="text-gray-900 dark:text-white font-bold">{sortedDebtors.length}</span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="ui-paginacion-grupo">
                 <button 
                   disabled={currentPage === 1}
                   onClick={() => setCurrentPage(p => p - 1)}
-                  className="px-4 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-[8px] disabled:opacity-40 hover:bg-white dark:hover:bg-gray-600 text-[#45515e] dark:text-gray-200 font-bold transition-all shadow-[var(--shadow-subtle)] hover:shadow active:scale-95"
+                  className="ui-boton ui-boton-secundario"
                 >
                   Anterior
                 </button>
@@ -388,12 +391,12 @@ export default function Deudores({ onBack, onNavigateToAlumno }: DeudoresProps) 
                 <button 
                   disabled={currentPage === totalPages || totalPages === 0}
                   onClick={() => setCurrentPage(p => p + 1)}
-                  className="px-4 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-[8px] disabled:opacity-40 hover:bg-white dark:hover:bg-gray-600 text-[#45515e] dark:text-gray-200 font-bold transition-all shadow-[var(--shadow-subtle)] hover:shadow active:scale-95"
+                  className="ui-boton ui-boton-secundario"
                 >
                   Siguiente
                 </button>
               </div>
-            </div>
+            </nav>
           )}
         </div>
 

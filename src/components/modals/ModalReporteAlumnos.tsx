@@ -75,7 +75,11 @@ export default function ModalReporteAlumnos({ alumnos, activeCyclePlans, cicloNo
         <CabeceraConsultaFinanciera titulo="Pagos y adeudos por alumno" descripcion="Consulta los saldos del plan y su fecha de vencimiento." icono={<FileText size={23}/>}
           acciones={<>
             <button type="button" onClick={handleExportCSV} className="cf-boton"><Download size={16}/>Exportar CSV</button>
-            <button type="button" onClick={()=>{if(printRef.current)printElement(printRef.current,{landscape:true});}} className="cf-boton cf-primario"><Printer size={16}/>Imprimir PDF</button>
+            <button type="button" onClick={()=>{
+              if(printRef.current)printElement(printRef.current,{
+                landscape:true, encabezadoReporte:`Pagos y adeudos por alumno · ${cicloNombre}`,
+              });
+            }} className="cf-boton cf-primario"><Printer size={16}/>Imprimir PDF</button>
             {!integrado&&<button type="button" onClick={onClose} className="cf-boton cf-cerrar" aria-label="Cerrar reporte"><X size={20}/></button>}
           </>}>
           {controlesPadron}
@@ -103,11 +107,11 @@ export default function ModalReporteAlumnos({ alumnos, activeCyclePlans, cicloNo
             </div>
             <p className="cf-ayuda-tabla">Desplaza la tabla para consultar todas las columnas. El alumno permanece visible.</p>
             <TablaSaldosReporte registros={visibles}/>
-            <div className="cf-paginacion">
+            <nav className="cf-paginacion ui-paginacion" aria-label="Páginas de pagos y adeudos">
               <label>Filas por página <select value={tamano} onChange={e=>setTamano(Number(e.target.value))}>{[20,50,100].map(n=><option key={n} value={n}>{n}</option>)}</select></label>
               <span>{reportData.length?`${(pagina-1)*tamano+1}–${Math.min(pagina*tamano,reportData.length)} de ${reportData.length}`:'0 resultados'}</span>
-              <div><button type="button" className="cf-boton" disabled={pagina===1} onClick={()=>setPagina(p=>p-1)}>Anterior</button><span>{pagina} / {paginas}</span><button type="button" className="cf-boton" disabled={pagina===paginas} onClick={()=>setPagina(p=>p+1)}>Siguiente</button></div>
-            </div>
+              <div><button type="button" className="cf-boton" disabled={pagina===1} onClick={()=>setPagina(p=>p-1)}>Anterior</button><span>Página {pagina} de {paginas}</span><button type="button" className="cf-boton" disabled={pagina===paginas} onClick={()=>setPagina(p=>p+1)}>Siguiente</button></div>
+            </nav>
           </section>
           <p className="cf-nota cf-nota-exportacion">El CSV conserva «ADEUDA» como total por pagar. Las tres columnas nuevas lo desglosan.</p>
         </div>
