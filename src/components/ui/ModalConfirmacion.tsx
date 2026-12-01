@@ -103,21 +103,8 @@ export default function ModalConfirmacion({
 
   const Icon = type === 'info' ? Info : AlertTriangle;
   
-  const getIconColors = () => {
-    switch (type) {
-      case 'danger': return 'text-red-600 bg-red-100 dark:bg-red-900/30 dark:text-red-400';
-      case 'info': return 'text-blue-600 bg-blue-100 dark:bg-blue-900/30 dark:text-blue-400';
-      case 'warning': default: return 'text-amber-600 bg-amber-100 dark:bg-amber-900/30 dark:text-amber-400';
-    }
-  };
-
-  const getButtonColors = () => {
-    switch (type) {
-      case 'danger': return 'bg-red-600 hover:bg-red-700 text-white focus:ring-red-500';
-      case 'info': return 'bg-blue-600 hover:bg-blue-700 text-white focus:ring-blue-500';
-      case 'warning': default: return 'bg-amber-700 hover:bg-amber-800 text-white focus:ring-amber-500';
-    }
-  };
+  const estiloIcono = { danger: 'ui-estado-error', info: 'ui-estado-info', warning: 'ui-estado-aviso' }[type];
+  const estiloConfirmar = type === 'danger' && !isAlert ? 'ui-boton-destructivo' : 'ui-boton-primario';
 
   return createPortal(
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
@@ -125,7 +112,7 @@ export default function ModalConfirmacion({
         ref={dialog}
         tabIndex={-1}
         data-confirmacion="true"
-        className={`bg-white dark:bg-[#1c2228] w-full ${wide ? 'max-w-3xl flex flex-col overflow-hidden' : 'max-w-md overflow-y-auto'} max-h-[calc(100dvh-2rem)] rounded-2xl shadow-xl transform transition-all`}
+        className={`bg-[var(--ui-elevado)] text-[var(--ui-texto)] w-full ${wide ? 'max-w-3xl flex flex-col overflow-hidden' : 'max-w-md overflow-y-auto'} max-h-[calc(100dvh-2rem)] rounded-2xl border border-[var(--ui-borde)] shadow-xl`}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -134,41 +121,31 @@ export default function ModalConfirmacion({
       >
         <div className={`px-4 pt-5 pb-4 sm:p-6 sm:pb-4 ${wide ? 'min-h-0 overflow-y-auto' : ''}`}>
           <div className="sm:flex sm:items-start">
-            <div className={`mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full sm:mx-0 sm:h-10 sm:w-10 ${getIconColors()}`}>
+            <div className={`mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full sm:mx-0 sm:h-10 sm:w-10 ${estiloIcono}`}>
               <Icon size={24} aria-hidden="true" />
             </div>
             <div className="mt-3 min-w-0 flex-1 text-center sm:mt-0 sm:ml-4 sm:text-left">
-              <h3 className="text-lg leading-6 font-medium text-gray-900 dark:text-white" id={titleId}>
+              <h3 className="ui-seccion" id={titleId}>
                 {title}
               </h3>
               <div className="mt-2">
-                <div id={messageId} className="text-sm text-gray-600 dark:text-gray-300">
+                <div id={messageId} className="text-sm ui-texto-secundario">
                   {message}
                 </div>
-                {errorOperacion && <p role="alert" className="mt-3 text-sm font-medium text-red-700 dark:text-red-300">{errorOperacion}</p>}
+                {errorOperacion && <p role="alert" className="mt-3 text-sm font-medium text-[var(--ui-error-texto)]">{errorOperacion}</p>}
               </div>
             </div>
           </div>
         </div>
-        <div className="shrink-0 bg-gray-50 dark:bg-[#181e25] px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse border-t border-gray-200 dark:border-gray-800">
-          {!isAlert && onConfirm && (
+        <div className="shrink-0 grid gap-2 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse border-t border-[var(--ui-borde)]">
+          {onConfirm && (
             <button
               type="button"
-              disabled={ocupado || confirmDisabled}
-              className={`min-h-11 w-full inline-flex items-center justify-center rounded-lg border border-transparent shadow-sm px-4 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-offset-2 sm:ml-3 sm:w-auto ${getButtonColors()} disabled:opacity-50 dark:focus:ring-offset-[#181e25]`}
+              disabled={ocupado || (!isAlert && confirmDisabled)}
+              className={`ui-boton ${estiloConfirmar}`}
               onClick={() => void confirmar()}
             >
-              {ocupado ? 'Procesando…' : confirmText}
-            </button>
-          )}
-          {isAlert && onConfirm && (
-            <button
-              type="button"
-              className={`min-h-11 w-full inline-flex items-center justify-center rounded-lg border border-transparent shadow-sm px-4 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-offset-2 sm:ml-3 sm:w-auto sm:text-sm bg-[#1456f0] hover:bg-blue-700 text-white focus:ring-blue-500 dark:focus:ring-offset-[#181e25]`}
-              disabled={ocupado}
-              onClick={() => void confirmar()}
-            >
-              {confirmText}
+              {ocupado && !isAlert ? 'Procesando…' : confirmText}
             </button>
           )}
           {!isAlert && (
@@ -176,7 +153,7 @@ export default function ModalConfirmacion({
               type="button"
               data-cancelar="true"
               disabled={ocupado}
-              className="mt-3 min-h-11 w-full inline-flex items-center justify-center rounded-lg border border-gray-300 dark:border-gray-600 shadow-sm px-4 py-2 bg-white dark:bg-gray-800 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm dark:focus:ring-offset-[#181e25]"
+              className="ui-boton ui-boton-secundario"
               onClick={onCancel}
             >
               {cancelText}

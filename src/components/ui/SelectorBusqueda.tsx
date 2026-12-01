@@ -7,17 +7,19 @@ export interface OpcionSelector { value: string; label: string }
 const normalizar = (texto: string) => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es');
 
 /** Selección controlada: la búsqueda nunca modifica el valor guardado. */
-export default function SelectorBusqueda({ id, value, opciones, onChange, etiqueta, placeholder = 'Selecciona una opción', disabled = false }: {
+export default function SelectorBusqueda({ id, value, opciones, onChange, etiqueta, placeholder = 'Selecciona una opción', disabled = false, limiteResultados }: {
   id: string; value: string; opciones: readonly OpcionSelector[]; onChange: (valor: string) => void;
   etiqueta: string; placeholder?: string; disabled?: boolean;
+  limiteResultados?: number;
 }) {
   const uid = useId(), listaId = `${uid}-lista`;
   const [abierto, setAbierto] = useState(false), [busqueda, setBusqueda] = useState(''), [activo, setActivo] = useState(0);
   const [posicion, setPosicion] = useState<PosicionSelector>({ left: 0, top: 0, width: 280, maxHeight: 340 });
   const boton = useRef<HTMLButtonElement>(null), panel = useRef<HTMLDivElement>(null), entrada = useRef<HTMLInputElement>(null);
-  const filtradas = opciones.filter(o => normalizar(o.label).includes(normalizar(busqueda)));
+  const coincidencias = opciones.filter(o => normalizar(o.label).includes(normalizar(busqueda)));
+  const filtradas = coincidencias.slice(0, limiteResultados);
   const cerrar = (volver = false) => { setAbierto(false); if (volver) boton.current?.focus(); };
-  const abrir = () => { setBusqueda(''); setActivo(Math.max(0, opciones.findIndex(o => o.value === value))); setAbierto(true); };
+  const abrir = () => { setBusqueda(''); setActivo(Math.max(0, opciones.slice(0, limiteResultados).findIndex(o => o.value === value))); setAbierto(true); };
   const elegir = (valor: string) => { onChange(valor); cerrar(true); };
   useLayoutEffect(() => {
     if (!abierto) return;
@@ -68,6 +70,9 @@ export default function SelectorBusqueda({ id, value, opciones, onChange, etique
           onPointerMove={() => setActivo(i)} onMouseDown={e => e.preventDefault()} onClick={() => elegir(o.value)}><span>{o.label}</span>{o.value === value && <Check size={15} aria-hidden="true"/>}</div>)}
         {!filtradas.length && <p role="status">No hay opciones que coincidan.</p>}
       </div>
+      {coincidencias.length > filtradas.length && <p role="status" className="ui-texto-secundario shrink-0 border-t border-[var(--ui-borde)] px-3 py-2">
+        Escribe más caracteres para acotar los resultados.
+      </p>}
     </div>, boton.current?.closest('[role="dialog"], [role="alertdialog"]') || document.body)}
   </>;
 }

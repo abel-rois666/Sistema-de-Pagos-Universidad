@@ -1,5 +1,6 @@
-@import "./components/ui/selectorBusqueda.css";
 @import "tailwindcss";
+@import "./components/ui/selectorBusqueda.css";
+@import "./components/ui/controles.css";
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ── MiniMax Design System Tokens ──────────────────────────────────────── */
@@ -30,6 +31,39 @@
   --bg-dark: #181e25;
   --border-light: #f2f3f5;
   --border-gray: #e5e7eb;
+
+  /* Colores por función para controles, superficies y avisos. */
+  --ui-pagina: #f5f7fb;
+  --ui-superficie: #ffffff;
+  --ui-elevado: #ffffff;
+  --ui-suave: #edf3fc;
+  --ui-texto: #172033;
+  --ui-secundario: #45566e;
+  --ui-tenue: #53647a;
+  --ui-borde: #dce5f2;
+  --ui-borde-control: #74839a;
+  --ui-foco: #1456f0;
+  --ui-enlace: #174cc3;
+  --ui-seleccion: #e8f1ff;
+  --ui-accion: #1456e3;
+  --ui-accion-hover: #1145b8;
+  --ui-sobre-accion: #ffffff;
+  --ui-exito-fondo: #e6f7ee;
+  --ui-exito-texto: #166740;
+  --ui-aviso-fondo: #fff3df;
+  --ui-aviso-texto: #854812;
+  --ui-error-fondo: #fce8eb;
+  --ui-error-texto: #a31d38;
+  --ui-peligro: #b21e3c;
+  --ui-peligro-hover: #901831;
+  --ui-info-fondo: #e8f1ff;
+  --ui-info-texto: #214b9b;
+  --ui-control-altura: 42px;
+  --ui-control-radio: 8px;
+  --ui-titulo: 1.625rem;
+  --ui-seccion: 1.125rem;
+  --ui-etiqueta: .875rem;
+  --ui-ayuda: .75rem;
 
   /* Shadows — MiniMax 5-level system */
   --shadow-subtle: 0px 4px 6px rgba(0, 0, 0, 0.08);
@@ -63,6 +97,33 @@
   --fw-medium:  500;
   --fw-semibold: 600;
   --fw-bold:    700;
+}
+
+:root.dark {
+  --ui-pagina: #0e1523;
+  --ui-superficie: #1c2228;
+  --ui-elevado: #222b37;
+  --ui-suave: #26364b;
+  --ui-texto: #f3f6fc;
+  --ui-secundario: #c0cde0;
+  --ui-tenue: #a9b8cc;
+  --ui-borde: #3b475a;
+  --ui-borde-control: #71839a;
+  --ui-foco: #87bbff;
+  --ui-enlace: #91bdff;
+  --ui-seleccion: #233852;
+  --ui-accion: #2563eb;
+  --ui-accion-hover: #1d4ed8;
+  --ui-exito-fondo: #153a30;
+  --ui-exito-texto: #91e5c0;
+  --ui-aviso-fondo: #45351f;
+  --ui-aviso-texto: #ffd28d;
+  --ui-error-fondo: #492534;
+  --ui-error-texto: #ffc2cd;
+  --ui-peligro: #b21e3c;
+  --ui-peligro-hover: #901831;
+  --ui-info-fondo: #233852;
+  --ui-info-texto: #c0daff;
 }
 
 html, body, #root {
@@ -246,13 +307,6 @@ html, body, #root {
 .dark .btn-pill-active {
   background: rgba(255, 255, 255, 0.1);
   color: #e5e7eb;
-}
-
-/* El recibo conserva su presentación en papel dentro del tema oscuro. */
-.dark .recibo-captura input,
-.dark .recibo-captura select {
-  color-scheme: light;
-  color: #111827;
 }
 
 /* Custom Scrollbar Global */

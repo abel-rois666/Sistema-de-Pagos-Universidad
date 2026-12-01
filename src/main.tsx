@@ -14,13 +14,16 @@ const router = createHashRouter([{ path: '*', element: <ProteccionCapturaProvide
         toastOptions={{
           duration: 4000,
           style: {
+            background: 'var(--ui-elevado)',
+            color: 'var(--ui-texto)',
+            border: '1px solid var(--ui-borde)',
             fontFamily: 'var(--font-ui, system-ui)',
             fontSize: '13px',
             borderRadius: '10px',
             boxShadow: '0 4px 24px rgba(0,0,0,0.14)',
           },
-          success: { iconTheme: { primary: '#10b981', secondary: '#fff' } },
-          error:   { iconTheme: { primary: '#ef4444', secondary: '#fff' } },
+          success: { iconTheme: { primary: 'var(--ui-exito-texto)', secondary: 'var(--ui-elevado)' } },
+          error: { iconTheme: { primary: 'var(--ui-error-texto)', secondary: 'var(--ui-elevado)' } },
         }}
       />
 </ProteccionCapturaProvider> }]);
