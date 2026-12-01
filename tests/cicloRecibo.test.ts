@@ -5,6 +5,7 @@ import { resolverContextoCicloRecibo, validarConfirmacionCicloRecibo } from '../
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import ContextoCicloRecibo from '../src/components/recibos/ContextoCicloRecibo';
+import ConfirmacionCicloRecibo from '../src/components/recibos/ConfirmacionCicloRecibo';
 
 const ciclos = [
   { id: 'sem', nombre: '2027-1', tipo_periodo: 'Semestral' },
@@ -52,14 +53,26 @@ test('cada recibo independiente confirma su ciclo y el cobro del plan hereda su 
   assert.equal(validarConfirmacionCicloRecibo(independiente, true), null);
   assert.equal(validarConfirmacionCicloRecibo(
     resolverContextoCicloRecibo(ciclos, planes, 'a1', 'sem', [fila], 'p1'), false), null);
-  const props = { ciclos, cicloId: 'cuat', onChange: () => {}, confirmado: false, onConfirmar: () => {} };
+  const props = { ciclos, cicloId: 'cuat', onChange: () => {} };
   const manual = renderToStaticMarkup(createElement(ContextoCicloRecibo, { ...props, desdePlan: false }));
-  assert.match(manual, /type="checkbox"/);
-  assert.match(manual, /Confirmo emitir este recibo en 2027-1/);
+  assert.doesNotMatch(manual, /type="checkbox"/);
   assert.match(manual, /Cuatrimestral/);
   const heredado = renderToStaticMarkup(createElement(ContextoCicloRecibo,
     { ...props, desdePlan: true, referenciaPlan: '271-001' }));
   assert.doesNotMatch(heredado, /type="checkbox"/);
   assert.match(heredado, /<button[^>]*aria-label="Ciclo del recibo"[^>]*disabled/);
   assert.match(heredado, /Ciclo heredado del plan 271-001/);
+});
+
+test('el control de confirmación identifica el ciclo exacto y asocia el aviso a la casilla', () => {
+  const error = 'Confirma el ciclo de emisión para guardar el recibo.';
+  const html = renderToStaticMarkup(createElement(ConfirmacionCicloRecibo, {
+    ciclo: ciclos[1], confirmado: false, disabled: false, error, onConfirmar: () => {}, onCambiar: () => {},
+  }));
+  assert.match(html, /Confirmo emitir este recibo en 2027-1 · Cuatrimestral/);
+  assert.match(html, /Cambiar ciclo/);
+  assert.match(html, /<input[^>]*type="checkbox"[^>]*aria-required="true"[^>]*aria-invalid="true"/);
+  const aviso = html.match(/aria-describedby="([^"]+)"/)?.[1];
+  assert.ok(aviso && html.includes(`id="${aviso}" role="alert"`));
+  assert.ok(html.includes(error));
 });

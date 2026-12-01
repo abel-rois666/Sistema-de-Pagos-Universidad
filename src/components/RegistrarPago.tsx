@@ -11,6 +11,7 @@ import { toTitleCase } from '../utils';
 
 import { useRegistrarPagoLogic } from '../hooks/useRegistrarPagoLogic';
 import { useCicloModulo } from '../hooks/useCicloModulo';
+import ConfirmacionCicloRecibo from './recibos/ConfirmacionCicloRecibo';
 import ContextoCicloRecibo from './recibos/ContextoCicloRecibo';
 import BuscadorRecibo from './recibos/BuscadorRecibo';
 import ModalConfirmacion from './ui/ModalConfirmacion';
@@ -31,10 +32,11 @@ export default function RegistrarPago({ initialAlumnoId, initialConceptIndex, in
   const { alumnos, ciclos, activeCicloId: cicloGlobalId, catalogos, catalogoItems, appConfig, currentUser, setCatalogoItems } = useAppStore();
   const [activeCicloId, setCicloModuloId] = useCicloModulo('registrar-pago', ciclos, cicloGlobalId, currentUser?.id);
   const [cicloPendienteId, setCicloPendienteId] = useState<string | null>(null);
-  const [cicloConfirmadoId, setCicloConfirmadoId] = useState('');
   const [generandoPDF, setGenerandoPDF] = useState(false);
   const printRef = useRef<HTMLDivElement>(null);
   const errorRef = useRef<HTMLDivElement>(null);
+  const contextoRef = useRef<HTMLDivElement>(null);
+  const confirmacionRef = useRef<HTMLInputElement>(null);
   const [showAddConceptoModal, setShowAddConceptoModal] = useState(false);
   const [newConceptoName, setNewConceptoName] = useState('');
   const [addConceptoRowId, setAddConceptoRowId] = useState<string>('');
@@ -56,25 +58,24 @@ export default function RegistrarPago({ initialAlumnoId, initialConceptIndex, in
     opcionesConceptos,
     totales,
     fechaRecibo,
+    cicloConfirmado,
     agregarFila,
     eliminarFila,
     selectConcepto,
     updateFila,
     guardar,
+    confirmarCiclo,
     handleCerrarModal
-  } = useRegistrarPagoLogic(initialAlumnoId, initialConceptIndex, initialPlanId, activeCicloId,
-    cicloConfirmadoId === activeCicloId);
+  } = useRegistrarPagoLogic(initialAlumnoId, initialConceptIndex, initialPlanId, activeCicloId);
   useProteccionCaptura(!reciboGuardado && filas.some(fila => Boolean(fila.concepto.trim()) || Number(fila.costo_unitario) > 0), guardando);
   const activeCiclo = contextoCiclo.ciclo || ciclos.find(ciclo => ciclo.id === activeCicloId);
   const desdePlan = Boolean(initialPlanId || (contextoCiclo.plan && !contextoCiclo.error));
-
-  useEffect(() => {
-    setCicloConfirmadoId('');
-  }, [activeCicloId, alumnoSeleccionado, contextoCiclo.plan?.id, reciboGuardado]);
+  const cicloPorConfirmar = desdePlan || contextoCiclo.error ? undefined : contextoCiclo.ciclo;
+  const errorConfirmacion = mensaje?.campo === 'confirmacionCiclo' ? mensaje.texto : undefined;
 
   const cambiarCiclo = (id: string) => {
-    if (desdePlan || guardando || reciboGuardado) return;
-    if (filas.some(fila => fila.concepto.trim() || Number(fila.costo_unitario) > 0)) {
+    if (!id || id === activeCicloId || desdePlan || guardando || reciboGuardado) return;
+    if (filas.some(fila => fila.plan_id || fila.indice_concepto_plan !== null)) {
       setCicloPendienteId(id);
       return;
     }
@@ -91,7 +92,10 @@ export default function RegistrarPago({ initialAlumnoId, initialConceptIndex, in
   const totalCaja = totales - monedero;
 
   useEffect(() => {
-    if (mensaje?.tipo === 'error') errorRef.current?.focus();
+    if (mensaje?.tipo === 'error') {
+      if (mensaje.campo === 'confirmacionCiclo') confirmacionRef.current?.focus();
+      else errorRef.current?.focus();
+    }
   }, [mensaje]);
 
   const guardarConcepto = async () => {
@@ -128,13 +132,12 @@ export default function RegistrarPago({ initialAlumnoId, initialConceptIndex, in
   };
 
   return (
-    <div className="captura-recibo min-w-0 space-y-5 bg-white p-3 text-[var(--ui-texto)] sm:p-5 lg:p-8 dark:bg-gray-800">
-      <ContextoCicloRecibo ciclos={ciclos} cicloId={desdePlan ? activeCiclo?.id || '' : activeCicloId}
+    <div className="captura-recibo min-w-0 space-y-5 bg-white p-3 text-[var(--ui-texto)] sm:p-5 lg:p-8 lg:pb-5 dark:bg-gray-800">
+      <ContextoCicloRecibo ref={contextoRef} ciclos={ciclos} cicloId={desdePlan ? activeCiclo?.id || '' : activeCicloId}
         desdePlan={desdePlan} referenciaPlan={contextoCiclo.plan?.no_plan_pagos || contextoCiclo.plan?.tipo_plan || undefined}
-        error={contextoCiclo.error} confirmado={cicloConfirmadoId === activeCicloId}
-        onConfirmar={confirmado => setCicloConfirmadoId(confirmado ? activeCicloId : '')}
+        error={contextoCiclo.error}
         disabled={guardando || Boolean(reciboGuardado)} onChange={cambiarCiclo} />
-      {mensaje && mensaje.tipo === 'error' && (
+      {mensaje?.tipo === 'error' && !errorConfirmacion && (
         <div role="alert" tabIndex={-1} ref={errorRef} className="ui-estado-error flex items-start gap-3 rounded-xl p-4 text-sm font-semibold">
           <AlertCircle size={18} className="shrink-0" aria-hidden="true" />
           {mensaje.texto}
@@ -161,7 +164,7 @@ export default function RegistrarPago({ initialAlumnoId, initialConceptIndex, in
         </div>
       )}
 
-      <section className="recibo-papel rounded-lg border border-slate-800 bg-white text-slate-900 shadow-sm" aria-labelledby="recibo-datos-titulo">
+      <section className="recibo-papel relative rounded-lg border border-slate-800 bg-white text-slate-900 shadow-sm" aria-labelledby="recibo-datos-titulo">
         <header className="recibo-papel-encabezado border-b border-slate-800">
           <h2 id="recibo-datos-titulo" className="flex items-center justify-center bg-[#f2f3f5] px-4 py-4 text-center text-lg font-extrabold tracking-wide uppercase sm:text-2xl">
             Centro Universitario Oriente de México
@@ -311,9 +314,13 @@ export default function RegistrarPago({ initialAlumnoId, initialConceptIndex, in
         </div>
       </section>
 
-      <footer className="mt-8 flex justify-end">
+      <footer className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-end">
+        {cicloPorConfirmar && <ConfirmacionCicloRecibo ref={confirmacionRef} ciclo={cicloPorConfirmar}
+          confirmado={cicloConfirmado} error={errorConfirmacion} disabled={guardando || Boolean(reciboGuardado)}
+          onConfirmar={confirmarCiclo}
+          onCambiar={() => contextoRef.current?.querySelector<HTMLButtonElement>('button[aria-haspopup="listbox"]')?.focus()} />}
         <button type="button" onClick={guardar} disabled={guardando || Boolean(reciboGuardado)}
-          className="ui-boton !rounded-xl !px-8 !py-3 !font-bold bg-emerald-700 text-white hover:bg-emerald-800">
+          className="ui-boton self-end sm:self-start !rounded-xl !px-8 !py-3 !font-bold bg-emerald-700 text-white hover:bg-emerald-800">
           {guardando ? 'Guardando…' : <><Save size={18} aria-hidden="true" /> Guardar recibo</>}
         </button>
       </footer>

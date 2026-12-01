@@ -10,7 +10,7 @@ export interface ContextoCicloRecibo {
 
 export function validarConfirmacionCicloRecibo(contexto: ContextoCicloRecibo, confirmado: boolean): string | null {
   return !contexto.plan && !confirmado
-    ? 'Confirma el ciclo escolar en el que se emitirá este recibo independiente.' : null;
+    ? 'Confirma el ciclo de emisión para guardar el recibo.' : null;
 }
 
 /** El cobro hereda un plan identificado; un recibo independiente usa la elección local. */

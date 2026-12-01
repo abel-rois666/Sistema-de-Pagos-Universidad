@@ -1,5 +1,5 @@
 import { isPaid, getRestanteFromEstatus } from '../utils';
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { useAppStore } from '../store/useAppStore';
 import { pagosService } from '../services/pagosService';
 import type { PaymentPlan, Recibo, ReciboDetalle, Alumno } from '../types';
@@ -20,7 +20,6 @@ export function useRegistrarPagoLogic(
   initialConceptIndex?: number,
   initialPlanId?: string,
   cicloConsultaId?: string,
-  cicloConfirmado = false,
 ) {
   const { alumnos, ciclos, plans, catalogos, refreshAfterPayment } = useAppStore();
   const [alumnoSeleccionado, setAlumnoSeleccionado] = useState<string>(initialAlumnoId || '');
@@ -42,15 +41,32 @@ export function useRegistrarPagoLogic(
   }]);
   const contextoCiclo = resolverContextoCicloRecibo(ciclos, plans, alumnoSeleccionado,
     activeCicloId, filas, initialPlanId);
+  const [confirmacionCiclo, setConfirmacionCiclo] = useState<{ cicloId: string; alumnoId: string }>();
+  const cicloConfirmado = Boolean(confirmacionCiclo && confirmacionCiclo.cicloId === contextoCiclo.ciclo?.id
+    && confirmacionCiclo.alumnoId === alumnoSeleccionado && !contextoCiclo.plan && !contextoCiclo.error);
 
   const [guardando, setGuardando] = useState(false);
-  const [mensaje, setMensaje] = useState<{ tipo: 'success' | 'error'; texto: string } | null>(null);
+  const [mensaje, setMensaje] = useState<{ tipo: 'success' | 'error'; texto: string; campo?: 'confirmacionCiclo' } | null>(null);
+  const limpiarErrorConfirmacionCiclo = useCallback(() => {
+    setMensaje(anterior => anterior?.campo === 'confirmacionCiclo' ? null : anterior);
+  }, []);
 
   const [reciboGuardado, setReciboGuardado] = useState<{
     recibo: Recibo;
     detalles: ReciboDetalle[];
     alumno: Alumno | undefined;
   } | null>(null);
+
+  useEffect(() => {
+    setConfirmacionCiclo(undefined);
+    limpiarErrorConfirmacionCiclo();
+  }, [alumnoSeleccionado, contextoCiclo.ciclo?.id, contextoCiclo.plan?.id, reciboGuardado, limpiarErrorConfirmacionCiclo]);
+
+  const confirmarCiclo = (confirmado: boolean) => {
+    setConfirmacionCiclo(confirmado && contextoCiclo.ciclo
+      ? { cicloId: contextoCiclo.ciclo.id, alumnoId: alumnoSeleccionado } : undefined);
+    if (confirmado) limpiarErrorConfirmacionCiclo();
+  };
 
   const fechaRecibo = useMemo(() => {
     const d = new Date();
@@ -246,7 +262,7 @@ export function useRegistrarPagoLogic(
     }
     const errorConfirmacion = validarConfirmacionCicloRecibo(contextoCiclo, cicloConfirmado);
     if (errorConfirmacion) {
-      setMensaje({ tipo: 'error', texto: errorConfirmacion });
+      setMensaje({ tipo: 'error', texto: errorConfirmacion, campo: 'confirmacionCiclo' });
       return;
     }
     if (totales <= 0) {
@@ -459,12 +475,14 @@ export function useRegistrarPagoLogic(
     opcionesConceptos,
     totales,
     fechaRecibo,
+    cicloConfirmado,
     // Actions
     agregarFila,
     eliminarFila,
     selectConcepto,
     updateFila,
     guardar,
+    confirmarCiclo,
     handleCerrarModal
   };
 }
