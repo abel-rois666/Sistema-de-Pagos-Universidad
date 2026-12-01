@@ -48,7 +48,7 @@ try{for(const ancho of [390,820,1440,1920])for(const oscuro of [false,true]){
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
  await panel.getByLabel('Ordenar por').selectOption('vencido');await panel.getByRole('button',{name:'Ascendente',exact:true}).click();
  assert.match(await panel.getByRole('row').nth(1).innerText(),/Alumno Ficticio 00/i);
- await p.getByRole('button',{name:'Ver Deudores',exact:true}).click();await p.getByRole('heading',{name:/Lista de Deudores/}).waitFor();
+ await p.getByRole('button',{name:'Ver Deudores',exact:true}).click();await p.getByRole('heading',{name:'Deudores',exact:true}).waitFor();
  const tabla=p.locator('table').first();assert.equal(await tabla.getByText('VENCE HOY',{exact:true}).count(),0);assert.equal(await tabla.getByText('SIN FECHA VÁLIDA',{exact:true}).count(),0);
  assert.ok((await p.locator('.cf-deudores').boundingBox()).width<=1280,'Deudores con ancho del padrón');
  await comprobarContraste(p);

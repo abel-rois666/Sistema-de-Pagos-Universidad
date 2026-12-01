@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ArrowUpDown, ArrowUpRight, Download, FileCheck2, FileWarning, Search, SlidersHorizontal, Users } from 'lucide-react';
+import { ArrowLeft, ArrowUpDown, ArrowUpRight, Download, FileCheck2, FileWarning, SlidersHorizontal, Users } from 'lucide-react';
+import Buscador from '../ui/Buscador';
 import { useAppStore } from '../../store/useAppStore';
 import { useCicloModulo } from '../../hooks/useCicloModulo';
 import { MultiSelectFilter } from '../MultiSelectFilter';
@@ -206,12 +207,8 @@ export default function CoberturaPlanesPago() {
                 <option value="SIN_PLAN">Sin plan</option>
               </select>
             </label>
-            <label className="text-xs font-semibold text-[#45515e] dark:text-gray-300">Buscar alumno o plan
-              <span className="mt-1.5 flex items-center gap-2 rounded-lg border border-[#d1d5db] dark:border-gray-700 bg-white dark:bg-[#1c2228] px-3">
-                <Search size={16} className="text-[#8e8e93]" />
-                <input value={busqueda} onChange={event => { setBusqueda(event.target.value); setPages({}); }} placeholder="Nombre, matrícula, folio…" className="min-w-0 w-full py-2.5 bg-transparent outline-none text-sm text-[#222222] dark:text-gray-100" />
-              </span>
-            </label>
+            <Buscador etiqueta="Buscar alumno o plan" placeholder="Nombre, matrícula o folio…" valor={busqueda}
+              onChange={valor => { setBusqueda(valor); setPages({}); }}/>
           </div>
 
           <div>
@@ -290,9 +287,9 @@ export default function CoberturaPlanesPago() {
               {sortedEntries.length > 0 && <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 px-4 py-3 border-t border-[#e5e7eb] dark:border-white/10 text-xs text-[#45515e] dark:text-gray-400">
                 <span>Mostrando {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, sortedEntries.length)} de {sortedEntries.length} filas</span>
                 <div className="flex items-center gap-2">
-                  <button type="button" disabled={page === 1} onClick={() => setPages(current => ({ ...current, [ciclo.cicloId]: page - 1 }))} className="rounded-lg border border-[#d1d5db] dark:border-gray-700 px-3 py-1.5 disabled:opacity-40 hover:bg-[#eef2ff] dark:hover:bg-white/10">Anterior</button>
+                  <button type="button" disabled={page === 1} onClick={() => setPages(current => ({ ...current, [ciclo.cicloId]: page - 1 }))} className="ui-boton ui-boton-secundario">Anterior</button>
                   <span className="tabular-nums">Página {page} de {totalPages}</span>
-                  <button type="button" disabled={page === totalPages} onClick={() => setPages(current => ({ ...current, [ciclo.cicloId]: page + 1 }))} className="rounded-lg border border-[#d1d5db] dark:border-gray-700 px-3 py-1.5 disabled:opacity-40 hover:bg-[#eef2ff] dark:hover:bg-white/10">Siguiente</button>
+                  <button type="button" disabled={page === totalPages} onClick={() => setPages(current => ({ ...current, [ciclo.cicloId]: page + 1 }))} className="ui-boton ui-boton-secundario">Siguiente</button>
                 </div>
               </div>}
             </section>;

@@ -32,6 +32,8 @@ export function createPlanCoveragePdf(
   const doc = new jsPDF({ orientation: 'landscape' });
   const width = doc.internal.pageSize.getWidth();
   const summary = summarizeCoverage(cycles);
+  const margenTabla = { top: 30, bottom: 16, left: 14, right: 14 };
+  const continuaciones = new Map<number, string>();
   doc.setFillColor(20, 86, 240);
   doc.rect(0, 0, width, 8, 'F');
   doc.setTextColor(31, 41, 55);
@@ -57,7 +59,14 @@ export function createPlanCoveragePdf(
   y += 7;
 
   for (const cycle of cycles) {
-    if (y > 175) { doc.addPage(); y = 17; }
+    if (y > 175) { doc.addPage(); y = margenTabla.top; }
+    const registrarContinuacion = () => {
+      const pagina = doc.getCurrentPageInfo().pageNumber;
+      if (pagina > paginaInicial && !continuaciones.has(pagina)) {
+        continuaciones.set(pagina, cycle.cicloNombre);
+      }
+    };
+    const paginaInicial = doc.getCurrentPageInfo().pageNumber;
     const plans = cycle.entries.filter(entry => entry.estado !== 'SIN_PLAN');
     const complete = plans.filter(entry => entry.estado === 'COMPLETO').length;
     const types = new Map<string, { total: number; completos: number }>();
@@ -75,7 +84,7 @@ export function createPlanCoveragePdf(
     doc.text(`Alumnos: ${countStudents(cycle)}  |  Planes: ${plans.length}  |  Integrales: ${plans.filter(entry => entry.integral).length}  |  Completos: ${complete}  |  Incompletos: ${plans.length - complete}  |  Sin plan: ${cycle.entries.filter(entry => entry.estado === 'SIN_PLAN').length}`, 14, y + 6);
     y += 9;
     autoTable(doc, {
-      startY: y, margin: { left: 14, right: 14 },
+      startY: y, margin: margenTabla, willDrawPage: registrarContinuacion,
       head: [['Tipo de plan', 'Cantidad', 'Completos']],
       body: types.size ? Array.from(types, ([name, item]) => [name, String(item.total), String(item.completos)]) : [['Sin planes registrados', '0', '0']],
       theme: 'grid', styles: { fontSize: 8, cellPadding: 2 }, headStyles: { fillColor: [30, 58, 95] },
@@ -84,7 +93,7 @@ export function createPlanCoveragePdf(
     const observationCounts = countPlanObservations(plans);
     if (observationCounts.length > 0) {
       autoTable(doc, {
-        startY: y, margin: { left: 14, right: 14 },
+        startY: y, margin: margenTabla, willDrawPage: registrarContinuacion,
         head: [['Observación en planes integrales', 'Planes']],
         body: observationCounts.map(item => [item.nombre, String(item.planes)]),
         theme: 'grid', styles: { fontSize: 8, cellPadding: 2 }, headStyles: { fillColor: [30, 58, 95] },
@@ -92,7 +101,7 @@ export function createPlanCoveragePdf(
       y = finalY(doc, y) + 4;
     }
     autoTable(doc, {
-      startY: y, margin: { left: 14, right: 14 },
+      startY: y, margin: margenTabla, willDrawPage: registrarContinuacion,
       tableWidth: visibleColumns.reduce((total, key) => total + columnWidths[key], 0),
       head: [visibleColumns.map(key => PLAN_COVERAGE_COLUMNS.find(column => column.key === key)?.label || key)],
       body: cycle.entries.length
@@ -105,6 +114,20 @@ export function createPlanCoveragePdf(
   }
   for (let page = 1; page <= doc.getNumberOfPages(); page++) {
     doc.setPage(page);
+    if (page > 1) {
+      doc.setTextColor(31, 41, 55);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(12);
+      doc.text('Cobertura de planes de pago', 14, 13);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9);
+      const cicloContinuado = continuaciones.get(page);
+      const contexto = cicloContinuado
+        ? `Ciclo consultado: ${filters.ciclo} · Continúa: ${cicloContinuado}`
+        : `Ciclo consultado: ${filters.ciclo}`;
+      doc.text(contexto, 14, 19, { maxWidth: width - 28 });
+    }
+    doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
     doc.setTextColor(107, 114, 128);
     doc.text(`Página ${page} de ${doc.getNumberOfPages()}`, width - 14, doc.internal.pageSize.getHeight() - 8, { align: 'right' });

@@ -20,7 +20,7 @@ export default function EstadoVacioPlanesPago({periodo,periodos,onPeriodo,onHist
       <div className="planes-vacio-contenido">
         <div className="planes-vacio-icono"><Inbox size={40} strokeWidth={1.7} aria-hidden="true"/></div>
         <div className="planes-vacio-texto">
-          <h2 id="planes-vacio-titulo">Sin Planes de Pago</h2>
+          <h2 id="planes-vacio-titulo">Sin planes de pago</h2>
           <p>{hayPlanesDelPeriodo?'Este alumno no tiene un plan en el periodo elegido.':'No hay planes de pago registrados en el periodo elegido.'}</p>
           <p>{hayPlanesDelPeriodo?'Busca otro alumno o consulta todos los periodos.':onCrear?'Selecciona otro periodo o crea un plan nuevo.':'Selecciona otro periodo para consultar sus planes.'}</p>
         </div>

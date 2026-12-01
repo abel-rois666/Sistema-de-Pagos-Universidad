@@ -7,8 +7,8 @@ import { guardarObservacionFinanciera, refrescarPlanFinanciero } from '../servic
 import { useProteccionCaptura } from '../app/ProteccionCaptura';
 import { puedeCobrar } from '../app/capacidades';
 import ModalConfirmacion from './ui/ModalConfirmacion';
-import React, { useState, useRef, useEffect } from 'react';
-import { X, Edit, DollarSign, Save, Printer, Search, Loader2, Plus, PlusCircle, Link2, FileText, Trash2, ChevronDown } from 'lucide-react';
+import React, { useId, useState, useRef, useEffect } from 'react';
+import { X, Edit, DollarSign, Save, Printer, Loader2, Plus, Link2, FileText, Trash2 } from 'lucide-react';
 import { PaymentPlan, Alumno, CicloEscolar } from '../types';
 import { isPaid, getMaxFolioCounter, getCyclePrefix, toTitleCase } from '../utils';
 import { formatGrado } from '../utils/formatUtils';
@@ -26,6 +26,9 @@ import SelectorCicloPlanPago from './planesPago/SelectorCicloPlanPago';
 import { useCicloModulo } from '../hooks/useCicloModulo';
 import { buscarPlanesPago, ordenarHistorialPlanes } from '../utils/planesPagoVista';
 import EstadoVacioPlanesPago from './planesPago/EstadoVacioPlanesPago';
+import DialogoFormularioPlanPago from './planesPago/DialogoFormularioPlanPago';
+import DatosFormularioPlanPago from './planesPago/DatosFormularioPlanPago';
+import PagosProgramadosPlan, { MAX_PAGOS_EDITABLES, totalPagosProgramados, ultimaPosicionOcupada } from './planesPago/PagosProgramadosPlan';
 import './planesPago/formularioPlanPago.css';
 
 const generateFolioForPlan = (alumnoId: string, tipoPlan: string, cicloNombre: string, allPlans: PaymentPlan[]) => {
@@ -73,7 +76,10 @@ const DEFAULT_ESPECIALIDAD_DESGLOSE = [
   { cantidad: 1, concepto: 'CEREMONIA DE GRADO', costo_unitario: 4826 },
 ].map(item => ({...item, costo_total: item.cantidad * item.costo_unitario }));
 
+const monedaPlan = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
+
 const EspecialidadDesgloseTable = ({ form, setForm, isEditing = true }: { form: Partial<PaymentPlan>, setForm: (val: Partial<PaymentPlan>) => void, isEditing?: boolean }) => {
+  const desgloseId = useId();
   const desglose = Array.isArray(form.desglose_conceptos) && form.desglose_conceptos.length > 0 
       ? form.desglose_conceptos 
       : DEFAULT_ESPECIALIDAD_DESGLOSE;
@@ -136,15 +142,15 @@ const EspecialidadDesgloseTable = ({ form, setForm, isEditing = true }: { form: 
     });
   };
 
-  const [pagosADividir, setPagosADividir] = React.useState(15);
+  const [pagosADividir, setPagosADividir] = React.useState(MAX_PAGOS_EDITABLES);
   const [isDistributed, setIsDistributed] = React.useState(false);
 
   const distribuir = () => {
-    if (pagosADividir < 1 || pagosADividir > 15) return;
+    if (pagosADividir < 1 || pagosADividir > MAX_PAGOS_EDITABLES) return;
     const montoPorPago = Number((dtn / pagosADividir).toFixed(2));
     
     const updates: any = {};
-    for (let i = 1; i <= 18; i++) {
+    for (let i = 1; i <= MAX_PAGOS_EDITABLES; i++) {
        if (i <= pagosADividir) {
           updates[`concepto_${i}`] = i === 1 ? '1ER PAGO' : i === 2 ? '2DO PAGO' : i === 3 ? '3ER PAGO' : i === 4 ? '4TO PAGO' : i === 5 ? '5TO PAGO' : i === 6 ? '6TO PAGO' : i === 7 ? '7MO PAGO' : i === 8 ? '8VO PAGO' : i === 9 ? '9NO PAGO' : i === 10 ? '10MO PAGO' : i === 11 ? '11VO PAGO' : i === 12 ? '12VO PAGO' : i === 13 ? '13VO PAGO' : i === 14 ? '14VO PAGO' : i === 15 ? '15VO PAGO' : `${i}VO PAGO`;
           updates[`cantidad_${i}`] = montoPorPago;
@@ -163,87 +169,71 @@ const EspecialidadDesgloseTable = ({ form, setForm, isEditing = true }: { form: 
   };
 
   return (
-    <div className="mt-6 mb-6 bg-gradient-to-br from-indigo-50/50 to-blue-50/50 dark:from-indigo-900/10 dark:to-blue-900/10 rounded-[20px] border border-indigo-100 dark:border-indigo-800/30 overflow-hidden shadow-inner">
-      <div className="p-4 bg-[#bfdbfe]/50 dark:bg-indigo-900/30 border-b border-indigo-100 dark:border-indigo-800/30 flex justify-between items-center">
-        <h3 className="font-bold text-[#1456f0] dark:text-indigo-300">Desglose de Servicios (Especialidad)</h3>
-        <button onClick={addItem} type="button" className="text-xs bg-[#1456f0] hover:bg-[#1d4ed8] text-white px-3 py-1.5 rounded-[8px] flex items-center gap-1 font-semibold transition-colors">
-          <Plus size={14} /> Añadir Concepto
+    <section className="plan-pago-seccion" aria-labelledby={desgloseId}>
+      <div className="ui-cabecera-seccion items-center">
+        <h3 id={desgloseId} className="ui-seccion">Desglose de servicios de especialidad</h3>
+        <button onClick={addItem} type="button" className="ui-boton ui-boton-secundario">
+          <Plus size={16} aria-hidden="true" /> Añadir concepto
         </button>
       </div>
-      <div className="p-4 overflow-x-auto">
-        <table className="w-full text-sm text-left">
-          <thead>
-            <tr className="text-indigo-900/60 dark:text-indigo-200/60 border-b border-indigo-100 dark:border-indigo-800/30 uppercase text-[10px] tracking-wider">
-              <th className="pb-2">Cant.</th>
-              <th className="pb-2">Concepto</th>
-              <th className="pb-2 text-right">Costo Unitario</th>
-              <th className="pb-2 text-right">Costo Total</th>
-              <th className="pb-2"></th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-indigo-50 dark:divide-indigo-900/20">
-            {desglose.map((item: any, idx: number) => (
-              <tr key={idx} className="hover:bg-white/40 dark:hover:bg-black/10 transition-colors">
-                <td className="py-2 pr-2">
-                  <input type="number" min="1" className="w-16 p-1.5 border border-indigo-200 rounded text-center bg-white dark:bg-[#1c2228] outline-none focus:border-[#3b82f6]" value={item.cantidad} onChange={e => updateItem(idx, 'cantidad', Number(e.target.value))} />
-                </td>
-                <td className="py-2 pr-2">
-                  <input type="text" className="w-full p-1.5 border border-indigo-200 rounded px-2 bg-white dark:bg-[#1c2228] outline-none focus:border-[#3b82f6]" value={item.concepto} onChange={e => updateItem(idx, 'concepto', e.target.value)} />
-                </td>
-                <td className="py-2 pr-2">
-                  <div className="relative">
-                    <span className="absolute left-2 top-1.5 text-[#8e8e93]">$</span>
-                    <input type="number" step="0.01" className="w-28 p-1.5 pl-6 border border-indigo-200 rounded text-right bg-white dark:bg-[#1c2228] outline-none focus:border-[#3b82f6]" value={item.costo_unitario} onChange={e => updateItem(idx, 'costo_unitario', Number(e.target.value))} />
-                  </div>
-                </td>
-                <td className="py-2 text-right font-bold text-[#45515e] dark:text-gray-300">
-                  ${Number(item.costo_total).toLocaleString('en-US', {minimumFractionDigits: 2})}
-                </td>
-                <td className="py-2 pl-2 text-right">
-                  <button onClick={() => removeItem(idx)} type="button" className="text-red-400 hover:text-red-600 bg-red-50 hover:bg-red-100 p-1.5 rounded-[8px] transition-colors"><Trash2 size={14}/></button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <div className="bg-white/60 dark:bg-gray-900/40 p-4 border-t border-indigo-100 dark:border-indigo-800/30 grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div>
-          <p className="text-xs text-[#8e8e93] dark:text-slate-400 uppercase font-semibold mb-1">Total Bruto</p>
-          <p className="text-lg font-bold text-[#222222] dark:text-gray-200">${Number(dtb).toLocaleString('en-US', {minimumFractionDigits:2})}</p>
-        </div>
-        <div>
-          <p className="text-xs text-[#8e8e93] dark:text-slate-400 uppercase font-semibold mb-1">Descuento (%)</p>
-          <div className="flex items-center gap-2">
-             <input type="number" step="0.1" className="w-20 p-1.5 border border-indigo-200 rounded bg-white dark:bg-[#1c2228] outline-none focus:ring-2 focus:ring-[#3b82f6]" value={dp} onChange={e => updateDescuento(Number(e.target.value))} />
-             <span className="text-[#8e8e93] font-bold">%</span>
+      {desglose.map((item: any, idx: number) => {
+        const id = `${desgloseId}-${idx}`;
+        return <div key={idx} className="plan-pago-fila plan-pago-fila-servicio">
+          <div className="plan-pago-campo plan-pago-concepto">
+            <label htmlFor={`${id}-concepto`}>Concepto</label>
+            <input id={`${id}-concepto`} className="ui-campo w-full" value={item.concepto}
+              onChange={e => updateItem(idx, 'concepto', e.target.value)} />
           </div>
+          <div className="plan-pago-campo">
+            <label htmlFor={`${id}-cantidad`}>Cantidad</label>
+            <input id={`${id}-cantidad`} type="number" min="1" className="ui-campo w-full text-right" value={item.cantidad}
+              onChange={e => updateItem(idx, 'cantidad', Number(e.target.value))} />
+          </div>
+          <div className="plan-pago-campo">
+            <label htmlFor={`${id}-costo`}>Costo unitario ($)</label>
+            <input id={`${id}-costo`} type="number" step="0.01" className="ui-campo w-full text-right" value={item.costo_unitario}
+              onChange={e => updateItem(idx, 'costo_unitario', Number(e.target.value))} />
+          </div>
+          <div className="text-sm">
+            <p className="ui-texto-secundario">Subtotal</p>
+            <p className="font-semibold tabular-nums">{monedaPlan.format(Number(item.costo_total))}</p>
+          </div>
+          <button onClick={() => removeItem(idx)} type="button" className="ui-boton ui-boton-discreto justify-self-end self-end"
+            aria-label={`Quitar concepto ${idx + 1}`}><Trash2 size={16} aria-hidden="true" /></button>
+        </div>;
+      })}
+      <div className="grid grid-cols-2 items-start gap-3 rounded-lg bg-[var(--ui-suave)] p-3 sm:grid-cols-4">
+        <div>
+          <p className="ui-texto-secundario text-sm">Total bruto</p>
+          <p className="font-semibold tabular-nums">{monedaPlan.format(Number(dtb))}</p>
+        </div>
+        <div className="plan-pago-campo">
+          <label htmlFor={`${desgloseId}-descuento`}>Descuento (%)</label>
+          <input id={`${desgloseId}-descuento`} type="number" step="0.1" className="ui-campo w-full max-w-24"
+            value={dp} onChange={e => updateDescuento(Number(e.target.value))} />
         </div>
         <div>
-           <p className="text-xs text-[#8e8e93] dark:text-slate-400 uppercase font-semibold mb-1">Descuento ($)</p>
-           <p className="text-lg font-bold text-orange-600 dark:text-orange-400">-${Number(dm).toLocaleString('en-US', {minimumFractionDigits:2})}</p>
+          <p className="ui-texto-secundario text-sm">Importe del descuento</p>
+          <p className="font-semibold tabular-nums">{monedaPlan.format(-Number(dm))}</p>
         </div>
         <div>
-           <p className="text-xs text-[#1456f0] uppercase font-semibold mb-1">Total Neto (A Diferir)</p>
-           <p className="text-2xl font-black text-[#1456f0] dark:text-indigo-400">${Number(dtn).toLocaleString('en-US', {minimumFractionDigits:2})}</p>
+          <p className="ui-texto-secundario text-sm">Total neto</p>
+          <p className="font-semibold tabular-nums">{monedaPlan.format(Number(dtn))}</p>
         </div>
       </div>
-      {isEditing && (
-        <div className="bg-indigo-50 dark:bg-indigo-900/40 p-4 flex flex-wrap gap-4 items-center justify-between border-t border-indigo-100 dark:border-indigo-800/30">
-          <div className="flex items-center gap-3">
-            <label className="text-sm font-semibold text-indigo-900 dark:text-indigo-200">Dividir Neto en:</label>
-            <div className="flex items-center gap-2">
-              <input type="number" min="1" max="15" className="w-16 p-1.5 border border-indigo-300 rounded-[8px] text-center bg-white dark:bg-[#1c2228] outline-none focus:ring-2 focus:ring-[#3b82f6] font-bold text-[#1456f0]" value={pagosADividir} onChange={e => setPagosADividir(Number(e.target.value))}/>
-              <span className="text-sm font-medium text-[#1456f0]/60 dark:text-indigo-200/60">pagos</span>
-            </div>
-          </div>
-          <button onClick={distribuir} type="button" className={`px-5 py-2 rounded-[8px] font-bold shadow-md hover:shadow-lg transition-all flex items-center gap-2 ${isDistributed ? 'bg-emerald-500 hover:bg-emerald-600 text-white' : 'bg-[#1456f0] hover:bg-[#1d4ed8] text-white'}`}>
-            {isDistributed ? '¡Pagos Distribuidos!' : 'Calculadora Mágica (Auto-Rellenar)'}
-          </button>
+      {isEditing && <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="plan-pago-campo">
+          <label htmlFor={`${desgloseId}-pagos`}>Número de pagos</label>
+          <input id={`${desgloseId}-pagos`} type="number" min="1" max={MAX_PAGOS_EDITABLES}
+            className="ui-campo w-24" value={pagosADividir} onChange={e => setPagosADividir(Number(e.target.value))} />
         </div>
-      )}
-    </div>
+        <button onClick={distribuir} type="button" className="ui-boton ui-boton-secundario" disabled={pagosADividir < 1 || pagosADividir > MAX_PAGOS_EDITABLES}>
+          {isDistributed ? 'Pagos distribuidos' : 'Distribuir total neto'}
+        </button>
+      </div>}
+    </section>
   );
+
 };
 
 interface PlanPagosProps {
@@ -266,7 +256,7 @@ export default function PlanPagos({ initialAlumnoId, initialPlanId, origenComuni
 
   const [activeCicloId, setCicloAltaId] = useCicloModulo('planes-pago-alta', ciclos, cicloGlobalId, currentUser?.id);
 
-  const nombresCarreras = carreras.map(c => c.nombre);
+  const nombresCarreras = carreras.map(c => c.nombre).sort((a, b) => a.localeCompare(b, 'es-MX'));
 
   const activeCiclo = ciclos.find(c => c.id === activeCicloId);
   const cicloParaAlta = (tipo: string | null | undefined, elegidoId: string | undefined) => {
@@ -399,6 +389,7 @@ export default function PlanPagos({ initialAlumnoId, initialPlanId, origenComuni
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [isSidebarExpanded, setIsSidebarExpanded] = useState(false);
   const [isSavingPlan, setIsSavingPlan] = useState(false);
+  const guardandoPlan = useRef(false);
   const [isEditPlanModalOpen, setIsEditPlanModalOpen] = useState(false);
   const [isNewPlanModalOpen, setIsNewPlanModalOpen] = useState(false);
   const [revisandoAsociacion, setRevisandoAsociacion] = useState(false);
@@ -415,48 +406,26 @@ export default function PlanPagos({ initialAlumnoId, initialPlanId, origenComuni
   const [customMaxPayments, setCustomMaxPayments] = useState<number>(0);
 
   const [editForm, setEditForm] = useState<Partial<PaymentPlan>>({});
-  const [newPlanForm, setNewPlanForm] = useState<Partial<PaymentPlan>>({
-    tipo_plan: 'Cuatrimestral',
-    beca_porcentaje: '0%',
-    beca_tipo: 'NINGUNA',
-    fecha_plan: new Date().toLocaleDateString('es-MX'),
-    observaciones: []
-  });
-  useEffect(() => {
-    if (activeCicloId) setNewPlanForm(prev => prev.ciclo_id ? prev : { ...prev, ciclo_id: activeCicloId });
-  }, [activeCicloId]);
+  const [newPlanForm, setNewPlanForm] = useState<Partial<PaymentPlan>>({});
   const [cicloElegidoManualmente, setCicloElegidoManualmente] = useState(false);
   const cicloManualRef = useRef(false);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>('');
   
-  // Search state for New Plan Modal
-  const [newPlanSearchTerm, setNewPlanSearchTerm] = useState('');
   const [planAcademicoNuevo, setPlanAcademicoNuevo] = useState<{ alumnoId: string; nombre: string; periodo: string } | null>(null);
   const [periodicidadAcademicaEdicion, setPeriodicidadAcademicaEdicion] = useState('');
   const [cicloPropuestoEdicionId, setCicloPropuestoEdicionId] = useState('');
-  const [showNewAlumnoSuggestions, setShowNewAlumnoSuggestions] = useState(false);
-  const newPlanAlumnoRef = useRef<HTMLDivElement>(null);
+  const [filasAlta, setFilasAlta] = useState(0);
+  const borradorAltaInicial = useRef('');
+  const solicitudAlumnoAlta = useRef(0);
   const consultaRef = useRef<HTMLDivElement>(null);
 
-  // Close suggestions on click outside
   const planFormularioBase = plans.find(plan => plan.id === planVisibleId) || planesRecientes[0];
   const hayCambiosPlan = Boolean(
     (isEditPlanModalOpen && planFormularioBase && JSON.stringify(editForm) !== JSON.stringify(planFormularioBase))
-    || (isNewPlanModalOpen && (newPlanForm.alumno_id || newPlanSearchTerm.trim() || selectedTemplateId
-      || Object.keys(newPlanForm).some(clave => /^concepto_/.test(clave) && Boolean(newPlanForm[clave as keyof PaymentPlan]))))
+    || (isNewPlanModalOpen && JSON.stringify(newPlanForm) !== borradorAltaInicial.current)
     || (isPaymentModalOpen && paymentModalTab === 'manual' && paymentInput !== estatusOriginal.current.visible)
   );
   const solicitarSalida = useProteccionCaptura(hayCambiosPlan, isSavingPlan || eliminandoPlan || guardandoEstatus);
-
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (newPlanAlumnoRef.current && !newPlanAlumnoRef.current.contains(event.target as Node)) {
-        setShowNewAlumnoSuggestions(false);
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
 
   useEffect(() => {
     let temporizador: ReturnType<typeof setTimeout> | undefined;
@@ -480,13 +449,6 @@ export default function PlanPagos({ initialAlumnoId, initialPlanId, origenComuni
     return () => { if (temporizador) clearTimeout(temporizador); window.removeEventListener('focus', alVolver); document.removeEventListener('visibilitychange', alVolver); void supabase.removeChannel(canal); };
   }, []);
 
-  // Removed filter to allow multiple plans per student
-  const availableAlumnos = alumnos;
-
-  const filteredNewAlumnoSuggestions = availableAlumnos.filter(a =>
-    a.nombre_completo.toLowerCase().includes(newPlanSearchTerm.toLowerCase())
-  );
-
   const seleccionarAlumnoNuevoPlan = async (alumno: Alumno) => {
     cicloManualRef.current = false;
     setCicloElegidoManualmente(false);
@@ -494,11 +456,11 @@ export default function PlanPagos({ initialAlumnoId, initialPlanId, origenComuni
       nombre_alumno: alumno.nombre_completo,
       licenciatura: alumno.carrera_nombre || alumno.licenciatura,
       grado_turno: `${formatGrado(alumno.grado_actual)} / ${alumno.turno}` }));
-    setNewPlanSearchTerm(alumno.nombre_completo);
-    setShowNewAlumnoSuggestions(false);
+    const consulta = ++solicitudAlumnoAlta.current;
     setPlanAcademicoNuevo(null);
     try {
       const programa = await cargarPeriodicidadAcademicaAlumno(alumno.id);
+      if (consulta !== solicitudAlumnoAlta.current) return;
       const tipo = tipoPeriodoPlanPago(programa.tipoPeriodo);
       if (!tipo) return;
       setPlanAcademicoNuevo({ alumnoId: alumno.id, nombre: programa.planNombre, periodo: programa.tipoPeriodo });
@@ -506,12 +468,12 @@ export default function PlanPagos({ initialAlumnoId, initialPlanId, origenComuni
         if (prev.alumno_id !== alumno.id) return prev;
         const tipoPlan = prev.tipo_plan === 'Cuatrimestral' || prev.tipo_plan === 'Semestral'
           ? tipo === 'semestral' ? 'Semestral' : 'Cuatrimestral' : prev.tipo_plan;
+        if (cicloManualRef.current || !tipoPeriodoPlanPago(tipoPlan)) return { ...prev, tipo_plan: tipoPlan };
         const cicloCorrespondiente = resolverCicloPlanPagoImportado(ciclos, activeCiclo?.nombre || '', tipoPlan);
-        return { ...prev, tipo_plan: tipoPlan,
-          ciclo_id: cicloManualRef.current ? prev.ciclo_id : cicloCorrespondiente?.id || '' };
+        return { ...prev, tipo_plan: tipoPlan, ciclo_id: cicloCorrespondiente?.id || '' };
       });
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'No se pudo comprobar el plan académico.');
+      if (consulta === solicitudAlumnoAlta.current) toast.error(error instanceof Error ? error.message : 'No se pudo comprobar el plan académico.');
     }
   };
 
@@ -521,6 +483,7 @@ export default function PlanPagos({ initialAlumnoId, initialPlanId, origenComuni
     if (!templateId) return;
     const template = plantillas.find(p => p.id === templateId);
     if (template) {
+      setFilasAlta(prev => Math.max(prev, Math.min(MAX_PAGOS_EDITABLES, ultimaPosicionOcupada(template))));
       const cicloSugerido = template.ciclo_id
         ? ciclos.find(ciclo => ciclo.id === template.ciclo_id)
         : resolverCicloPlanPagoImportado(ciclos,
@@ -548,20 +511,6 @@ export default function PlanPagos({ initialAlumnoId, initialPlanId, origenComuni
     }
   };
 
-  const [modalState, setModalState] = useState<{
-    isOpen: boolean;
-    title: string;
-    message: string;
-  }>({
-    isOpen: false,
-    title: '',
-    message: ''
-  });
-
-  const showAlert = (title: string, message: string) => {
-    setModalState({ isOpen: true, title, message });
-  };
-
   // Usa los conceptos del catálogo configurable; fallback al listado estático si no hay catálogo
   const CONCEPTOS_CATALOGO = (catalogos?.conceptos?.length
     ? [...catalogos.conceptos]
@@ -581,24 +530,10 @@ export default function PlanPagos({ initialAlumnoId, initialPlanId, origenComuni
     return dateString;
   };
 
-  const toInputDate = (dateString: string | undefined) => {
-    if (!dateString) return '';
-    if (/^\d{4}-\d{2}-\d{2}$/.test(dateString)) return dateString;
-    if (/^\d{2}\/\d{2}\/\d{4}$/.test(dateString)) {
-      const [d, m, y] = dateString.split('/');
-      return `${y}-${m}-${d}`;
-    }
-    return ''; // Return empty for invalid formats like "13 DE OCTUBRE" to avoid console warnings
-  };
-
   // PDF Generation State
   const printRef = useRef<HTMLDivElement>(null);
   const cotizacionRef = useRef<HTMLDivElement>(null);
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
-  const [openConceptDropdown, setOpenConceptDropdown] = useState<number | null>(null);
-
-  // Post-Create Modal State
-  const [postCreatePrompt, setPostCreatePrompt] = useState<PaymentPlan | null>(null);
 
   const handleGeneratePDF = async () => {
     if (!printRef.current) return;
@@ -703,13 +638,143 @@ export default function PlanPagos({ initialAlumnoId, initialPlanId, origenComuni
     }
   };
 
+  const datosFormulario = {
+    carreras: nombresCarreras,
+    porcentajesBeca: catalogos?.beca_porcentajes,
+    tiposBeca: catalogos?.beca_tipos,
+    observaciones: catalogos?.observacion_plan?.length ? catalogos.observacion_plan
+      : ['Titulación', 'Constancias de renovación de beca', 'Pago de RVOE', '6 Certificaciones', '4 Diplomados'],
+  };
+
+  const abrirAlta = () => {
+    const borrador: Partial<PaymentPlan> = {
+      tipo_plan: 'Cuatrimestral',
+      beca_porcentaje: '0%',
+      beca_tipo: 'NINGUNA',
+      fecha_plan: new Date().toLocaleDateString('es-MX'),
+      observaciones: [],
+      ciclo_id: activeCicloId || '',
+    };
+    borradorAltaInicial.current = JSON.stringify(borrador);
+    setNewPlanForm(borrador);
+    setSelectedTemplateId('');
+    setPlanAcademicoNuevo(null);
+    setFilasAlta(0);
+    cicloManualRef.current = false;
+    setCicloElegidoManualmente(false);
+    setIsNewPlanModalOpen(true);
+  };
+
+  const cerrarAlta = () => {
+    solicitudAlumnoAlta.current++;
+    setIsNewPlanModalOpen(false);
+  };
+
+  const guardarAlta = async () => {
+    if (guardandoPlan.current || !newPlanForm.alumno_id) return;
+    guardandoPlan.current = true;
+    setIsSavingPlan(true);
+    try {
+      const tipoPlan = newPlanForm.tipo_plan || 'Cuatrimestral';
+      const ciclo = cicloParaAlta(tipoPlan, newPlanForm.ciclo_id);
+      await validarAltaAcademica(newPlanForm.alumno_id, ciclo, tipoPlan);
+      if (!ciclo) return;
+      const { desglose_conceptos, desglose_total_bruto, desglose_descuento_porcentaje,
+        desglose_descuento_monto, desglose_total_neto, ...captura } = newPlanForm;
+      const plan: PaymentPlan = {
+        ...captura,
+        ...(tipoPlan === 'Especialidad Completa' && { desglose_conceptos, desglose_total_bruto,
+          desglose_descuento_porcentaje, desglose_descuento_monto, desglose_total_neto }),
+        id: crypto.randomUUID(),
+        alumno_id: newPlanForm.alumno_id,
+        ciclo_id: ciclo.id,
+        ciclo_escolar: ciclo.nombre,
+        nombre_alumno: newPlanForm.nombre_alumno || '',
+        no_plan_pagos: generateFolioForPlan(newPlanForm.alumno_id, tipoPlan, ciclo.nombre, plans),
+        fecha_plan: newPlanForm.fecha_plan || new Date().toLocaleDateString('es-MX'),
+        beca_porcentaje: newPlanForm.beca_porcentaje || '0%',
+        beca_tipo: newPlanForm.beca_tipo || 'NINGUNA',
+        tipo_plan: tipoPlan,
+        licenciatura: newPlanForm.licenciatura || '',
+        grado_turno: newPlanForm.grado_turno || '',
+        observaciones: newPlanForm.observaciones || [],
+      };
+      if (!await onSavePlan(plan)) return;
+      setPeriodoConsulta(periodoPlan(plan, ciclos));
+      setSelectedPlanId(plan.id);
+      setSearchTerm(plan.nombre_alumno);
+      cerrarAlta();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'No se pudo crear el plan de pagos.');
+    } finally {
+      guardandoPlan.current = false;
+      setIsSavingPlan(false);
+    }
+  };
+
+  const programaDetectado = planAcademicoNuevo?.alumnoId === newPlanForm.alumno_id ? planAcademicoNuevo : null;
+  const editarAlta = (cambio: Partial<PaymentPlan>) => setNewPlanForm(prev => ({ ...prev, ...cambio }));
+  const filasVisiblesAlta = Math.max(filasAlta, ultimaPosicionOcupada(newPlanForm));
+  const dialogoAlta = isNewPlanModalOpen && (
+    <DialogoFormularioPlanPago titulo="Crear plan de pagos" total={totalPagosProgramados(newPlanForm)}
+      guardando={isSavingPlan} puedeGuardar={Boolean(newPlanForm.alumno_id)} textoGuardar="Crear plan"
+      onCerrar={() => solicitarSalida(cerrarAlta)} onGuardar={guardarAlta}>
+      <DatosFormularioPlanPago {...datosFormulario} plan={newPlanForm} onCambio={editarAlta} onTipo={tipo => {
+        const sugerido = resolverCicloPlanPagoImportado(ciclos,
+          ciclos.find(ciclo => ciclo.id === newPlanForm.ciclo_id)?.nombre || activeCiclo?.nombre || '', tipo);
+        editarAlta({ tipo_plan: tipo, ciclo_id: cicloElegidoManualmente || !tipoPeriodoPlanPago(tipo)
+          ? newPlanForm.ciclo_id : sugerido?.id || '' });
+      }}>
+        <div className="plan-pago-campo sm:col-span-2">
+          <label htmlFor="alta-plan-alumno">Alumno</label>
+          <SelectorBusqueda id="alta-plan-alumno" etiqueta="Alumno" placeholder="Busca por nombre o matrícula"
+            value={newPlanForm.alumno_id || ''} limiteResultados={50} disabled={isSavingPlan}
+            opciones={alumnos.map(alumno => ({ value: alumno.id,
+              label: [alumno.nombre_completo, alumno.matricula, alumno.carrera_nombre || alumno.licenciatura].filter(Boolean).join(' · ') }))}
+            onChange={id => {
+              const alumno = alumnos.find(registro => registro.id === id);
+              if (alumno) void seleccionarAlumnoNuevoPlan(alumno);
+            }} />
+          {programaDetectado && <p className="ui-texto-secundario text-sm">
+            Plan académico: {programaDetectado.nombre} · {programaDetectado.periodo}
+          </p>}
+        </div>
+        <div className="sm:col-span-2">
+          <SelectorCicloPlanPago ciclos={ciclos} cicloId={newPlanForm.ciclo_id || ''}
+            tipoPlan={newPlanForm.tipo_plan || 'Cuatrimestral'} nombrePeriodo={activeCiclo?.nombre || ''}
+            periodicidadAcademica={programaDetectado?.periodo}
+            onChange={id => {
+              cicloManualRef.current = true;
+              setCicloElegidoManualmente(true);
+              setCicloAltaId(id);
+              editarAlta({ ciclo_id: id });
+            }} />
+        </div>
+        {plantillas.some(plantilla => plantilla.activo) && <div className="plan-pago-campo sm:col-span-2">
+          <label htmlFor="alta-plan-plantilla">Plantilla de pagos (opcional)</label>
+          <select id="alta-plan-plantilla" className="ui-campo w-full sm:max-w-md" value={selectedTemplateId}
+            onChange={e => applyTemplate(e.target.value)}>
+            <option value="">Captura manual</option>
+            {plantillas.filter(p => p.activo && (!p.ciclo_id || p.ciclo_id === newPlanForm.ciclo_id))
+              .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es-MX'))
+              .map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+          </select>
+        </div>}
+      </DatosFormularioPlanPago>
+      {newPlanForm.tipo_plan === 'Especialidad Completa' &&
+        <EspecialidadDesgloseTable form={newPlanForm} setForm={editarAlta} isEditing={false} />}
+      <PagosProgramadosPlan plan={newPlanForm} conceptos={CONCEPTOS_CATALOGO} filas={filasVisiblesAlta}
+        onCambio={editarAlta} onAgregar={() => setFilasAlta(filasVisiblesAlta + 1)} />
+    </DialogoFormularioPlanPago>
+  );
+
   if (!planVisibleId) {
     return (
       <div className="w-full font-sans">
         <EstadoVacioPlanesPago periodo={periodoConsulta} periodos={periodosFinancieros(ciclos,plans)}
           onPeriodo={p=>solicitarSalida(()=>setPeriodoConsulta(p))}
           onHistorial={allPlans.length?()=>solicitarSalida(()=>setPeriodoConsulta(TODOS_PERIODOS)):undefined}
-          onCrear={canManagePlans?()=>setIsNewPlanModalOpen(true):undefined}
+          onCrear={canManagePlans ? abrirAlta : undefined}
           onVolver={onBack} volverTexto={origenComunicados?'Volver a Comunicados':'Volver al Inicio'}
           hayPlanesDelPeriodo={planesConsulta.length>0}
           buscador={planesConsulta.length > 0 && <><label className="w-full max-w-md text-sm font-semibold text-gray-800 dark:text-gray-200">Buscar alumno o plan en este periodo
@@ -717,305 +782,7 @@ export default function PlanPagos({ initialAlumnoId, initialPlanId, origenComuni
         </label>
         {buscarPlanesPago(planesConsulta, alumnos, ciclos, searchTerm).slice(0,30).map(p => <button key={p.id} className="text-left text-blue-700 dark:text-blue-300" onClick={() => setSelectedPlanId(p.id)}>{p.nombre_alumno} · {describirPlan(p, ciclos)}</button>)}</>}/>
 
-        {/* New Plan Modal (Empty State) */}
-        {isNewPlanModalOpen && (
-          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-            <div className="plan-pago-modal bg-white dark:bg-[#1c2228] rounded-[13px] shadow-xl w-full max-w-lg max-h-[90dvh] overflow-hidden flex flex-col text-left">
-              <div className="flex justify-between items-center p-6 border-b border-[#f2f3f5] dark:border-[rgba(255,255,255,0.08)]">
-                <h3 className="text-lg font-bold text-[#222222] dark:text-gray-100">
-                  Crear Nuevo Plan de Pagos
-                </h3>
-                <button onClick={() => solicitarSalida(() => setIsNewPlanModalOpen(false))} className="text-[#8e8e93] hover:text-[#45515e] dark:text-slate-400 dark:hover:text-slate-100">
-                  <X size={20} />
-                </button>
-              </div>
-
-              <div className="p-6 overflow-y-auto flex-grow space-y-4">
-                <div className="relative" ref={newPlanAlumnoRef}>
-                  <label className="block text-sm font-medium text-[#45515e] mb-1">Alumno</label>
-                  <div className="relative">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8e8e93]" size={16} />
-                    <input
-                      type="text"
-                      className="w-full border border-gray-300 rounded-[8px] pl-10 pr-10 py-2 outline-none focus:ring-2 focus:ring-[#3b82f6] bg-white text-sm font-semibold"
-                      placeholder="Buscar alumno para nuevo plan..."
-                      value={newPlanSearchTerm}
-                      onChange={(e) => {
-                        setNewPlanSearchTerm(e.target.value);
-                        setShowNewAlumnoSuggestions(true);
-                        setNewPlanForm(prev => ({ ...prev, alumno_id: '' }));
-                      }}
-                      onFocus={() => setShowNewAlumnoSuggestions(true)}
-                    />
-                    {newPlanSearchTerm && (
-                      <button
-                        onClick={() => { setNewPlanSearchTerm(''); setShowNewAlumnoSuggestions(true); }}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[#8e8e93] hover:text-[#45515e] dark:text-slate-400 dark:hover:text-slate-100"
-                      >
-                        <X size={14} />
-                      </button>
-                    )}
-                  </div>
-
-                  {showNewAlumnoSuggestions && newPlanSearchTerm && (
-                    <div className="absolute top-full left-0 w-full bg-white dark:bg-[#1c2228] border border-[#e5e7eb] dark:border-slate-600 rounded-[8px] shadow-xl mt-1 z-[60] max-h-60 overflow-y-auto">
-                      {filteredNewAlumnoSuggestions.length > 0 ? (
-                        filteredNewAlumnoSuggestions.map(alumno => (
-                          <button
-                            key={alumno.id}
-                            className="w-full text-left px-4 py-3 hover:bg-[rgba(0,0,0,0.03)] dark:hover:bg-[#2b3747] focus-visible:bg-blue-50 dark:focus-visible:bg-[#2b3747] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-500 border-b border-gray-50 dark:border-slate-700 last:border-none transition-colors"
-                            onClick={() => void seleccionarAlumnoNuevoPlan(alumno)}
-                          >
-                            <p className="font-bold text-[#222222] dark:text-slate-100 text-sm">{toTitleCase(alumno.nombre_completo)}</p>
-                            <p className="text-xs text-[#8e8e93] dark:text-slate-400">{toTitleCase(alumno.licenciatura)} · {formatGrado(alumno.grado_actual)} {alumno.turno}</p>
-                          </button>
-                        ))
-                      ) : (
-                        <div className="p-4 text-center text-sm text-[#8e8e93]">
-                          No se encontraron alumnos disponibles
-                        </div>
-                      )}
-                    </div>
-                  )}
-                  {availableAlumnos.length === 0 && (
-                    <p className="text-xs text-amber-600 mt-1">Todos los alumnos registrados ya tienen un plan en este ciclo.</p>
-                  )}
-                  {planAcademicoNuevo && planAcademicoNuevo.alumnoId === newPlanForm.alumno_id &&
-                    <p className="mt-2 text-xs font-semibold text-blue-700 dark:text-blue-300">Plan académico: {planAcademicoNuevo.nombre} · {planAcademicoNuevo.periodo}</p>}
-                </div>
-
-                <SelectorCicloPlanPago ciclos={ciclos} cicloId={newPlanForm.ciclo_id || ''}
-                  tipoPlan={newPlanForm.tipo_plan || 'Cuatrimestral'} nombrePeriodo={activeCiclo?.nombre || ''}
-                  periodicidadAcademica={planAcademicoNuevo && planAcademicoNuevo.alumnoId === newPlanForm.alumno_id ? planAcademicoNuevo.periodo : undefined}
-                  onChange={id => { cicloManualRef.current = true; setCicloElegidoManualmente(true); setCicloAltaId(id); setNewPlanForm(prev => ({ ...prev, ciclo_id: id })); }} />
-
-                {plantillas.filter(p => p.activo).length > 0 && (
-                  <div>
-                    <label className="block text-sm font-medium text-[#45515e] mb-1">Usar Plantilla de Plan</label>
-                    <select
-                      className="w-full border border-gray-300 rounded-[8px] p-2 outline-none focus:ring-2 focus:ring-[#3b82f6] bg-white"
-                      value={selectedTemplateId}
-                      onChange={(e) => applyTemplate(e.target.value)}
-                    >
-                      <option value="">-- Sin Plantilla (Manual) --</option>
-                      {plantillas.filter(p => p.activo && (!p.ciclo_id || p.ciclo_id === newPlanForm.ciclo_id)).map(p => (
-                        <option key={p.id} value={p.id}>{p.nombre}</option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-
-                <div className="grid grid-cols-2 gap-4 mt-4">
-                  <div>
-                    <label className="block text-sm font-medium text-[#45515e] mb-1">Tipo de Plan</label>
-                    <select
-                      className="w-full border border-gray-300 rounded-[8px] p-2 outline-none focus:ring-2 focus:ring-[#3b82f6] bg-white"
-                      value={newPlanForm.tipo_plan || 'Cuatrimestral'}
-                      onChange={(e) => {
-                        const tipo = e.target.value as PaymentPlan['tipo_plan'];
-                        const sugerido = resolverCicloPlanPagoImportado(ciclos, ciclos.find(ciclo => ciclo.id === newPlanForm.ciclo_id)?.nombre || activeCiclo?.nombre || '', tipo);
-                        setNewPlanForm(prev => ({ ...prev, tipo_plan: tipo,
-                          ciclo_id: cicloElegidoManualmente ? prev.ciclo_id : sugerido?.id || '' }));
-                      }}
-                    >
-                      <option value="Cuatrimestral">Cuatrimestral (Hasta 7 pagos)</option>
-                      <option value="Semestral">Semestral (Hasta 9 pagos)</option>
-                      <option value="Titulación">Titulación (Hasta 18 pagos)</option>
-                      <option value="Especialidad Completa">Especialidad Completa (Hasta 18 pagos)</option>
-                      <option value="Especialidad Cuatrimestral">Especialidad Cuatrimestral (Hasta 18 pagos)</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-[#45515e] mb-1">Programa / Licenciatura</label>
-                    {nombresCarreras?.length ? (
-                      <div className="flex flex-col sm:flex-row gap-2">
-                        <select
-                          className="flex-1 border border-gray-300 rounded-[8px] p-2 outline-none focus:ring-2 focus:ring-[#3b82f6] bg-white"
-                          value={nombresCarreras.includes(newPlanForm.licenciatura || '') ? newPlanForm.licenciatura || '' : ((newPlanForm.licenciatura || '') !== '' ? 'OTRA' : '')}
-                          onChange={(e) => {
-                            if (e.target.value === 'OTRA') {
-                              setNewPlanForm({ ...newPlanForm, licenciatura: ' ' }); // Espacio en blanco para activar el input
-                            } else {
-                              setNewPlanForm({ ...newPlanForm, licenciatura: e.target.value });
-                            }
-                          }}
-                        >
-                          <option value="">-- Seleccione --</option>
-                          {nombresCarreras.map(l => <option key={l} value={l}>{l}</option>)}
-                          <option value="OTRA">✏️ Escribir manualmente...</option>
-                        </select>
-                        
-                        {!nombresCarreras.includes(newPlanForm.licenciatura || '') && (newPlanForm.licenciatura || '') !== '' && (
-                          <input
-                            type="text"
-                            className="flex-1 border border-gray-300 rounded-[8px] p-2 outline-none focus:ring-2 focus:ring-[#3b82f6] bg-white"
-                            value={(newPlanForm.licenciatura || '').trim()}
-                            placeholder="Nombre del programa..."
-                            onChange={(e) => setNewPlanForm({ ...newPlanForm, licenciatura: e.target.value || ' ' })}
-                            autoFocus
-                          />
-                        )}
-                      </div>
-                    ) : (
-                      <input
-                        type="text"
-                        className="w-full border border-gray-300 rounded-[8px] p-2 outline-none focus:ring-2 focus:ring-[#3b82f6] bg-white"
-                        value={newPlanForm.licenciatura || ''}
-                        placeholder="Ej. Licenciatura en Derecho..."
-                        onChange={(e) => setNewPlanForm({ ...newPlanForm, licenciatura: e.target.value })}
-                      />
-                    )}
-                  </div>
-                  <div className="col-span-2 md:col-span-2">
-                    <label className="block text-sm font-medium text-[#45515e] mb-1">Grado y Turno (Opcional)</label>
-                    <input
-                      type="text"
-                      className="w-full border border-gray-300 rounded-[8px] p-2 outline-none focus:ring-2 focus:ring-[#3b82f6] bg-white"
-                      value={newPlanForm.grado_turno || ''}
-                      placeholder="Ej. 1er Cuatrimestre / Sabatino"
-                      onChange={(e) => setNewPlanForm({ ...newPlanForm, grado_turno: e.target.value })}
-                    />
-                    <p className="text-[10px] text-[#8e8e93] dark:text-slate-400 leading-tight mt-1">Si lo dejas en blanco, el plan siempre mostrará el grado/turno actual del alumno en tiempo real. Si escribes algo, el plan quedará sellado con este texto permanentemente.</p>
-                  </div>
-                </div>
-                {newPlanForm.tipo_plan !== 'Titulación' && (
-                  <div className="grid grid-cols-2 gap-4 mt-4">
-                    <div>
-                      <label className="block text-sm font-medium text-[#45515e] mb-1">Porcentaje de Beca</label>
-                      {catalogos?.beca_porcentajes?.length ? (
-                        <select
-                          className="w-full border border-gray-300 rounded-[8px] p-2 outline-none focus:ring-2 focus:ring-[#3b82f6] bg-white"
-                          value={newPlanForm.beca_porcentaje || '0%'}
-                          onChange={(e) => setNewPlanForm({ ...newPlanForm, beca_porcentaje: e.target.value })}
-                        >
-                          {catalogos.beca_porcentajes.map(p => <option key={p} value={p}>{p}</option>)}
-                        </select>
-                      ) : (
-                        <input type="text" className="w-full border border-gray-300 rounded-[8px] p-2 outline-none focus:ring-2 focus:ring-[#3b82f6]"
-                          value={newPlanForm.beca_porcentaje || ''} placeholder="Ej. 0%"
-                          onChange={(e) => setNewPlanForm({ ...newPlanForm, beca_porcentaje: e.target.value })} />
-                      )}
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-[#45515e] mb-1">Tipo de Beca</label>
-                      {catalogos?.beca_tipos?.length ? (
-                        <select
-                          className="w-full border border-gray-300 rounded-[8px] p-2 outline-none focus:ring-2 focus:ring-[#3b82f6] bg-white"
-                          value={newPlanForm.beca_tipo || 'NINGUNA'}
-                          onChange={(e) => setNewPlanForm({ ...newPlanForm, beca_tipo: e.target.value })}
-                        >
-                          {catalogos.beca_tipos.map(t => <option key={t} value={t}>{t}</option>)}
-                        </select>
-                      ) : (
-                        <input type="text" className="w-full border border-gray-300 rounded-[8px] p-2 outline-none focus:ring-2 focus:ring-[#3b82f6]"
-                          value={newPlanForm.beca_tipo || ''} placeholder="Ej. NINGUNA"
-                          onChange={(e) => setNewPlanForm({ ...newPlanForm, beca_tipo: e.target.value })} />
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {['Cuatrimestral', 'Semestral'].includes(newPlanForm.tipo_plan || 'Cuatrimestral') && (
-                  <div className="mt-4">
-                    <label className="block text-sm font-medium text-[#45515e] mb-2">Observaciones del Plan</label>
-                    <div className="grid grid-cols-2 gap-2">
-                      {(catalogos['observacion_plan']?.length > 0 ? catalogos['observacion_plan'] : ['Titulación', 'Constancias de renovación de beca', 'Pago de RVOE', '6 Certificaciones', '4 Diplomados']).map(obs => (
-                        <label key={obs} className="flex items-center gap-2 text-sm text-[#45515e]">
-                           <input 
-                            type="checkbox" 
-                            className="rounded border-gray-300 text-[#1456f0] focus:ring-[#3b82f6]"
-                            checked={(newPlanForm.observaciones || []).includes(obs)}
-                            onChange={(e) => {
-                              const current = newPlanForm.observaciones || [];
-                              setNewPlanForm({
-                                ...newPlanForm,
-                                observaciones: e.target.checked ? [...current, obs] : current.filter(o => o !== obs)
-                              });
-                            }}
-                          />
-                          {obs}
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div className="p-6 bg-[#f2f3f5] dark:bg-[#222a34] border-t border-[#f2f3f5] dark:border-slate-700 flex justify-end gap-3">
-                <button
-                  onClick={() => solicitarSalida(() => { setIsNewPlanModalOpen(false); setNewPlanSearchTerm(''); })}
-                  className="px-4 py-2 text-[#45515e] dark:text-slate-200 hover:bg-gray-200 dark:hover:bg-[#34445a] rounded-[8px] font-medium transition-colors"
-                >
-                  Cancelar
-                </button>
-                <button
-                  onClick={async () => {
-                    if (!newPlanForm.alumno_id) {
-                      showAlert('Error', 'Por favor selecciona un alumno');
-                      return;
-                    }
-                    const cicloElegido = cicloParaAlta(newPlanForm.tipo_plan, newPlanForm.ciclo_id);
-                    try {
-                      await validarAltaAcademica(newPlanForm.alumno_id, cicloElegido, newPlanForm.tipo_plan || 'Cuatrimestral');
-                    } catch (error) { toast.error(error instanceof Error ? error.message : 'No se pudo validar el plan académico.'); return; }
-                    const finalCicloId = cicloElegido!.id;
-                    const finalCicloNombre = cicloElegido!.nombre;
-
-                    const newPlan: PaymentPlan = {
-                      id: crypto.randomUUID(),
-                      alumno_id: newPlanForm.alumno_id,
-                      ciclo_id: finalCicloId,
-                      nombre_alumno: newPlanForm.nombre_alumno || '',
-                      no_plan_pagos: generateFolioForPlan(newPlanForm.alumno_id, newPlanForm.tipo_plan || 'Cuatrimestral', finalCicloNombre, plans),
-                      fecha_plan: new Date().toLocaleDateString('es-MX'),
-                      beca_porcentaje: newPlanForm.beca_porcentaje || '0%',
-                      beca_tipo: newPlanForm.beca_tipo || 'NINGUNA',
-                      ciclo_escolar: finalCicloNombre,
-                      tipo_plan: newPlanForm.tipo_plan || 'Cuatrimestral',
-                      licenciatura: newPlanForm.licenciatura || '',
-                      observaciones: newPlanForm.observaciones || [],
-                      grado_turno: newPlanForm.grado_turno || '',
-                      concepto_1: newPlanForm.concepto_1, fecha_1: newPlanForm.fecha_1, cantidad_1: newPlanForm.cantidad_1,
-                      concepto_2: newPlanForm.concepto_2, fecha_2: newPlanForm.fecha_2, cantidad_2: newPlanForm.cantidad_2,
-                      concepto_3: newPlanForm.concepto_3, fecha_3: newPlanForm.fecha_3, cantidad_3: newPlanForm.cantidad_3,
-                      concepto_4: newPlanForm.concepto_4, fecha_4: newPlanForm.fecha_4, cantidad_4: newPlanForm.cantidad_4,
-                      concepto_5: newPlanForm.concepto_5, fecha_5: newPlanForm.fecha_5, cantidad_5: newPlanForm.cantidad_5,
-                      concepto_6: newPlanForm.concepto_6, fecha_6: newPlanForm.fecha_6, cantidad_6: newPlanForm.cantidad_6,
-                      concepto_7: newPlanForm.concepto_7, fecha_7: newPlanForm.fecha_7, cantidad_7: newPlanForm.cantidad_7,
-                      concepto_8: newPlanForm.concepto_8, fecha_8: newPlanForm.fecha_8, cantidad_8: newPlanForm.cantidad_8,
-                      concepto_9: newPlanForm.concepto_9, fecha_9: newPlanForm.fecha_9, cantidad_9: newPlanForm.cantidad_9,
-                      concepto_10: newPlanForm.concepto_10, fecha_10: newPlanForm.fecha_10, cantidad_10: newPlanForm.cantidad_10,
-                      concepto_11: newPlanForm.concepto_11, fecha_11: newPlanForm.fecha_11, cantidad_11: newPlanForm.cantidad_11,
-                      concepto_12: newPlanForm.concepto_12, fecha_12: newPlanForm.fecha_12, cantidad_12: newPlanForm.cantidad_12,
-                      concepto_13: newPlanForm.concepto_13, fecha_13: newPlanForm.fecha_13, cantidad_13: newPlanForm.cantidad_13,
-                      concepto_14: newPlanForm.concepto_14, fecha_14: newPlanForm.fecha_14, cantidad_14: newPlanForm.cantidad_14,
-                      concepto_15: newPlanForm.concepto_15, fecha_15: newPlanForm.fecha_15, cantidad_15: newPlanForm.cantidad_15,
-                    };
-                    if (!await onSavePlan(newPlan)) return;
-                    setSelectedPlanId(newPlan.id); setPeriodoConsulta(periodoPlan(newPlan, ciclos));
-                    setIsNewPlanModalOpen(false);
-                    setNewPlanSearchTerm('');
-                    setNewPlanForm({
-                      tipo_plan: 'Cuatrimestral',
-                      beca_porcentaje: '0%',
-                      beca_tipo: 'NINGUNA',
-                      fecha_plan: new Date().toLocaleDateString('es-MX'),
-                      observaciones: [],
-                      ciclo_id: ''
-                    });
-                    setSelectedTemplateId('');
-                    cicloManualRef.current = false;
-                    setCicloElegidoManualmente(false);
-                  }}
-                  disabled={!newPlanForm.alumno_id}
-                  className="px-6 py-2 bg-[#1456f0] hover:bg-[#1d4ed8] text-white rounded-[8px] font-medium transition-colors flex items-center gap-2 disabled:opacity-50"
-                >
-                  <Save size={18} /> Crear Plan
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+        {dialogoAlta}
       </div>
     );
   }
@@ -1099,22 +866,15 @@ export default function PlanPagos({ initialAlumnoId, initialPlanId, origenComuni
       // La revisión del servidor seguirá comprobando el programa antes de aplicar.
     });
     
-    // Find max populated index to initialize customMaxPayments
-    let maxPopulated = 0;
-    for (let i = 1; i <= 18; i++) {
-      if (selectedPlan[`concepto_${i}` as keyof PaymentPlan] || selectedPlan[`cantidad_${i}` as keyof PaymentPlan]) {
-        maxPopulated = i;
-      }
-    }
-    
-    const planType = selectedPlan.tipo_plan || 'Cuatrimestral';
-    const baseLength = planType === 'Titulación' || planType.includes('Especialidad') ? 18 : planType === 'Semestral' ? 9 : 7;
-    
-    setCustomMaxPayments(Math.max(baseLength, maxPopulated));
+    const tipo = selectedPlan.tipo_plan || 'Cuatrimestral';
+    const base = tipo === 'Cuatrimestral' ? 7 : tipo === 'Semestral' ? 9 : MAX_PAGOS_EDITABLES;
+    setCustomMaxPayments(Math.max(base, ultimaPosicionOcupada(selectedPlan)));
     setIsEditPlanModalOpen(true);
   };
 
   const handleSavePlanStructure = async () => {
+    if (guardandoPlan.current) return;
+    guardandoPlan.current = true;
     setIsSavingPlan(true);
     try {
     if (editForm.tipo_plan !== selectedPlan.tipo_plan) {
@@ -1182,6 +942,7 @@ export default function PlanPagos({ initialAlumnoId, initialPlanId, origenComuni
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'No se pudo guardar el plan.');
     } finally {
+      guardandoPlan.current = false;
       setIsSavingPlan(false);
     }
   };
@@ -1315,7 +1076,7 @@ export default function PlanPagos({ initialAlumnoId, initialPlanId, origenComuni
         onBack={() => solicitarSalida(onBack)} textoVolver={origenComunicados ? 'Volver a Comunicados' : 'Volver al Inicio'}
         onFicha={onBackToFicha ? () => solicitarSalida(() => onBackToFicha(selectedPlan.alumno_id!)) : undefined}
         onRecibo={onBackToReceipt ? () => solicitarSalida(onBackToReceipt) : undefined}
-        onNuevo={canManagePlans ? () => setIsNewPlanModalOpen(true) : undefined}
+        onNuevo={canManagePlans ? abrirAlta : undefined}
         onEditar={canEditPlan ? openEditPlanModal : undefined} onPdf={handleGeneratePDF} generando={isGeneratingPDF}/>
       <section className="planes-calendario" aria-label="Consulta del calendario de pagos">
         <CabeceraPlanesAlumno seleccionado={selectedPlan} planesAlumno={studentAllPlans} ciclos={ciclos}
@@ -1465,332 +1226,51 @@ export default function PlanPagos({ initialAlumnoId, initialPlanId, origenComuni
         onClose={() => setIsPaymentModalOpen(false)} onManual={() => setPaymentModalTab('manual')}
         onApplied={() => setRevisionVinculos(v => v+1)} />}
 
-      {/* Edit Plan Modal */}
       {isEditPlanModalOpen && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="plan-pago-modal bg-white rounded-[13px] shadow-xl w-full max-w-4xl max-h-[90vh] flex flex-col">
-            <div className="flex justify-between items-center p-6 border-b border-[#f2f3f5] dark:border-slate-700">
-              <h3 className="text-lg font-bold text-[#222222]">
-                Editar Estructura del Plan - {toTitleCase(selectedPlan.nombre_alumno)}
-              </h3>
-              <button onClick={() => solicitarSalida(() => setIsEditPlanModalOpen(false))} className="text-[#8e8e93] hover:text-[#45515e] dark:text-slate-400 dark:hover:text-slate-100">
-                <X size={20} />
-              </button>
-            </div>
-
-            <div className="p-6 overflow-y-auto flex-grow">
-              {(currentUser.rol === 'ADMINISTRADOR' || currentUser.rol === 'COORDINADOR FINANCIERO') &&
-                <div className="mb-6 rounded-xl border border-blue-200 bg-blue-50 p-4 dark:border-blue-900 dark:bg-blue-950/20">
-                  <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Asociación con el ciclo escolar</p>
-                  <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">Registrado: {ciclos.find(ciclo => ciclo.id === selectedPlan.ciclo_id)?.nombre || selectedPlan.ciclo_escolar} · {ciclos.find(ciclo => ciclo.id === selectedPlan.ciclo_id)?.tipo_periodo || 'sin tipo'}{periodicidadAcademicaEdicion ? ` · Plan académico: ${periodicidadAcademicaEdicion}` : ''}</p>
-                  <div className="mt-3 flex flex-wrap items-end gap-3">
-                    <div className="w-full max-w-[300px]">
-                      <label htmlFor="ciclo-propuesto-edicion" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Ciclo correcto propuesto</label>
-                      <SelectorBusqueda id="ciclo-propuesto-edicion" value={cicloPropuestoEdicionId} onChange={setCicloPropuestoEdicionId}
-                        etiqueta="Ciclo correcto propuesto" placeholder="Selecciona el ciclo exacto"
-                        opciones={[{value:'',label:'Selecciona el ciclo exacto'},...[...ciclos].sort((a,b)=>b.nombre.localeCompare(a.nombre,'es-MX',{numeric:true})||(a.tipo_periodo||'').localeCompare(b.tipo_periodo||'','es-MX')).map(c=>({value:c.id,label:`${c.nombre} · ${c.tipo_periodo}`}))]}/>
-
-                    </div>
-                    <button type="button" disabled={!cicloPropuestoEdicionId || cicloPropuestoEdicionId === selectedPlan.ciclo_id}
-                      onClick={() => { setCicloDestinoRevisionId(cicloPropuestoEdicionId); setIsEditPlanModalOpen(false); setRevisandoAsociacion(true); }}
-                      className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">
-                      Revisar cambio de asociación
-                    </button>
-                  </div>
-                  <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">El cambio se revisa por separado y no se guarda desde «Guardar cambios».</p>
-                </div>}
-              <div className="grid grid-cols-2 md:grid-cols-5 gap-6 mb-8">
-                <div>
-                  <label className="block text-sm font-medium text-[#45515e] mb-1">Tipo de Plan</label>
-                  <select
-                    className="w-full border border-gray-300 rounded-[8px] p-2 outline-none focus:ring-2 focus:ring-[#3b82f6] bg-white"
-                    value={editForm.tipo_plan || 'Cuatrimestral'}
-                    onChange={(e) => {
-                      const newType = e.target.value as any;
-                      setEditForm({ ...editForm, tipo_plan: newType });
-                      const baseLength = newType === 'Titulación' || newType.includes('Especialidad') ? 18 : newType === 'Semestral' ? 9 : 7;
-                      setCustomMaxPayments(prev => Math.max(prev, baseLength));
-                    }}
-                  >
-                    <option value="Cuatrimestral">Cuatrimestral (Hasta 7 pagos)</option>
-                    <option value="Semestral">Semestral (Hasta 9 pagos)</option>
-                    <option value="Titulación">Titulación (Hasta 18 pagos)</option>
-                    <option value="Especialidad Completa">Especialidad Completa (Hasta 18 pagos)</option>
-                    <option value="Especialidad Cuatrimestral">Especialidad Cuatrimestral (Hasta 18 pagos)</option>
-                  </select>
+        <DialogoFormularioPlanPago titulo="Editar plan de pagos" subtitulo={toTitleCase(selectedPlan.nombre_alumno)}
+          total={totalPagosProgramados(editForm)} guardando={isSavingPlan} textoGuardar="Guardar cambios"
+          onCerrar={() => solicitarSalida(() => setIsEditPlanModalOpen(false))}
+          onGuardar={handleSavePlanStructure}
+          onEliminar={canDeletePlan ? () => setDeleteConfirmPlanId(editForm.id!) : undefined}>
+          <DatosFormularioPlanPago {...datosFormulario} plan={editForm} editarFecha
+            onCambio={cambio => setEditForm(prev => ({ ...prev, ...cambio }))}
+            onTipo={tipo => {
+              setEditForm(prev => ({ ...prev, tipo_plan: tipo }));
+              const base = tipo === 'Cuatrimestral' ? 7 : tipo === 'Semestral' ? 9 : MAX_PAGOS_EDITABLES;
+              setCustomMaxPayments(prev => Math.max(prev, base));
+            }} />
+          {editForm.tipo_plan === 'Especialidad Completa' &&
+            <EspecialidadDesgloseTable form={editForm} setForm={setEditForm} />}
+          <PagosProgramadosPlan plan={editForm} conceptos={CONCEPTOS_CATALOGO} filas={customMaxPayments}
+            onCambio={cambio => setEditForm(prev => ({ ...prev, ...cambio }))}
+            onAgregar={() => setCustomMaxPayments(prev => Math.min(MAX_PAGOS_EDITABLES, prev + 1))} />
+          {(currentUser.rol === 'ADMINISTRADOR' || currentUser.rol === 'COORDINADOR FINANCIERO') &&
+            <section className="plan-pago-seccion bg-[var(--ui-suave)]" aria-labelledby="asociacion-ciclo-edicion">
+              <h3 id="asociacion-ciclo-edicion" className="ui-seccion">Asociación con el ciclo escolar</h3>
+              <p className="ui-texto-secundario text-sm">
+                Registrado: {ciclos.find(ciclo => ciclo.id === selectedPlan.ciclo_id)?.nombre || selectedPlan.ciclo_escolar} · {ciclos.find(ciclo => ciclo.id === selectedPlan.ciclo_id)?.tipo_periodo || 'sin tipo'}{periodicidadAcademicaEdicion ? ` · Plan académico: ${periodicidadAcademicaEdicion}` : ''}
+              </p>
+              <div className="flex flex-wrap items-end gap-3">
+                <div className="plan-pago-campo w-full sm:max-w-xs">
+                  <label htmlFor="ciclo-propuesto-edicion">Ciclo correcto propuesto</label>
+                  <SelectorBusqueda id="ciclo-propuesto-edicion" value={cicloPropuestoEdicionId} onChange={setCicloPropuestoEdicionId}
+                    etiqueta="Ciclo correcto propuesto" placeholder="Selecciona el ciclo exacto"
+                    opciones={[{ value: '', label: 'Selecciona el ciclo exacto' }, ...[...ciclos]
+                      .sort((a, b) => b.nombre.localeCompare(a.nombre, 'es-MX', { numeric: true }) || (a.tipo_periodo || '').localeCompare(b.tipo_periodo || '', 'es-MX'))
+                      .map(ciclo => ({ value: ciclo.id, label: `${ciclo.nombre} · ${ciclo.tipo_periodo}` }))]} />
                 </div>
-                <div className="md:col-span-2">
-                  <label className="block text-sm font-medium text-[#45515e] mb-1">Programa / Licenciatura</label>
-                  {nombresCarreras?.length ? (
-                    <div className="flex flex-col sm:flex-row gap-2">
-                      <select
-                        className="flex-1 border border-gray-300 rounded-[8px] p-2 outline-none focus:ring-2 focus:ring-[#3b82f6] bg-white"
-                        value={nombresCarreras.includes(editForm.licenciatura || '') ? editForm.licenciatura || '' : ((editForm.licenciatura || '') !== '' ? 'OTRA' : '')}
-                        onChange={(e) => {
-                          if (e.target.value === 'OTRA') {
-                            setEditForm({ ...editForm, licenciatura: ' ' }); // Espacio en blanco para activar el input
-                          } else {
-                            setEditForm({ ...editForm, licenciatura: e.target.value });
-                          }
-                        }}
-                      >
-                        <option value="">-- Seleccione --</option>
-                        {nombresCarreras.map(l => <option key={l} value={l}>{l}</option>)}
-                        <option value="OTRA">✏️ Escribir manualmente...</option>
-                      </select>
-                      
-                      {!nombresCarreras.includes(editForm.licenciatura || '') && (editForm.licenciatura || '') !== '' && (
-                        <input
-                          type="text"
-                          className="flex-1 border border-gray-300 rounded-[8px] p-2 outline-none focus:ring-2 focus:ring-[#3b82f6] bg-white"
-                          value={(editForm.licenciatura || '').trim()}
-                          placeholder="Nombre del programa..."
-                          onChange={(e) => setEditForm({ ...editForm, licenciatura: e.target.value || ' ' })}
-                          autoFocus
-                        />
-                      )}
-                    </div>
-                  ) : (
-                    <input
-                      type="text"
-                      className="w-full border border-gray-300 rounded-[8px] p-2 outline-none focus:ring-2 focus:ring-[#3b82f6] bg-white"
-                      value={editForm.licenciatura || ''}
-                      placeholder="Ej. Licenciatura en Derecho..."
-                      onChange={(e) => setEditForm({ ...editForm, licenciatura: e.target.value })}
-                    />
-                  )}
-                </div>
-                <div className="md:col-span-2">
-                  <label className="block text-sm font-medium text-[#45515e] mb-1">Grado y Turno</label>
-                  <input
-                    type="text"
-                    className="w-full border border-gray-300 rounded-[8px] p-2 outline-none focus:ring-2 focus:ring-[#3b82f6] bg-white"
-                    value={editForm.grado_turno || ''}
-                    placeholder="Ej. 6to Cuatrimestre / Sabatino"
-                    onChange={(e) => setEditForm({ ...editForm, grado_turno: e.target.value })}
-                  />
-                  <p className="text-[10px] text-[#8e8e93] dark:text-slate-400 leading-tight mt-1">Si lo borras/dejas en blanco, el plan se sincronizará automáticamente para mostrar el grado y turno que tenga el alumno actualmente en su perfil principal.</p>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-[#45515e] mb-1">Fecha del Plan</label>
-                  <input
-                    type="date"
-                    className="w-full border border-gray-300 rounded-[8px] p-2 outline-none focus:ring-2 focus:ring-[#3b82f6]"
-                    value={toInputDate(editForm.fecha_plan)}
-                    onChange={(e) => setEditForm({ ...editForm, fecha_plan: e.target.value })}
-                  />
-                </div>
-                {editForm.tipo_plan !== 'Titulación' && (
-                  <>
-                    <div>
-                      <label className="block text-sm font-medium text-[#45515e] mb-1">Porcentaje de Beca</label>
-                      {catalogos?.beca_porcentajes?.length ? (
-                        <select
-                          className="w-full border border-gray-300 rounded-[8px] p-2 outline-none focus:ring-2 focus:ring-[#3b82f6] bg-white"
-                          value={editForm.beca_porcentaje || ''}
-                          onChange={(e) => setEditForm({ ...editForm, beca_porcentaje: e.target.value })}
-                        >
-                          {catalogos.beca_porcentajes.map(p => <option key={p} value={p}>{p}</option>)}
-                        </select>
-                      ) : (
-                        <input type="text" className="w-full border border-gray-300 rounded-[8px] p-2 outline-none focus:ring-2 focus:ring-[#3b82f6]"
-                          value={editForm.beca_porcentaje || ''}
-                          onChange={(e) => setEditForm({ ...editForm, beca_porcentaje: e.target.value })} />
-                      )}
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-[#45515e] mb-1">Tipo de Beca</label>
-                      {catalogos?.beca_tipos?.length ? (
-                        <select
-                          className="w-full border border-gray-300 rounded-[8px] p-2 outline-none focus:ring-2 focus:ring-[#3b82f6] bg-white"
-                          value={editForm.beca_tipo || ''}
-                          onChange={(e) => setEditForm({ ...editForm, beca_tipo: e.target.value })}
-                        >
-                          {catalogos.beca_tipos.map(t => <option key={t} value={t}>{t}</option>)}
-                        </select>
-                      ) : (
-                        <input type="text" className="w-full border border-gray-300 rounded-[8px] p-2 outline-none focus:ring-2 focus:ring-[#3b82f6]"
-                          value={editForm.beca_tipo || ''}
-                          onChange={(e) => setEditForm({ ...editForm, beca_tipo: e.target.value })} />
-                      )}
-                    </div>
-                  </>
-                )}
-
-                {['Cuatrimestral', 'Semestral'].includes(editForm.tipo_plan || 'Cuatrimestral') && (
-                  <div className="md:col-span-2 lg:col-span-5 mt-4">
-                    <label className="block text-sm font-medium text-[#45515e] mb-2">Observaciones del Plan</label>
-                    <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
-                      {(catalogos['observacion_plan']?.length > 0 ? catalogos['observacion_plan'] : ['Titulación', 'Constancias de renovación de beca', 'Pago de RVOE', '6 Certificaciones', '4 Diplomados']).map(obs => (
-                        <label key={obs} className="flex items-center gap-2 text-sm text-[#45515e]">
-                          <input 
-                            type="checkbox" 
-                            className="rounded border-gray-300 text-[#1456f0] focus:ring-[#3b82f6]"
-                            checked={(editForm.observaciones || []).includes(obs)}
-                            onChange={(e) => {
-                              const current = editForm.observaciones || [];
-                              setEditForm({
-                                ...editForm,
-                                observaciones: e.target.checked ? [...current, obs] : current.filter(o => o !== obs)
-                              });
-                            }}
-                          />
-                          {obs}
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {editForm.tipo_plan === 'Especialidad Completa' && (
-                <EspecialidadDesgloseTable form={editForm} setForm={setEditForm as any} />
-              )}
-
-              <h4 className="font-bold text-[#222222] dark:text-slate-100 mb-4 border-b dark:border-slate-700 pb-2">Pagos Programados</h4>
-
-              <div className="space-y-4">
-                {Array.from({ length: Math.min(18, customMaxPayments) }, (_, i) => i + 1).map(i => {
-                  return (
-                    <div key={i} className="flex gap-4 items-end bg-[#f2f3f5] dark:bg-[#222a34] p-4 rounded-[8px] border border-[#f2f3f5] dark:border-slate-700">
-                      <div className="w-12 text-center font-bold text-[#8e8e93] pt-2">#{i}</div>
-                      <div className="flex-grow">
-                        <label className="block text-xs font-medium text-[#8e8e93] mb-1">Concepto</label>
-                        <div className="relative">
-                          <button
-                            type="button"
-                            onClick={() => setOpenConceptDropdown(openConceptDropdown === i ? null : i)}
-                            className="w-full border border-gray-300 rounded p-2 text-sm outline-none focus:ring-2 focus:ring-[#3b82f6] bg-white dark:bg-[#111827] dark:border-slate-600 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-[#2b3747] flex justify-between items-center text-left"
-                          >
-                            <span className="truncate pr-2">
-                              {editForm[`concepto_${i}` as keyof PaymentPlan] as string || '-- Seleccionar Concepto --'}
-                            </span>
-                            <ChevronDown size={14} className={`text-gray-500 transition-transform ${openConceptDropdown === i ? 'rotate-180' : ''}`} />
-                          </button>
-                          
-                          {openConceptDropdown === i && (
-                            <div className="absolute top-full left-0 min-w-[280px] w-full mt-1 bg-white dark:bg-[#1c2228] border border-gray-200 dark:border-slate-600 rounded-lg shadow-xl z-[100]">
-                              <div className="p-2 border-b border-gray-100 dark:border-slate-700">
-                                <input
-                                  type="text"
-                                  placeholder="Buscar concepto..."
-                                  autoFocus
-                                  className="w-full text-sm px-2 py-1.5 rounded bg-gray-50 border border-gray-200 outline-none focus:border-blue-500"
-                                  onChange={(e) => {
-                                    const q = e.target.value.toLowerCase();
-                                    const items = document.querySelectorAll(`[data-concept-item="${i}"]`);
-                                    items.forEach((el) => {
-                                      const text = el.getAttribute('data-concept-text') || '';
-                                      (el as HTMLElement).style.display = text.includes(q) ? '' : 'none';
-                                    });
-                                  }}
-                                />
-                              </div>
-                              <div className="max-h-56 overflow-y-auto py-1 custom-scrollbar">
-                                <button
-                                  type="button"
-                                  data-concept-item={i}
-                                  data-concept-text=""
-                                  onClick={() => {
-                                    setEditForm({ ...editForm, [`concepto_${i}`]: '' });
-                                    setOpenConceptDropdown(null);
-                                  }}
-                                  className="w-full text-left px-3 py-2 text-sm text-gray-500 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-[#2b3747]"
-                                >
-                                  -- Seleccionar Concepto --
-                                </button>
-                                {CONCEPTOS_CATALOGO.map(c => {
-                                  const isSelected = editForm[`concepto_${i}` as keyof PaymentPlan] === c;
-                                  return (
-                                    <button
-                                      key={c}
-                                      type="button"
-                                      data-concept-item={i}
-                                      data-concept-text={c.toLowerCase()}
-                                      onClick={() => {
-                                        setEditForm({ ...editForm, [`concepto_${i}`]: c });
-                                        setOpenConceptDropdown(null);
-                                      }}
-                                      className={`w-full text-left px-3 py-2 text-sm flex justify-between items-center hover:bg-blue-50 dark:hover:bg-[#34445a] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-500 transition-colors
-                                        ${isSelected ? 'bg-blue-50 text-blue-700 dark:bg-[#20364e] dark:text-blue-200 font-medium' : 'text-gray-700 dark:text-slate-200'}
-                                      `}
-                                    >
-                                      <span className="truncate">{c}</span>
-                                      {isSelected && <div className="w-1.5 h-1.5 rounded-full bg-blue-600 shrink-0 ml-2" />}
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                      <div className="w-1/4">
-                        <label className="block text-xs font-medium text-[#8e8e93] mb-1">Fecha Límite</label>
-                        <input
-                          type="date"
-                          className="w-full border border-gray-300 rounded p-2 text-sm outline-none focus:ring-2 focus:ring-[#3b82f6]"
-                          value={toInputDate(editForm[`fecha_${i}` as keyof PaymentPlan] as string)}
-                          onChange={(e) => setEditForm({ ...editForm, [`fecha_${i}`]: e.target.value })}
-                        />
-                      </div>
-                      <div className="w-1/4">
-                        <label className="block text-xs font-medium text-[#8e8e93] mb-1">Cantidad ($)</label>
-                        <input
-                          type="number"
-                          className="w-full border border-gray-300 rounded p-2 text-sm outline-none focus:ring-2 focus:ring-[#3b82f6]"
-                          value={editForm[`cantidad_${i}` as keyof PaymentPlan] as number || ''}
-                          onChange={(e) => setEditForm({ ...editForm, [`cantidad_${i}`]: Number(e.target.value) })}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-                
-                {customMaxPayments < 18 && (
-                  <div className="flex justify-center mt-4">
-                    <button
-                      onClick={() => setCustomMaxPayments(prev => Math.min(18, prev + 1))}
-                      className="flex items-center gap-2 px-4 py-2 bg-emerald-50 text-emerald-600 hover:bg-emerald-100 dark:bg-emerald-950 dark:text-emerald-200 dark:hover:bg-emerald-900 rounded-[8px] font-bold text-sm transition-colors border border-emerald-200"
-                    >
-                      <PlusCircle size={16} /> Añadir Pago Extra
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="p-6 bg-[#f2f3f5] dark:bg-[#222a34] border-t border-[#f2f3f5] dark:border-slate-700 flex justify-between items-center gap-3">
-              {canDeletePlan ? (
-                <button
-                  onClick={() => setDeleteConfirmPlanId(editForm.id!)}
-                  className="px-4 py-2 text-red-600 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950 rounded-[8px] font-semibold transition-colors border border-transparent hover:border-red-200 text-sm"
-                >
-                  Eliminar Plan
-                </button>
-              ) : (
-                <div></div>
-              )}
-
-              <div className="flex gap-3">
-                <button
-                  onClick={() => solicitarSalida(() => setIsEditPlanModalOpen(false))}
-                  className="px-4 py-2 text-[#45515e] dark:text-slate-200 hover:bg-gray-200 dark:hover:bg-[#34445a] rounded-[8px] font-medium transition-colors"
-                >
-                  Cancelar
-                </button>
-                <button
-                  onClick={handleSavePlanStructure}
-                  disabled={isSavingPlan}
-                  className="px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-[8px] font-medium transition-colors flex items-center gap-2 disabled:opacity-50"
-                >
-                  {isSavingPlan ? <Loader2 size={18} className="animate-spin" /> : <Save size={18} />}
-                  {isSavingPlan ? 'Procesando...' : 'Guardar Cambios'}
+                <button type="button" disabled={!cicloPropuestoEdicionId || cicloPropuestoEdicionId === selectedPlan.ciclo_id}
+                  onClick={() => solicitarSalida(() => {
+                    setCicloDestinoRevisionId(cicloPropuestoEdicionId);
+                    setIsEditPlanModalOpen(false);
+                    setRevisandoAsociacion(true);
+                  })} className="ui-boton ui-boton-secundario">
+                  Revisar cambio de asociación
                 </button>
               </div>
-            </div>
-          </div>
-        </div>
+              <p className="ui-texto-secundario text-sm">Confirma la asociación en la revisión del ciclo.</p>
+            </section>}
+        </DialogoFormularioPlanPago>
       )}
 
       {/* Delete Plan Confirmation Modal */}
@@ -1828,334 +1308,7 @@ export default function PlanPagos({ initialAlumnoId, initialPlanId, origenComuni
                     } finally { setEliminandoPlan(false); }
         }} />
 
-      {/* New Plan Modal */}
-      {revisandoAsociacion && cicloDestinoRevisionId && selectedPlan.ciclo_id !== cicloDestinoRevisionId &&
-        <RevisarAsociacionPlanPago plan={selectedPlan} ciclos={ciclos} cicloDestinoId={cicloDestinoRevisionId}
-          onClose={() => setRevisandoAsociacion(false)} onApplied={refreshPlans} onViewReceipt={onViewReceipt} />}
-      {isNewPlanModalOpen && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="plan-pago-modal bg-white rounded-[13px] shadow-xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
-            <div className="flex justify-between items-center p-6 border-b border-[#f2f3f5] dark:border-slate-700">
-              <h3 className="text-lg font-bold text-[#222222]">
-                Crear Nuevo Plan de Pagos
-              </h3>
-              <button onClick={() => solicitarSalida(() => setIsNewPlanModalOpen(false))} className="text-[#8e8e93] hover:text-[#45515e] dark:text-slate-400 dark:hover:text-slate-100">
-                <X size={20} />
-              </button>
-            </div>
-
-            <div className="p-6 overflow-y-auto flex-grow space-y-4">
-              <div className="relative" ref={newPlanAlumnoRef}>
-                <label className="block text-sm font-medium text-[#45515e] mb-1">Alumno</label>
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8e8e93]" size={16} />
-                  <input
-                    type="text"
-                    className="w-full border border-gray-300 rounded-[8px] pl-10 pr-10 py-2 outline-none focus:ring-2 focus:ring-[#3b82f6] bg-white text-sm font-semibold"
-                    placeholder="Buscar alumno para nuevo plan..."
-                    value={newPlanSearchTerm}
-                    onChange={(e) => {
-                      setNewPlanSearchTerm(e.target.value);
-                      setShowNewAlumnoSuggestions(true);
-                      setNewPlanForm(prev => ({ ...prev, alumno_id: '' }));
-                    }}
-                    onFocus={() => setShowNewAlumnoSuggestions(true)}
-                  />
-                  {newPlanSearchTerm && (
-                    <button
-                      onClick={() => { setNewPlanSearchTerm(''); setShowNewAlumnoSuggestions(true); }}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[#8e8e93] hover:text-[#45515e] dark:text-slate-400 dark:hover:text-slate-100"
-                    >
-                      <X size={14} />
-                    </button>
-                  )}
-                </div>
-
-                {showNewAlumnoSuggestions && newPlanSearchTerm && (
-                  <div className="absolute top-full left-0 w-full bg-white dark:bg-[#1c2228] border border-[#e5e7eb] dark:border-slate-600 rounded-[8px] shadow-xl mt-1 z-[60] max-h-60 overflow-y-auto">
-                    {filteredNewAlumnoSuggestions.length > 0 ? (
-                      filteredNewAlumnoSuggestions.map(alumno => (
-                        <button
-                          key={alumno.id}
-                          className="w-full text-left px-4 py-3 hover:bg-[rgba(0,0,0,0.03)] dark:hover:bg-[#2b3747] focus-visible:bg-blue-50 dark:focus-visible:bg-[#2b3747] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-500 border-b border-gray-50 dark:border-slate-700 last:border-none transition-colors"
-                          onClick={() => void seleccionarAlumnoNuevoPlan(alumno)}
-                        >
-                          <p className="font-bold text-[#222222] dark:text-slate-100 text-sm">{toTitleCase(alumno.nombre_completo)}</p>
-                          <p className="text-xs text-[#8e8e93] dark:text-slate-400">{toTitleCase(alumno.licenciatura)} · {formatGrado(alumno.grado_actual)} {alumno.turno}</p>
-                        </button>
-                      ))
-                    ) : (
-                      <div className="p-4 text-center text-sm text-[#8e8e93]">
-                        No se encontraron alumnos disponibles
-                      </div>
-                    )}
-                  </div>
-                )}
-                {availableAlumnos.length === 0 && (
-                  <p className="text-xs text-amber-600 mt-1">Todos los alumnos registrados ya tienen un plan en este ciclo.</p>
-                )}
-              </div>
-
-              <SelectorCicloPlanPago ciclos={ciclos} cicloId={newPlanForm.ciclo_id || ''}
-                tipoPlan={newPlanForm.tipo_plan || 'Cuatrimestral'} nombrePeriodo={activeCiclo?.nombre || ''}
-                periodicidadAcademica={planAcademicoNuevo && planAcademicoNuevo.alumnoId === newPlanForm.alumno_id ? planAcademicoNuevo.periodo : undefined}
-                onChange={id => { cicloManualRef.current = true; setCicloElegidoManualmente(true); setCicloAltaId(id); setNewPlanForm(prev => ({ ...prev, ciclo_id: id })); }} />
-
-              {plantillas.filter(p => p.activo).length > 0 && (
-                <div>
-                  <label className="block text-sm font-medium text-[#45515e] mb-1">Usar Plantilla de Plan</label>
-                  <select
-                    className="w-full border border-gray-300 rounded-[8px] p-2 outline-none focus:ring-2 focus:ring-[#3b82f6] bg-white"
-                    value={selectedTemplateId}
-                    onChange={(e) => applyTemplate(e.target.value)}
-                  >
-                    <option value="">-- Sin Plantilla (Manual) --</option>
-                    {plantillas.filter(p => p.activo && (!p.ciclo_id || p.ciclo_id === newPlanForm.ciclo_id)).map(p => (
-                      <option key={p.id} value={p.id}>{p.nombre}</option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
-              <div className="grid grid-cols-2 gap-4 mt-4">
-                <div>
-                  <label className="block text-sm font-medium text-[#45515e] mb-1">Tipo de Plan</label>
-                  <select
-                    className="w-full border border-gray-300 rounded-[8px] p-2 outline-none focus:ring-2 focus:ring-[#3b82f6] bg-white"
-                    value={newPlanForm.tipo_plan || 'Cuatrimestral'}
-                    onChange={(e) => {
-                      const tipo = e.target.value as PaymentPlan['tipo_plan'];
-                      const sugerido = resolverCicloPlanPagoImportado(ciclos, ciclos.find(ciclo => ciclo.id === newPlanForm.ciclo_id)?.nombre || activeCiclo?.nombre || '', tipo);
-                      setNewPlanForm(prev => ({ ...prev, tipo_plan: tipo,
-                        ciclo_id: cicloElegidoManualmente ? prev.ciclo_id : sugerido?.id || '' }));
-                    }}
-                  >
-                    <option value="Cuatrimestral">Cuatrimestral (Hasta 7 pagos)</option>
-                    <option value="Semestral">Semestral (Hasta 9 pagos)</option>
-                    <option value="Titulación">Titulación (Hasta 18 pagos)</option>
-                    <option value="Especialidad Completa">Especialidad Completa (Hasta 18 pagos)</option>
-                    <option value="Especialidad Cuatrimestral">Especialidad Cuatrimestral (Hasta 18 pagos)</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-[#45515e] mb-1">Programa / Licenciatura</label>
-                  {nombresCarreras?.length ? (
-                    <div className="flex flex-col sm:flex-row gap-2">
-                      <select
-                        className="flex-1 border border-gray-300 rounded-[8px] p-2 outline-none focus:ring-2 focus:ring-[#3b82f6] bg-white"
-                        value={nombresCarreras.includes(newPlanForm.licenciatura || '') ? newPlanForm.licenciatura || '' : ((newPlanForm.licenciatura || '') !== '' ? 'OTRA' : '')}
-                        onChange={(e) => {
-                          if (e.target.value === 'OTRA') {
-                            setNewPlanForm({ ...newPlanForm, licenciatura: ' ' }); // Espacio en blanco para activar el input
-                          } else {
-                            setNewPlanForm({ ...newPlanForm, licenciatura: e.target.value });
-                          }
-                        }}
-                      >
-                        <option value="">-- Seleccione --</option>
-                        {nombresCarreras.map(l => <option key={l} value={l}>{l}</option>)}
-                        <option value="OTRA">✏️ Escribir manualmente...</option>
-                      </select>
-                      
-                      {!nombresCarreras.includes(newPlanForm.licenciatura || '') && (newPlanForm.licenciatura || '') !== '' && (
-                        <input
-                          type="text"
-                          className="flex-1 border border-gray-300 rounded-[8px] p-2 outline-none focus:ring-2 focus:ring-[#3b82f6] bg-white"
-                          value={(newPlanForm.licenciatura || '').trim()}
-                          placeholder="Nombre del programa..."
-                          onChange={(e) => setNewPlanForm({ ...newPlanForm, licenciatura: e.target.value || ' ' })}
-                          autoFocus
-                        />
-                      )}
-                    </div>
-                  ) : (
-                    <input
-                      type="text"
-                      className="w-full border border-gray-300 rounded-[8px] p-2 outline-none focus:ring-2 focus:ring-[#3b82f6] bg-white"
-                      value={newPlanForm.licenciatura || ''}
-                      placeholder="Ej. Licenciatura en Derecho..."
-                      onChange={(e) => setNewPlanForm({ ...newPlanForm, licenciatura: e.target.value })}
-                    />
-                  )}
-                </div>
-              </div>
-
-                {newPlanForm.tipo_plan !== 'Titulación' && (
-                  <div className="grid grid-cols-2 gap-4 mt-4">
-                    <div>
-                      <label className="block text-sm font-medium text-[#45515e] mb-1">Porcentaje de Beca</label>
-                      {catalogos?.beca_porcentajes?.length ? (
-                        <select
-                          className="w-full border border-gray-300 rounded-[8px] p-2 outline-none focus:ring-2 focus:ring-[#3b82f6] bg-white"
-                          value={newPlanForm.beca_porcentaje || '0%'}
-                          onChange={(e) => setNewPlanForm({ ...newPlanForm, beca_porcentaje: e.target.value })}
-                        >
-                          {catalogos.beca_porcentajes.map(p => <option key={p} value={p}>{p}</option>)}
-                        </select>
-                      ) : (
-                        <input type="text" className="w-full border border-gray-300 rounded-[8px] p-2 outline-none focus:ring-2 focus:ring-[#3b82f6]"
-                          value={newPlanForm.beca_porcentaje || ''} placeholder="Ej. 0%"
-                          onChange={(e) => setNewPlanForm({ ...newPlanForm, beca_porcentaje: e.target.value })} />
-                      )}
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-[#45515e] mb-1">Tipo de Beca</label>
-                      {catalogos?.beca_tipos?.length ? (
-                        <select
-                          className="w-full border border-gray-300 rounded-[8px] p-2 outline-none focus:ring-2 focus:ring-[#3b82f6] bg-white"
-                          value={newPlanForm.beca_tipo || 'NINGUNA'}
-                          onChange={(e) => setNewPlanForm({ ...newPlanForm, beca_tipo: e.target.value })}
-                        >
-                          {catalogos.beca_tipos.map(t => <option key={t} value={t}>{t}</option>)}
-                        </select>
-                      ) : (
-                        <input type="text" className="w-full border border-gray-300 rounded-[8px] p-2 outline-none focus:ring-2 focus:ring-[#3b82f6]"
-                          value={newPlanForm.beca_tipo || ''} placeholder="Ej. NINGUNA"
-                          onChange={(e) => setNewPlanForm({ ...newPlanForm, beca_tipo: e.target.value })} />
-                      )}
-                    </div>
-                  </div>
-                )}
-                
-                {newPlanForm.tipo_plan === 'Especialidad Completa' && (
-                  <EspecialidadDesgloseTable form={newPlanForm} setForm={setNewPlanForm as any} isEditing={false} />
-                )}
-            </div>
-
-            <div className="p-6 bg-[#f2f3f5] dark:bg-[#222a34] border-t border-[#f2f3f5] dark:border-slate-700 flex justify-end gap-3">
-              <button
-                onClick={() => solicitarSalida(() => setIsNewPlanModalOpen(false))}
-                className="px-4 py-2 text-[#45515e] dark:text-slate-200 hover:bg-gray-200 dark:hover:bg-[#34445a] rounded-[8px] font-medium transition-colors"
-              >
-                Cancelar
-              </button>
-              <button
-                onClick={async () => {
-                  if (!newPlanForm.alumno_id) {
-                    showAlert('Error', 'Por favor selecciona un alumno');
-                    return;
-                  }
-                  const cicloElegido = cicloParaAlta(newPlanForm.tipo_plan, newPlanForm.ciclo_id);
-                  try {
-                    await validarAltaAcademica(newPlanForm.alumno_id, cicloElegido, newPlanForm.tipo_plan || 'Cuatrimestral');
-                  } catch (error) { toast.error(error instanceof Error ? error.message : 'No se pudo validar el plan académico.'); return; }
-                  const newPlan: PaymentPlan = {
-                    id: crypto.randomUUID(),
-                    alumno_id: newPlanForm.alumno_id,
-                    ciclo_id: cicloElegido!.id,
-                    nombre_alumno: newPlanForm.nombre_alumno || '',
-                    no_plan_pagos: generateFolioForPlan(newPlanForm.alumno_id, newPlanForm.tipo_plan || 'Cuatrimestral', cicloElegido!.nombre, plans),
-                    fecha_plan: new Date().toLocaleDateString('es-MX'),
-                    beca_porcentaje: newPlanForm.beca_porcentaje || '0%',
-                    beca_tipo: newPlanForm.beca_tipo || 'NINGUNA',
-                    ciclo_escolar: cicloElegido!.nombre,
-                    tipo_plan: newPlanForm.tipo_plan || 'Cuatrimestral',
-                    licenciatura: newPlanForm.licenciatura || '',
-                    grado_turno: newPlanForm.grado_turno || '',
-                    concepto_1: newPlanForm.concepto_1, fecha_1: newPlanForm.fecha_1, cantidad_1: newPlanForm.cantidad_1,
-                    concepto_2: newPlanForm.concepto_2, fecha_2: newPlanForm.fecha_2, cantidad_2: newPlanForm.cantidad_2,
-                    concepto_3: newPlanForm.concepto_3, fecha_3: newPlanForm.fecha_3, cantidad_3: newPlanForm.cantidad_3,
-                    concepto_4: newPlanForm.concepto_4, fecha_4: newPlanForm.fecha_4, cantidad_4: newPlanForm.cantidad_4,
-                    concepto_5: newPlanForm.concepto_5, fecha_5: newPlanForm.fecha_5, cantidad_5: newPlanForm.cantidad_5,
-                    concepto_6: newPlanForm.concepto_6, fecha_6: newPlanForm.fecha_6, cantidad_6: newPlanForm.cantidad_6,
-                    concepto_7: newPlanForm.concepto_7, fecha_7: newPlanForm.fecha_7, cantidad_7: newPlanForm.cantidad_7,
-                    concepto_8: newPlanForm.concepto_8, fecha_8: newPlanForm.fecha_8, cantidad_8: newPlanForm.cantidad_8,
-                    concepto_9: newPlanForm.concepto_9, fecha_9: newPlanForm.fecha_9, cantidad_9: newPlanForm.cantidad_9,
-                    concepto_10: newPlanForm.concepto_10, fecha_10: newPlanForm.fecha_10, cantidad_10: newPlanForm.cantidad_10,
-                    concepto_11: newPlanForm.concepto_11, fecha_11: newPlanForm.fecha_11, cantidad_11: newPlanForm.cantidad_11,
-                    concepto_12: newPlanForm.concepto_12, fecha_12: newPlanForm.fecha_12, cantidad_12: newPlanForm.cantidad_12,
-                    concepto_13: newPlanForm.concepto_13, fecha_13: newPlanForm.fecha_13, cantidad_13: newPlanForm.cantidad_13,
-                    concepto_14: newPlanForm.concepto_14, fecha_14: newPlanForm.fecha_14, cantidad_14: newPlanForm.cantidad_14,
-                    concepto_15: newPlanForm.concepto_15, fecha_15: newPlanForm.fecha_15, cantidad_15: newPlanForm.cantidad_15,
-                  };
-                  if (!await onSavePlan(newPlan)) return;
-                  setPostCreatePrompt(newPlan);
-                  setIsNewPlanModalOpen(false);
-                  setNewPlanSearchTerm('');
-                  setNewPlanForm({
-                    tipo_plan: 'Cuatrimestral',
-                    beca_porcentaje: '0%',
-                    beca_tipo: 'NINGUNA',
-                    fecha_plan: new Date().toLocaleDateString('es-MX')
-                  });
-                  setSelectedTemplateId('');
-                  cicloManualRef.current = false;
-                  setCicloElegidoManualmente(false);
-                }}
-                disabled={!newPlanForm.alumno_id}
-                className="px-6 py-2 bg-[#1456f0] hover:bg-[#1d4ed8] text-white rounded-[8px] font-medium transition-colors flex items-center gap-2 disabled:opacity-50"
-              >
-                <Save size={18} /> Crear Plan
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Modal */}
-      {modalState.isOpen && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-[13px] shadow-xl w-full max-w-md overflow-hidden flex flex-col">
-            <div className="p-6">
-              <h3 className="text-lg font-bold text-[#222222] mb-2">{modalState.title}</h3>
-              <p className="text-[#45515e]">{modalState.message}</p>
-            </div>
-            <div className="p-4 bg-[#f2f3f5] dark:bg-[#222a34] border-t border-[#f2f3f5] dark:border-slate-700 flex justify-end">
-              <button
-                onClick={() => setModalState({ ...modalState, isOpen: false })}
-                className="px-6 py-2 bg-[#1456f0] hover:bg-[#1d4ed8] text-white rounded-[8px] font-medium transition-colors"
-              >
-                Aceptar
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Post-Create Prompt Modal */}
-      {postCreatePrompt && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[60] p-4 backdrop-blur-sm">
-          <div className="bg-white rounded-[13px] shadow-[var(--shadow-brand)] w-full max-w-md overflow-hidden flex flex-col animate-in fade-in zoom-in-95">
-            <div className="p-6">
-              <div className="w-12 h-12 rounded-full bg-emerald-100 flex items-center justify-center mb-4">
-                <Save className="text-emerald-600" size={24} />
-              </div>
-              <h3 className="text-xl font-bold text-[#222222] mb-2">¡Plan Creado Exitosamente!</h3>
-              <p className="text-[#45515e] mb-4">
-                La carátula del plan ha sido guardada. Sin embargo, antes de imprimirlo o cobrarlo, es <b>altamente recomendable configurar las fechas de vencimiento y montos</b> de los pagos programados.
-              </p>
-            </div>
-            <div className="p-4 bg-[#f2f3f5] dark:bg-[#222a34] border-t border-[#f2f3f5] dark:border-slate-700 flex gap-3 justify-end">
-              <button
-                onClick={() => {
-                  setSelectedPlanId(postCreatePrompt.id);
-                  setPostCreatePrompt(null);
-                }}
-                className="px-4 py-2 border border-gray-300 hover:bg-gray-100 text-[#45515e] rounded-[8px] font-medium transition-colors"
-              >
-                Hacerlo Más Tarde
-              </button>
-              <button
-                onClick={() => {
-                  setSelectedPlanId(postCreatePrompt.id);
-                  setEditForm({ ...postCreatePrompt });
-                  
-                  // Initialize customMaxPayments so the correct number of rows is rendered
-                  const planType = postCreatePrompt.tipo_plan || 'Cuatrimestral';
-                  const baseLength = planType === 'Titulación' || planType.includes('Especialidad') ? 18 : planType === 'Semestral' ? 9 : 7;
-                  setCustomMaxPayments(baseLength);
-                  
-                  setIsEditPlanModalOpen(true);
-                  setPostCreatePrompt(null);
-                }}
-                className="px-4 py-2 bg-[#1456f0] hover:bg-[#1d4ed8] text-white rounded-[8px] font-medium transition-colors border border-transparent shadow-[var(--shadow-subtle)]"
-              >
-                Editar Plan Ahora
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {dialogoAlta}
 
       {/* --- HIDDEN COTIZACIÓN PARA IMPRESIÓN PDF --- */}
       <div className="fixed top-[-10000px] left-[-10000px]">

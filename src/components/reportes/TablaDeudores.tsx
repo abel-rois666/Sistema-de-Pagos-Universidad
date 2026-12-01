@@ -15,13 +15,13 @@ export default function TablaDeudores({paginatedDebtors,sortConfig,requestSort,f
   if(!paginatedDebtors.length)return <div className="cf-vacio cf-deudores-vacio">                      <div className="flex flex-col items-center justify-center">
                         {searchTerm || hasActiveFilters ? (
                           <>
-                            <div className="bg-gray-100 dark:bg-gray-700 text-[#8e8e93] w-16 h-16 rounded-full flex items-center justify-center mb-4">
+                            <div className="bg-gray-100 dark:bg-gray-700 ui-texto-tenue w-16 h-16 rounded-full flex items-center justify-center mb-4">
                               <Search size={32} />
                             </div>
                             <h3 className="text-lg font-bold text-[#222222] dark:text-gray-100 mb-1">Sin resultados</h3>
-                            <p className="text-[#8e8e93] dark:text-[#8e8e93]">No se encontraron deudores con los filtros actuales.</p>
+                            <p className="ui-texto-tenue">No se encontraron deudores con los filtros actuales.</p>
                             {hasActiveFilters && (
-                              <button onClick={clearAllFilters} className="mt-4 flex items-center gap-2 text-sm font-semibold text-[#1456f0] dark:text-indigo-400 hover:underline">
+                              <button onClick={clearAllFilters} className="ui-boton ui-boton-discreto mt-4">
                                 <X size={14} /> Limpiar filtros
                               </button>
                             )}
@@ -35,7 +35,7 @@ export default function TablaDeudores({paginatedDebtors,sortConfig,requestSort,f
                               </div>
                             </div>
                             <h3 className="text-xl font-bold text-[#222222] dark:text-gray-100 mb-2">Sin adeudos vencidos</h3>
-                            <p className="text-[#8e8e93] dark:text-[#8e8e93] mb-6">No se identificaron pagos vencidos en este ciclo. Puede haber importes aún en plazo o fechas por revisar.</p>
+                            <p className="ui-texto-tenue mb-6">No se identificaron pagos vencidos en este ciclo. Puede haber importes aún en plazo o fechas por revisar.</p>
                             <button
                               onClick={onBack}
                               className="bg-[#1c2228] dark:bg-gray-700 hover:bg-gray-900 dark:hover:bg-gray-600 text-white px-6 py-2 rounded-[8px] font-medium transition-colors flex items-center gap-2"

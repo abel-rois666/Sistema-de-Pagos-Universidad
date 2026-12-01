@@ -227,6 +227,11 @@ test('genera un PDF con detalles y un ciclo sin planes', () => {
   assert.equal(new TextDecoder().decode(bytes.slice(0, 8)).startsWith('%PDF-'), true);
   assert.ok(bytes.length > 3000);
   assert.ok(pdf.getNumberOfPages() > 1);
+  const contenido = pdf.output();
+  assert.equal(contenido.match(/\(Cobertura de planes de pago\) Tj/g)?.length, pdf.getNumberOfPages());
+  assert.match(contenido, /Ciclo consultado: Todos/);
+  assert.match(contenido, /Contin.a:/);
+  assert.ok(contenido.includes(`${pdf.getNumberOfPages()} de ${pdf.getNumberOfPages()}`));
   const selectedColumns = createPlanCoveragePdf(report, { ciclo: 'Todos', licenciatura: 'Todas', busqueda: '', observaciones: 'Inglés' }, ['alumnoNombre', 'integral', 'observaciones']);
   assert.ok(new Uint8Array(selectedColumns.output('arraybuffer')).length > 1000);
 });

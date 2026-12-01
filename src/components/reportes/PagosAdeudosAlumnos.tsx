@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, RotateCcw, FileText, Filter } from 'lucide-react';
+import Buscador from '../ui/Buscador';
 import { useAppStore } from '../../store/useAppStore';
 import { useCicloModulo } from '../../hooks/useCicloModulo';
 import { filtrarPadron, filtrosPadronVacios, type FiltrosPadron } from '../../utils/consultaAlumnos';
@@ -34,7 +35,7 @@ export default function PagosAdeudosAlumnos() {
   const volver=()=>navigate(origen?.desdeAlumnos?'/alumnos':'/');
   const controlesPadron=<div className="reporte-consulta">
       <SelectorCicloModulo ciclos={ciclos} cicloId={cicloId} onChange={setCicloId} label="Ciclo del reporte" ayuda="Los importes se consultan por el ID exacto. Semestral y Cuatrimestral pueden compartir nombre, pero son ciclos distintos." className="max-w-sm"/>
-      <label className="reporte-busqueda"><span>Buscar alumno</span><input value={filtros.busqueda} onChange={e=>setFiltros(f=>({...f,busqueda:e.target.value}))} placeholder="Nombre, matrícula o programa…"/></label>
+      <Buscador className="reporte-busqueda" etiqueta="Buscar alumno" placeholder="Nombre, matrícula o programa…" valor={filtros.busqueda} onChange={busqueda=>setFiltros(f=>({...f,busqueda}))}/>
       <details className="cf-filtros-padron"><summary><Filter size={15}/>Filtros de alumnos{[filtros.licenciaturas,filtros.grados,filtros.turnos,filtros.estatus].some(v=>v.length>0)&&<span className="cf-contador">{[filtros.licenciaturas,filtros.grados,filtros.turnos,filtros.estatus].filter(v=>v.length>0).length}</span>}</summary><div className="reporte-filtros">
         <MultiSelectFilter label="Programa" options={opciones('licenciatura')} selected={filtros.licenciaturas} onChange={v=>setFiltros(f=>({...f,licenciaturas:v}))}/>
         <MultiSelectFilter label="Grado" options={Array.from(new Set(alumnos.map(a=>gradoCanonico(a.grado_actual)))).sort(compararGrados)} selected={filtros.grados} formatLabel={formatGrado} onChange={v=>setFiltros(f=>({...f,grados:v}))}/>
@@ -42,10 +43,10 @@ export default function PagosAdeudosAlumnos() {
         <MultiSelectFilter label="Estatus" options={opciones('estatus')} selected={filtros.estatus} onChange={v=>setFiltros(f=>({...f,estatus:v}))}/>
         <button type="button" onClick={()=>setFiltros(filtrosPadronVacios())}><RotateCcw size={14}/>Limpiar filtros</button>
       </div></details>
-      {origen?.desdeAlumnos&&<p>Se recibieron los filtros de Gestión de Alumnos. Puedes ajustarlos aquí sin cambiar el padrón de origen.</p>}
+      {origen?.desdeAlumnos&&<p>Se recibieron los filtros de Gestión de alumnos. Puedes ajustarlos aquí sin cambiar el padrón de origen.</p>}
     </div>;
   return <section className="pagos-adeudos-alumnos consulta-financiera paleta-dashboard">
-    <button type="button" className="reporte-volver" onClick={volver}><ArrowLeft size={17}/>{origen?.desdeAlumnos?'Volver a Gestión de Alumnos':'Volver a Consultas y Reportes'}</button>
+    <button type="button" className="reporte-volver" onClick={volver}><ArrowLeft size={17}/>{origen?.desdeAlumnos?'Volver a Gestión de alumnos':'Volver a Consultas y reportes'}</button>
 
     {ciclos.some(c=>c.id===cicloId)?<ModalReporteAlumnos key={cicloId} integrado controlesPadron={controlesPadron} alumnos={poblacion} padronCompleto={alumnos} activeCyclePlans={planes} cicloNombre={formatCicloEscolar(ciclos.find(c=>c.id===cicloId)!)} onClose={volver}/>:<section className="cf-panel"><CabeceraConsultaFinanciera titulo="Pagos y adeudos por alumno" descripcion="Elige un ciclo para consultar los saldos." icono={<FileText size={23}/>}>{controlesPadron}<p role="status" className="cf-nota">Selecciona el ciclo del reporte.</p></CabeceraConsultaFinanciera></section>}
   </section>;
