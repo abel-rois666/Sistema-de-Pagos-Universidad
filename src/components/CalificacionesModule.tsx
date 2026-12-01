@@ -30,8 +30,8 @@ export default function CalificacionesModule() {
               <BookOpen size={20} />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-gray-900 dark:text-white font-display">
-                Captura de Calificaciones
+              <h1 className="ui-titulo text-gray-900 dark:text-white">
+                Calificaciones
               </h1>
               <p className="text-sm text-gray-500 dark:text-gray-400">
                 {activeCiclo?.nombre || 'Ciclo no seleccionado'}

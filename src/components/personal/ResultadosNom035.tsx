@@ -1,9 +1,17 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { ChevronUp, ChevronDown, Trash2 } from 'lucide-react';
 import { toTitleCase } from '../../utils';
 
+function EtiquetaRiesgo({ nivel = '' }: { nivel?: string }) {
+  const valor = nivel.toLocaleLowerCase('es-MX');
+  const tono = ['alto', 'muy alto', 'requiere valoración clínica'].includes(valor)
+    ? 'error' : valor === 'medio' ? 'aviso' : ['bajo', 'nulo', 'no requiere valoración clínica'].includes(valor) ? 'exito' : 'info';
+  return <span className={`ui-estado-${tono} inline-flex max-w-full rounded-md px-2 py-1 text-xs font-semibold leading-snug`}>{nivel || 'Sin nivel registrado'}</span>;
+}
+
 /** Consulta NOM-035 existente; no altera los baremos ni la población evaluada. */
 export default function ResultadosNom035({ evaluaciones, isAdmin, handleDeleteEvaluacion }: { evaluaciones: any[]; isAdmin: boolean; handleDeleteEvaluacion: (id: string) => void }) {
+  const resultadosId = useId();
   // Agrupación de evaluaciones por empleado
   const evaluacionesPorEmpleado = React.useMemo(() => {
     const map = new Map<string, {
@@ -42,14 +50,14 @@ export default function ResultadosNom035({ evaluaciones, isAdmin, handleDeleteEv
   return (
                 <div className="flex flex-col h-full">
                   <div className="p-6 border-b border-gray-100 dark:border-[rgba(255,255,255,0.06)]">
-                    <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">Evaluaciones Recibidas ({evaluaciones.length})</h2>
+                    <h2 className="ui-seccion mb-2">Evaluaciones recibidas ({evaluaciones.length})</h2>
                     <p className="text-sm text-gray-600 dark:text-gray-400">
                       Baremo Guía II (16-50 empleados): Nulo &lt;20 | Bajo &lt;45 | Medio &lt;70 | Alto &lt;90 | Muy Alto &ge;90
                     </p>
                   </div>
 
-                  <div className="flex-1 overflow-auto custom-scrollbar p-6">
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  <div className="flex-1 overflow-auto custom-scrollbar p-3 sm:p-6">
+                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                       {evaluacionesPorEmpleado.map(grupo => {
                         const isExpanded = !!expandedCards[grupo.empleado_id];
                         const hasGuiaI = grupo.evaluaciones_guia_1.length > 0;
@@ -66,30 +74,31 @@ export default function ResultadosNom035({ evaluaciones, isAdmin, handleDeleteEv
                         const selectedEval = evalsInTab.find(e => e.id === selectedEvalId) || evalsInTab[0];
 
                         return (
-                          <div key={grupo.empleado_id} className={`p-5 rounded-2xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#1c2228] shadow-md transition-all duration-300`}>
+                          <div key={grupo.empleado_id} className={`min-w-0 p-3 rounded-xl border border-[var(--ui-borde)] bg-[var(--ui-superficie)] sm:p-4`}>
                             {/* Header: Colapsable */}
-                            <div
-                              className="flex justify-between items-center cursor-pointer group"
-                              role="button" tabIndex={0} aria-expanded={isExpanded}
-                              onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpandedCards(prev => ({ ...prev, [grupo.empleado_id]: !prev[grupo.empleado_id] })); } }}
+                            <button type="button"
+                              className="ui-boton ui-boton-discreto w-full justify-between text-left group"
+                              aria-expanded={isExpanded} aria-controls={`${resultadosId}-${grupo.empleado_id}`}
+
                               onClick={() => setExpandedCards(prev => ({ ...prev, [grupo.empleado_id]: !prev[grupo.empleado_id] }))}
                             >
-                              <div>
-                                <h3 className="font-semibold text-gray-900 dark:text-white mb-0.5 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                              <span className="min-w-0" >
+                                <span className="block font-semibold text-[var(--ui-texto)] mb-0.5 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
                                   {toTitleCase(`${grupo.empleado.apellido_paterno} ${grupo.empleado.apellido_materno || ''} ${grupo.empleado.nombres}`)}
-                                </h3>
-                                <p className="text-sm text-gray-500 flex gap-2">
+                                </span>
+                                <span className="ui-texto-secundario flex flex-wrap gap-x-2 text-sm font-normal">
                                   <span>{toTitleCase(grupo.empleado.departamento) || 'Sin Depto'}</span>
                                   <span className="text-gray-300 dark:text-gray-600">•</span>
                                   <span>{toTitleCase(grupo.empleado.puesto) || 'Sin Puesto'}</span>
-                                </p>
-                              </div>
-                              <div className="text-gray-400">
+                                </span>
+                              </span>
+                              <span className="ui-texto-secundario shrink-0" aria-hidden="true">
                                 {isExpanded ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
-                              </div>
-                            </div>
+                              </span>
+                            </button>
 
                             {/* Contenido Expandido */}
+                            <div id={`${resultadosId}-${grupo.empleado_id}`} hidden={!isExpanded}>
                             {isExpanded && (
                               <div className="mt-5 pt-5 border-t border-gray-100 dark:border-gray-800 animate-in slide-in-from-top-2 fade-in duration-200">
 
@@ -97,6 +106,7 @@ export default function ResultadosNom035({ evaluaciones, isAdmin, handleDeleteEv
                                 <div className="flex gap-2 mb-4">
                                   {hasGuiaII && (
                                     <button
+                                      type="button" aria-pressed={currentTab === 'GUIA_II'}
                                       onClick={() => setSelectedTabs({ ...selectedTabs, [grupo.empleado_id]: 'GUIA_II' })}
                                       className={`flex-1 py-2 text-sm font-medium rounded-lg transition-colors ${currentTab === 'GUIA_II' ? 'bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-400' : 'bg-gray-50 text-gray-600 hover:bg-gray-100 dark:bg-gray-800 dark:text-gray-400'}`}
                                     >
@@ -105,6 +115,7 @@ export default function ResultadosNom035({ evaluaciones, isAdmin, handleDeleteEv
                                   )}
                                   {hasGuiaI && (
                                     <button
+                                      type="button" aria-pressed={currentTab === 'GUIA_I'}
                                       onClick={() => setSelectedTabs({ ...selectedTabs, [grupo.empleado_id]: 'GUIA_I' })}
                                       className={`flex-1 py-2 text-sm font-medium rounded-lg transition-colors ${currentTab === 'GUIA_I' ? 'bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-400' : 'bg-gray-50 text-gray-600 hover:bg-gray-100 dark:bg-gray-800 dark:text-gray-400'}`}
                                     >
@@ -120,7 +131,7 @@ export default function ResultadosNom035({ evaluaciones, isAdmin, handleDeleteEv
                                     <div className="flex gap-2">
                                       <select
                                         aria-label="Fecha de aplicación de la evaluación"
-                                        className="w-full p-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-gray-50 dark:bg-gray-800 dark:text-gray-200 outline-none"
+                                        className="ui-campo w-full"
                                         value={selectedEval?.id || ''}
                                         onChange={(e) => setSelectedDates({ ...selectedDates, [`${grupo.empleado_id}_${currentTab}`]: e.target.value })}
                                       >
@@ -149,49 +160,41 @@ export default function ResultadosNom035({ evaluaciones, isAdmin, handleDeleteEv
                                     {currentTab === 'GUIA_I' ? (
                                       <div className="flex justify-between items-center">
                                         <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Resultado Guía I:</p>
-                                        <span className={`font-semibold px-3 py-1 rounded-full text-sm ${
-                                          selectedEval.nivel_riesgo === 'Requiere Valoración Clínica' ? 'bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-400' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400'
-                                        }`}>{selectedEval.nivel_riesgo}</span>
+                                        <EtiquetaRiesgo nivel={selectedEval.nivel_riesgo} />
                                       </div>
                                     ) : (
                                       <>
                                         <div className="flex justify-between items-center mb-4 border-b border-gray-200 dark:border-gray-700 pb-3">
                                           <div>
-                                            <p className="text-xs text-gray-500 uppercase tracking-wider font-medium">Calificación Final</p>
+                                            <p className="text-xs ui-texto-secundario font-medium">Calificación final</p>
                                             <p className="text-2xl font-bold font-display text-gray-900 dark:text-white">{selectedEval.calificacion_final}</p>
                                           </div>
                                           <div className="text-right">
-                                            <p className="text-xs text-gray-500 uppercase tracking-wider font-medium">Riesgo Global</p>
-                                            <p className={`font-semibold ${
-                                              selectedEval.nivel_riesgo === 'Alto' || selectedEval.nivel_riesgo === 'Muy alto' ? 'text-red-600 dark:text-red-400' :
-                                              selectedEval.nivel_riesgo === 'Medio' ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'
-                                            }`}>{selectedEval.nivel_riesgo}</p>
+                                            <p className="text-xs ui-texto-secundario font-medium">Riesgo global</p>
+                                            <EtiquetaRiesgo nivel={selectedEval.nivel_riesgo} />
                                           </div>
                                         </div>
 
                                         {/* Desglose Jerárquico: Categorías y sus Dominios */}
                                         {selectedEval.calificacion_desglose?.categorias && (
                                           <div className="space-y-4">
-                                            <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Desglose por Áreas</h4>
+                                            <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Desglose por áreas</h4>
 
                                             {selectedEval.calificacion_desglose.categorias.map((cat: any, idx: number) => {
                                               // Buscar dominios que pertenecen a esta categoría
                                               const dominiosCat = selectedEval.calificacion_desglose?.dominios?.filter((d: any) => d.categoria === cat.nombre) || [];
 
-                                              let catBgClass = 'bg-emerald-100/50 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300';
-                                              if (cat.nivel_riesgo === 'Alto' || cat.nivel_riesgo === 'Muy alto') catBgClass = 'bg-red-100/50 text-red-700 dark:bg-red-500/20 dark:text-red-300';
-                                              else if (cat.nivel_riesgo === 'Medio') catBgClass = 'bg-amber-100/50 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300';
+
+
 
                                               return (
                                                 <div key={idx} className="bg-white dark:bg-gray-900 border border-gray-200 shadow-sm dark:border-gray-700 rounded-xl overflow-hidden">
                                                   {/* Fila Categoría */}
-                                                  <div className="flex justify-between items-center p-3 sm:p-4 bg-gray-50/50 dark:bg-gray-800/30 gap-3">
+                                                  <div className="flex flex-wrap justify-between items-center p-3 sm:p-4 bg-gray-50/50 dark:bg-gray-800/30 gap-3">
                                                     <span className="font-medium text-gray-800 dark:text-gray-200 text-sm flex-1 leading-snug">{cat.nombre}</span>
-                                                    <div className="flex items-center gap-2 shrink-0">
+                                                    <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
                                                       <span className="font-bold text-gray-900 dark:text-gray-100 text-sm">{cat.puntaje}</span>
-                                                      <span className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${catBgClass}`}>
-                                                        {cat.nivel_riesgo}
-                                                      </span>
+                                                      <EtiquetaRiesgo nivel={cat.nivel_riesgo} />
                                                     </div>
                                                   </div>
 
@@ -199,18 +202,16 @@ export default function ResultadosNom035({ evaluaciones, isAdmin, handleDeleteEv
                                                   {dominiosCat.length > 0 && (
                                                     <div className="divide-y divide-gray-100 dark:divide-gray-800/50 border-t border-gray-200 dark:border-gray-700">
                                                       {dominiosCat.map((dom: any, dIdx: number) => {
-                                                        let domBgClass = 'bg-emerald-100/50 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300';
-                                                        if (dom.nivel_riesgo === 'Alto' || dom.nivel_riesgo === 'Muy alto') domBgClass = 'bg-red-100/50 text-red-700 dark:bg-red-500/20 dark:text-red-300';
-                                                        else if (dom.nivel_riesgo === 'Medio') domBgClass = 'bg-amber-100/50 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300';
+
+
+
 
                                                         return (
-                                                          <div key={dIdx} className="flex justify-between items-center py-2.5 sm:py-3 px-3 sm:px-4 pl-6 sm:pl-8 gap-3">
+                                                          <div key={dIdx} className="flex flex-wrap justify-between items-center py-2.5 sm:py-3 px-3 sm:px-4 pl-6 sm:pl-8 gap-3">
                                                             <span className="text-gray-600 dark:text-gray-400 text-xs flex-1 leading-relaxed" title={dom.nombre}>{dom.nombre}</span>
-                                                            <div className="flex items-center gap-2 shrink-0">
+                                                            <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
                                                               <span className="font-medium text-gray-700 dark:text-gray-300 text-xs">{dom.puntaje}</span>
-                                                              <span className={`text-[9px] uppercase font-bold px-1.5 py-0.5 rounded-full whitespace-nowrap ${domBgClass}`}>
-                                                                {dom.nivel_riesgo}
-                                                              </span>
+                                                              <EtiquetaRiesgo nivel={dom.nivel_riesgo} />
                                                             </div>
                                                           </div>
                                                         );
@@ -228,6 +229,7 @@ export default function ResultadosNom035({ evaluaciones, isAdmin, handleDeleteEv
                                 )}
                               </div>
                             )}
+                            </div>
                           </div>
                         );
                       })}

@@ -1,3 +1,4 @@
+import { useDialogoPersonal } from '../../hooks/useDialogoPersonal';
 import React, { useState, useEffect } from 'react';
 import { X, Loader2, Plus, Trash2, AlertTriangle } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
@@ -141,6 +142,8 @@ export default function ModalGestionarAlumnosGrupo({ isOpen, onClose, grupoId }:
     return false;
   };
 
+  const cerrar = () => { if (!saving) onClose(); };
+  const { dialogo, teclado } = useDialogoPersonal(isOpen, cerrar);
   if (!isOpen) return null;
 
   const currentIds = new Set(alumnosActuales.map(a => a.alumno_id));
@@ -162,18 +165,18 @@ export default function ModalGestionarAlumnosGrupo({ isOpen, onClose, grupoId }:
   });
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[120] p-4">
-      <div className="bg-white dark:bg-[#1c2228] rounded-[20px] shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col h-[85vh]">
+    <div ref={dialogo} onKeyDown={teclado} role="dialog" aria-modal="true" aria-labelledby="gestionar-alumnos-grupo-titulo" className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[120] p-4">
+      <div className="bg-white dark:bg-[#1c2228] rounded-[20px] shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col max-h-[calc(100dvh-2rem)]">
         <div className="flex items-center justify-between p-5 border-b border-[#e5e7eb] dark:border-[rgba(255,255,255,0.08)] bg-gray-50/50 dark:bg-[#1c2228]/50">
-          <h2 className="text-lg font-bold text-[#222222] dark:text-gray-100">
+          <h2 id="gestionar-alumnos-grupo-titulo" className="text-lg font-bold text-[#222222] dark:text-gray-100">
             Gestionar Alumnos - {grupo?.codigo_grupo}
           </h2>
-          <button onClick={onClose} className="p-2 hover:bg-gray-200 dark:hover:bg-gray-800 rounded-full text-[#8e8e93]">
+          <button type="button" onClick={cerrar} disabled={saving} aria-label="Cerrar gestión de alumnos" className="ui-boton ui-boton-discreto">
             <X size={20} />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-6 flex flex-col gap-6">
+        <div className="min-h-0 flex-1 overflow-y-auto p-6 flex flex-col gap-6">
           {loading ? (
             <div className="flex justify-center p-8"><Loader2 className="animate-spin text-blue-600" size={32} /></div>
           ) : (

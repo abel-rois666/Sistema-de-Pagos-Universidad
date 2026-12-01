@@ -23,7 +23,13 @@ export default function FichaSecciones({secciones,activa,onCambiar,children,ampl
  return <div ref={raiz} className="ficha-secciones-root" data-ancha={ancha&&!ampliado} data-foco-teclado={focoTeclado} onPointerDownCapture={()=>setFocoTeclado(false)} onKeyDownCapture={()=>setFocoTeclado(true)}><div className="ficha-secciones-layout">
   <nav className="ficha-secciones-lateral" aria-label="Secciones de la ficha"><p>Secciones de la ficha</p>{opciones(false)}</nav>
   <details ref={menu} className="ficha-secciones-compactas" onKeyDown={e=>{if(e.key==='Escape'&&menu.current){menu.current.open=false;menu.current.querySelector('summary')?.focus();}}}>
-   <summary><span><small>Secciones de la ficha</small><strong>{seleccionada?.label||'Elige una sección'}</strong></span><ChevronDown size={19} aria-hidden="true"/></summary>
+   <summary>
+    <span className="ficha-seccion-resumen">
+     {seleccionada && <span className="ficha-seccion-icono" aria-hidden="true">{seleccionada.icon}</span>}
+     <span><small>Sección actual</small><strong>{seleccionada?.label||'Elige una sección'}</strong></span>
+    </span>
+    <ChevronDown size={19} aria-hidden="true"/>
+   </summary>
    <nav aria-label="Elegir sección de la ficha">{opciones(true)}</nav>
   </details>
   <section ref={panel} tabIndex={-1} id={`${id}-panel`} className="ficha-seccion-contenido" aria-label={seleccionada?.label||'Contenido de la ficha'}>{children}</section>

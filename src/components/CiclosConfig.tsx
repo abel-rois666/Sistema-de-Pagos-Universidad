@@ -393,7 +393,7 @@ export default function CiclosConfig({ onBack }: CiclosConfigProps) {
           onChange={e => setEditForm({ ...editForm, meses_abarca: `${e.target.value} - ${end}` })}>
           {MONTHS.map(m => <option key={m} value={m}>{m}</option>)}
         </select>
-        <span className="text-[#8e8e93] font-bold">-</span>
+        <span className="ui-texto-secundario font-bold">-</span>
         <select aria-label="Mes final" className="flex-1 min-w-0 border border-gray-300 dark:border-gray-600 rounded px-2 py-1.5 text-sm bg-white dark:bg-gray-800 text-[#222222] dark:text-gray-100 outline-none focus:border-blue-500"
           value={end} 
           onChange={e => setEditForm({ ...editForm, meses_abarca: `${start} - ${e.target.value}` })}>
@@ -413,7 +413,7 @@ export default function CiclosConfig({ onBack }: CiclosConfigProps) {
         onChange={e => setEditForm({ ...editForm, anio: Number(e.target.value) })}
         title="Año de inicio"
       />
-      <span className="text-[#8e8e93] text-xs font-bold">–</span>
+      <span className="ui-texto-secundario text-xs font-bold">–</span>
       <input
         type="number"
         className="w-20 border border-blue-300 dark:border-blue-700 rounded px-2 py-1 text-sm bg-white dark:bg-gray-800 text-[#222222] dark:text-gray-100 outline-none focus:ring-2 focus:ring-[#3b82f6]"
@@ -441,35 +441,33 @@ export default function CiclosConfig({ onBack }: CiclosConfigProps) {
   return (
     <div className="min-h-screen bg-[#f2f3f5] dark:bg-gray-950 p-4 sm:p-6 lg:p-8 font-sans transition-colors duration-300">
       <div className="max-w-7xl mx-auto">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-8">
-          <button onClick={onBack} className="flex items-center gap-2 text-[#45515e] dark:text-[#8e8e93] hover:text-black dark:hover:text-white font-bold transition-colors">
-            <ArrowLeft size={20} /> Volver al Inicio
-          </button>
-          <div className="flex flex-wrap gap-3">
-            <button onClick={handleSyncGES} disabled={isSyncing || saving}
-              className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-[8px] font-medium disabled:opacity-50 shadow-sm">
-              {isSyncing ? <Loader2 size={18} className="animate-spin" /> : <Save size={18} />} Sincronizar GES 4
-            </button>
-            <button onClick={handleAddNew} disabled={editingId !== null || saving}
-              className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-[8px] font-medium disabled:opacity-50">
-              {saving ? <Loader2 size={18} className="animate-spin" /> : <Plus size={18} />} Nuevo Ciclo
-            </button>
-          </div>
-        </div>
+        <button onClick={onBack} className="ui-boton ui-boton-discreto mb-4">
+          <ArrowLeft size={18} aria-hidden="true" /> Volver al inicio
+        </button>
 
         {notification && (
           <div className={`mb-4 flex items-center gap-2 px-4 py-3 rounded-[13px] text-sm font-semibold shadow-[var(--shadow-subtle)]
-            ${notification.type === 'success' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
+            ${notification.type === 'success' ? 'ui-estado-exito' : 'ui-estado-error'}`}>
             {notification.type === 'success' ? <CheckCircle size={16} /> : <XCircle size={16} />}
             {notification.msg}
           </div>
         )}
 
-        <div className="bg-white dark:bg-gray-900 rounded-[20px] shadow-[var(--shadow-subtle)] border border-[#e5e7eb] dark:border-gray-800 overflow-hidden transition-colors">
-          <div className="p-6 border-b border-[#f2f3f5] dark:border-gray-800 bg-[#f2f3f5] dark:bg-gray-800/50">
-            <h1 className="text-2xl font-bold text-[#222222] dark:text-gray-100">Configuración de Ciclos Escolares</h1>
-            <p className="text-[#8e8e93] dark:text-[#8e8e93] text-sm mt-1">Administra los periodos escolares y define cuál es el ciclo activo.</p>
-          </div>
+        <div className="overflow-hidden rounded-[20px] border border-[var(--ui-borde)] bg-[var(--ui-superficie)] shadow-[var(--shadow-subtle)]">
+          <header className="ui-cabecera-seccion border-b border-[var(--ui-borde)] bg-[var(--ui-suave)] p-4 sm:p-6">
+            <div>
+              <h1 className="ui-titulo [color:var(--ui-texto)]">Ciclos escolares</h1>
+              <p className="ui-texto-secundario mt-1 text-sm">Administra los periodos escolares y el ciclo activo.</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={handleSyncGES} disabled={isSyncing || saving} className="ui-boton ui-boton-secundario">
+                {isSyncing ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Sincronizar GES 4
+              </button>
+              <button type="button" onClick={handleAddNew} disabled={editingId !== null || saving} className="ui-boton ui-boton-primario">
+                <Plus size={16} aria-hidden="true" /> Nuevo ciclo
+              </button>
+            </div>
+          </header>
 
           {editingId && (
             <form ref={editorRef} onSubmit={e => { e.preventDefault(); if (!saving) void handleSave(); }} className="scroll-mt-24 border-b border-blue-200 bg-blue-50/70 px-4 py-5 dark:border-blue-900/50 dark:bg-blue-950/30 sm:px-6">

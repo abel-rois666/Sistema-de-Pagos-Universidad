@@ -105,7 +105,7 @@ export default function EditorHorarioBorrador({ entrada, sesiones, politica, vis
     if (bloqueado) return;
     const indice = indiceEn(dia, inicio);
     if (indiceElegido === null) {
-      if (indice >= 0) { setIndiceElegido(indice); setTramoElegido(''); setMensajeDestino('Elige un destino verde o ámbar. Rojo indica un movimiento bloqueado.'); }
+      if (indice >= 0) { setIndiceElegido(indice); setTramoElegido(''); setMensajeDestino('Elige una celda marcada «Mover aquí» o «Con aviso».'); }
       return;
     }
     if (indice === indiceElegido) { setIndiceElegido(null); setTramoElegido(''); setMensajeDestino(''); return; }
@@ -134,18 +134,18 @@ export default function EditorHorarioBorrador({ entrada, sesiones, politica, vis
       : observacion ? 'observacion' : sesion ? 'ocupado' : sinDisponibilidad ? 'noDisponible' : 'libre';
     const estilos: Record<string, string> = {
       elegido: 'border-blue-600 bg-blue-100 text-blue-950 ring-2 ring-inset ring-blue-500 dark:bg-blue-900/60 dark:text-blue-100',
-      permitido: 'border-emerald-400 bg-emerald-50 text-emerald-950 hover:bg-emerald-100 dark:border-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-100',
-      advertencia: 'border-amber-400 bg-amber-50 text-amber-950 hover:bg-amber-100 dark:border-amber-600 dark:bg-amber-950/50 dark:text-amber-100',
-      bloqueado: 'border-rose-400 bg-rose-50 text-rose-950 dark:border-rose-700 dark:bg-rose-950/45 dark:text-rose-100',
+      permitido: 'ui-estado-exito border-[currentColor]',
+      advertencia: 'ui-estado-aviso border-[currentColor]',
+      bloqueado: 'ui-estado-error border-[currentColor]',
       observacion: 'border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-700 dark:bg-amber-950/35 dark:text-amber-100',
       ocupado: 'border-blue-200 bg-blue-50 text-slate-900 dark:border-blue-900 dark:bg-blue-950/35 dark:text-slate-100',
-      libre: 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:bg-[#1b2534] dark:text-slate-400 dark:hover:bg-slate-800',
-      noDisponible: 'border-slate-300 bg-slate-200 text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-500',
+      libre: 'border-[var(--ui-borde)] [background:var(--ui-superficie)] ui-texto-secundario hover:bg-[var(--ui-suave)]',
+      noDisponible: 'ui-estado-aviso border-[currentColor] border-dashed',
     };
     const descripcion = esElegido ? 'Tramo seleccionado. Pulsa para cancelar.'
       : esMismoBloque ? 'Esta parte del bloque permanece en su lugar.'
       : elegido ? destino?.motivo || 'Destino no permitido.'
-        : observacion || (sesion ? 'Pulsa para mover este bloque.' : 'Hora libre.');
+        : observacion || (sesion ? 'Pulsa para mover este bloque.' : sinDisponibilidad ? 'Hora fuera de la disponibilidad docente.' : 'Hora libre.');
     return <button key={clave(dia, inicio)} type="button"
       draggable={!bloqueado && Boolean(sesion) && (!esMismoBloque || esElegido)} disabled={bloqueado}
       onDragStart={evento => {
@@ -175,14 +175,16 @@ export default function EditorHorarioBorrador({ entrada, sesiones, politica, vis
       onMouseEnter={() => setMensajeDestino(descripcion)} onFocus={() => setMensajeDestino(descripcion)}
       title={`${etiquetaCelda(dia, inicio)}: ${descripcion}`}
       aria-label={`${etiquetaCelda(dia, inicio)}. ${carga?.asignatura || 'Sin clase'}. ${descripcion}`}
-      className={`relative flex min-h-16 w-full flex-col items-center justify-center gap-0.5 rounded-md border px-2 py-1.5 text-center text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600 ${estilos[estado]} ${movil ? 'min-h-20' : ''}`}>
+      className={`relative flex min-h-16 w-full flex-col items-center justify-center gap-0.5 rounded-md border px-2 py-1.5 text-center text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ui-foco)] ${estilos[estado]} ${movil ? 'min-h-20' : ''}`}>
       {sesion ? <>
         {esInicio && <span className="line-clamp-2 font-semibold leading-tight">{carga?.asignatura || 'Asignatura'}</span>}
         {esInicio && <span className="text-[10px] opacity-75">{hora(sesion.inicio)}–{hora(sesion.fin)} · {vista.tipo === 'grupos'
           ? docentes.get(sesion.docenteId)?.nombre || 'VACANTE'
           : `${carga?.asignaturaClave || 'Sin clave'} · ${gruposOrdenados.find(item => item.id === sesion.grupoId)?.codigo || 'Grupo'}`}</span>}
         {!esInicio && <span className="text-[10px] font-medium opacity-70">Continúa · {carga?.asignatura || 'materia'}</span>}
-      </> : <span className="text-[10px]">{estado === 'bloqueado' || estado === 'noDisponible' ? 'No disponible' : estado === 'advertencia' ? 'Con aviso' : estado === 'permitido' ? 'Mover aquí' : observacion || '—'}</span>}
+      </> : <span className="text-[10px]">{estado === 'bloqueado' ? 'Bloqueado' : estado === 'noDisponible' ? 'Fuera de disponibilidad' : estado === 'advertencia' ? 'Con aviso' : estado === 'permitido' ? 'Mover aquí' : observacion || 'Libre'}</span>}
+      {sesion && (estado === 'elegido' || estado === 'bloqueado' || estado === 'permitido' || estado === 'advertencia') &&
+        <span className="font-semibold">{estado === 'elegido' ? 'Seleccionado' : estado === 'bloqueado' ? 'Bloqueado' : estado === 'permitido' ? 'Mover aquí' : 'Con aviso'}</span>}
       {observacion && !elegido && <AlertTriangle size={12} className="absolute right-1 top-1" aria-hidden="true"/>}
     </button>;
   };
@@ -243,6 +245,7 @@ export default function EditorHorarioBorrador({ entrada, sesiones, politica, vis
         <span className="inline-flex items-center gap-1.5"><i className="size-2.5 rounded-full bg-emerald-500" aria-hidden="true"/> Permitido</span>
         <span className="inline-flex items-center gap-1.5"><i className="size-2.5 rounded-full bg-amber-500" aria-hidden="true"/> Aviso de hueco o jornada</span>
         <span className="inline-flex items-center gap-1.5"><i className="size-2.5 rounded-full bg-rose-500" aria-hidden="true"/> Bloqueado</span>
+        <span className="inline-flex items-center gap-1.5"><i className="size-2.5 rounded-sm border border-dashed [border-color:var(--ui-aviso-texto)]" aria-hidden="true"/> Fuera de disponibilidad</span>
         <span><GripVertical size={12} className="inline"/> Arrastra o toca</span>
       </div>
       <p role="status" className="min-h-9 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-200">

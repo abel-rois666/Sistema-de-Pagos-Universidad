@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useDialogoPersonal } from '../../hooks/useDialogoPersonal';
+import ModalConfirmacion from '../ui/ModalConfirmacion';
+import { useEffect, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, UploadCloud, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import type { Asignatura } from '../../types';
@@ -21,6 +23,18 @@ export default function ImportarAsignaturas({ planId, planNombre, clavesExistent
   const [leyendo, setLeyendo] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [resultado, setResultado] = useState('');
+  const [descartar, setDescartar] = useState(false);
+  const cerrar = () => {
+    if (guardando || leyendo) return;
+    if (archivoNombre && !resultado) setDescartar(true);
+    else onClose();
+  };
+  const { dialogo, teclado } = useDialogoPersonal(true, cerrar);
+  const titulo = useRef<HTMLHeadingElement>(null);
+  const previsualizacion = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (archivoNombre && !leyendo) (previsualizacion.current || titulo.current)?.focus();
+  }, [archivoNombre, leyendo]);
   const [clavesImportadas, setClavesImportadas] = useState<Set<string>>(new Set());
   const [clavesActualizadas, setClavesActualizadas] = useState<Set<string>>(new Set());
   const claves = new Set([...clavesExistentes.map(claveNormalizada), ...clavesActualizadas]);
@@ -102,15 +116,15 @@ export default function ImportarAsignaturas({ planId, planNombre, clavesExistent
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/60 p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="importar-asignaturas-titulo">
-      <div className="flex max-h-[min(90vh,860px)] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xl dark:border-gray-700 dark:bg-[#1c2228]">
+  return (<>
+    <div ref={dialogo} onKeyDown={teclado} className="fixed inset-0 z-[120] flex items-center justify-center bg-black/60 p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="importar-asignaturas-titulo">
+      <div className="flex max-h-[min(calc(100dvh-1.5rem),860px)] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xl dark:border-gray-700 dark:bg-[#1c2228]">
         <div className="flex items-start justify-between gap-4 border-b border-gray-200 p-5 dark:border-gray-700 sm:p-6">
           <div>
-            <h2 id="importar-asignaturas-titulo" className="flex items-center gap-2 text-xl font-bold text-gray-900 dark:text-white"><FileSpreadsheet className="text-blue-600 dark:text-blue-400" size={22} /> Importar asignaturas</h2>
+            <h2 ref={titulo} tabIndex={-1} id="importar-asignaturas-titulo" className="flex items-center gap-2 text-xl font-bold text-gray-900 dark:text-white"><FileSpreadsheet className="text-blue-600 dark:text-blue-400" size={22} /> Importar asignaturas</h2>
             <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">Las asignaturas se añadirán únicamente al plan <strong>{planNombre}</strong>.</p>
           </div>
-          <button type="button" onClick={onClose} disabled={guardando} aria-label="Cerrar importación" className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 disabled:opacity-50 dark:text-gray-400 dark:hover:bg-gray-700"><X size={20} /></button>
+          <button type="button" onClick={cerrar} disabled={guardando || leyendo} aria-label="Cerrar importación" className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 disabled:opacity-50 dark:text-gray-400 dark:hover:bg-gray-700"><X size={20} /></button>
         </div>
 
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5 sm:p-6">
@@ -119,7 +133,7 @@ export default function ImportarAsignaturas({ planId, planNombre, clavesExistent
             <button type="button" onClick={descargarPlantilla} className="inline-flex items-center justify-center gap-2 rounded-lg border border-blue-300 px-3 py-2 font-semibold hover:bg-blue-100 dark:border-blue-700 dark:hover:bg-blue-900"><Download size={16} /> Descargar plantilla CSV</button>
           </div>
 
-          <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-gray-300 bg-gray-50 px-4 py-7 text-center hover:border-blue-500 dark:border-gray-600 dark:bg-[#181e25] dark:hover:border-blue-400">
+          <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[var(--ui-borde-control)] bg-[var(--ui-suave)] px-4 py-7 text-center hover:border-[var(--ui-foco)] focus-within:outline-2 focus-within:outline-[var(--ui-foco)]">
             <UploadCloud size={26} className="text-blue-600 dark:text-blue-400" />
             <span className="font-semibold text-gray-800 dark:text-gray-100">{archivoNombre || 'Selecciona un archivo CSV o XLSX'}</span>
             <span className="text-xs text-gray-500 dark:text-gray-400">Máximo 2,000 asignaturas por archivo. Las claves existentes se omiten sin sobrescribir.</span>
@@ -136,9 +150,9 @@ export default function ImportarAsignaturas({ planId, planNombre, clavesExistent
                 <h3 className="font-bold text-gray-900 dark:text-white">Vista previa</h3>
                 <p className="text-sm text-gray-600 dark:text-gray-300">{validas.length} listas · {clavesImportadas.size} importadas · {repetidas} ya existentes · {invalidas} con errores</p>
               </div>
-              <div className="max-h-72 overflow-auto rounded-xl border border-gray-200 dark:border-gray-700">
+              <div ref={previsualizacion} tabIndex={0} role="region" aria-label="Tabla de asignaturas del archivo" className="max-h-72 overflow-auto rounded-xl border border-[var(--ui-borde)] focus-visible:outline-2 focus-visible:outline-[var(--ui-foco)]">
                 <table className="min-w-[840px] w-full text-left text-sm">
-                  <thead className="sticky top-0 bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-200"><tr><th className="px-3 py-2">Fila</th><th className="px-3 py-2">Clave</th><th className="px-3 py-2">Asignatura</th><th className="px-3 py-2">Créditos</th><th className="px-3 py-2">Clasificación</th><th className="px-3 py-2">Periodo / etapa</th><th className="px-3 py-2">Clave certificación</th><th className="px-3 py-2">Resultado</th></tr></thead>
+                  <thead className="sticky top-0 bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-200"><tr><th scope="col" className="px-3 py-2">Fila</th><th scope="col" className="px-3 py-2">Clave</th><th scope="col" className="px-3 py-2">Asignatura</th><th scope="col" className="px-3 py-2">Créditos</th><th scope="col" className="px-3 py-2">Clasificación</th><th scope="col" className="px-3 py-2">Periodo / etapa</th><th scope="col" className="px-3 py-2">Clave certificación</th><th scope="col" className="px-3 py-2">Resultado</th></tr></thead>
                   <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
                     {filas.map(fila => <tr key={fila.numero} className="text-gray-800 dark:text-gray-200"><td className="px-3 py-2">{fila.numero}</td><td className="px-3 py-2 font-mono">{fila.clave || '—'}</td><td className="px-3 py-2">{fila.nombre || '—'}</td><td className="px-3 py-2">{fila.creditos || '—'}</td><td className="px-3 py-2">{fila.clasificacion || '—'}</td><td className="px-3 py-2">{fila.periodo || '—'}{fila.asignatura?.etapa_nombre && <span className="block text-xs text-gray-500 dark:text-gray-400">{fila.asignatura.etapa_nombre}</span>}</td><td className="px-3 py-2">{fila.claveCertificacion || '—'}</td><td className={`px-3 py-2 font-medium ${fila.errores.length ? 'text-red-600 dark:text-red-400' : clavesImportadas.has(claveNormalizada(fila.clave)) ? 'text-emerald-700 dark:text-emerald-400' : claves.has(claveNormalizada(fila.clave)) ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'}`}>{fila.errores.join('; ') || (clavesImportadas.has(claveNormalizada(fila.clave)) ? 'Importada' : claves.has(claveNormalizada(fila.clave)) ? 'Ya existe en este plan' : 'Lista')}</td></tr>)}
                   </tbody>
@@ -149,10 +163,13 @@ export default function ImportarAsignaturas({ planId, planNombre, clavesExistent
         </div>
 
         <div className="flex flex-wrap items-center justify-end gap-3 border-t border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-[#1c2228] sm:p-5">
-          <button type="button" onClick={onClose} disabled={guardando} className="rounded-xl border border-gray-300 px-4 py-2 font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700">{resultado ? 'Cerrar' : 'Cancelar'}</button>
+          <button type="button" onClick={cerrar} disabled={guardando || leyendo} className="rounded-xl border border-gray-300 px-4 py-2 font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700">{resultado ? 'Cerrar' : 'Cancelar'}</button>
           <button type="button" onClick={() => void importar()} disabled={!validas.length || guardando || leyendo || !!resultado} className="inline-flex items-center gap-2 rounded-xl bg-[#1456f0] px-4 py-2 font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"><UploadCloud size={17} /> {guardando ? 'Importando…' : `Importar ${validas.length} asignaturas`}</button>
         </div>
       </div>
     </div>
-  );
+    <ModalConfirmacion isOpen={descartar} title="Descartar la importación"
+      message="Se perderá la vista previa del archivo. Puedes continuar revisándola o salir."
+      confirmText="Descartar y salir" cancelText="Continuar revisando" onCancel={() => setDescartar(false)} onConfirm={onClose} />
+  </>);
 }

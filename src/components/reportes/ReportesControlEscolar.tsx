@@ -39,7 +39,7 @@ export const ReportesControlEscolar: React.FC = () => {
           <FileText className="text-blue-600 dark:text-blue-400" size={28} />
         </div>
         <div>
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100 font-display">Dashboard de Reportes</h2>
+          <h2 className="ui-titulo text-[var(--ui-texto)]">Reportes escolares</h2>
           <p className="text-gray-500 dark:text-gray-400">Selecciona el reporte que deseas visualizar</p>
         </div>
       </div>
@@ -53,7 +53,7 @@ export const ReportesControlEscolar: React.FC = () => {
           <div className="reportes-icono p-4 rounded-xl mb-4 self-start">
             <FileText className="text-blue-600 dark:text-blue-400" size={32} />
           </div>
-          <h3 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-2">Listado General</h3>
+          <h3 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-2">Listado general de alumnos</h3>
           <p className="text-gray-500 dark:text-gray-400 text-sm">
             Filtra y exporta el padrón general de alumnos por ciclo escolar, licenciatura, turno y tipo de plan académico.
           </p>
@@ -67,7 +67,7 @@ export const ReportesControlEscolar: React.FC = () => {
           <div className="reportes-icono p-4 rounded-xl mb-4 self-start">
             <GraduationCap className="text-purple-600 dark:text-purple-400" size={32} />
           </div>
-          <h3 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-2">Reporte de Egresados</h3>
+          <h3 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-2">Reporte de egresados</h3>
           <p className="text-gray-500 dark:text-gray-400 text-sm">
             Segmenta y analiza a los egresados agrupados por su ciclo escolar de egreso, diferenciando entre alumnos titulados y no titulados.
           </p>
@@ -81,7 +81,7 @@ export const ReportesControlEscolar: React.FC = () => {
           <div className="reportes-icono p-4 rounded-xl mb-4 self-start">
             <FileText className="text-emerald-600 dark:text-emerald-400" size={32} />
           </div>
-          <h3 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-2">Generador de Boletas</h3>
+          <h3 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-2">Generador de boletas</h3>
           <p className="text-gray-500 dark:text-gray-400 text-sm">
             Genera e imprime boletas de calificaciones en bloque por ciclo escolar, con opción a incluir sello, firma y acuse de recibido.
           </p>

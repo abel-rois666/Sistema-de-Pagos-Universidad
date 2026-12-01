@@ -40,17 +40,17 @@ const ESTATUS_CONFIG: Record<EstatusGlobal, {
   SIN_INICIAR: {
     label: 'Proceso sin iniciar',
     icon: <Ban size={13} />,
-    badge: 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 border border-gray-200 dark:border-gray-700',
+    badge: 'ui-estado-info',
   },
   EN_CURSO: {
-    label: 'En Curso',
+    label: 'En curso',
     icon: <Clock size={13} />,
-    badge: 'bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-700',
+    badge: 'ui-estado-aviso',
   },
   LIBERADO: {
     label: 'Liberado',
     icon: <CheckCircle2 size={13} />,
-    badge: 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-700',
+    badge: 'ui-estado-exito',
   },
 };
 
@@ -223,24 +223,17 @@ export default function TabServicioSocial({
     <div className="p-6">
 
       {/* ── Header ──────────────────────────────────────────────────────── */}
-      <div className="flex flex-wrap items-start justify-between gap-4 mb-5">
+      <div className="ui-cabecera-seccion relative mb-5">
 
         {/* Título + badge */}
         <div>
-          <h3
-            className="text-[18px] font-semibold text-[#222222] dark:text-gray-100 flex items-center gap-2"
-            style={{ fontFamily: 'var(--font-display)' }}
-          >
-            <span className="bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400 p-1.5 rounded-[8px]">
-              <Briefcase size={18} />
-            </span>
-            Servicio Social
-          </h3>
+          <h2 className="ui-seccion [color:var(--ui-texto)]">Servicio social</h2>
+          <p className="ui-texto-secundario mt-1 text-sm">Registros de servicio social del alumno.</p>
 
           {/* Badge de estatus global */}
-          <div className="ml-10 mt-2">
+          <div className="mt-2">
             {loading ? (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 dark:bg-gray-800 text-gray-400 border border-gray-200 dark:border-gray-700 animate-pulse">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ui-estado-info animate-pulse">
                 <Loader2 size={12} className="animate-spin" /> Cargando...
               </span>
             ) : (
@@ -257,10 +250,11 @@ export default function TabServicioSocial({
 
           {/* Marcar como Liberado — visible solo si hay registros y aún no está liberado */}
           {!loading && estatusGlobal === 'EN_CURSO' && (
-            <div className="relative" onClick={e => e.stopPropagation()}>
+            <div onClick={e => e.stopPropagation()}>
               <button
                 onClick={() => setShowDropdown(v => !v)}
-                className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-700 rounded-[8px] hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition-colors"
+                aria-expanded={showDropdown}
+                className="ui-boton ui-boton-secundario"
               >
                 <CheckCircle2 size={15} />
                 Marcar completado
@@ -268,14 +262,14 @@ export default function TabServicioSocial({
               </button>
 
               {showDropdown && (
-                <div className="absolute right-0 top-full mt-1 z-20 w-72 bg-white dark:bg-[#1c2228] rounded-[13px] border border-[#e5e7eb] dark:border-[rgba(255,255,255,0.08)] shadow-xl p-4">
+                <div className="absolute right-0 top-full z-30 mt-1 w-72 max-w-full rounded-xl border [border-color:var(--ui-borde-control)] [background:var(--ui-superficie)] p-4 shadow-xl">
                   {!confirmando ? (
                     <>
                       <p className="text-sm font-semibold text-[#222222] dark:text-gray-100 mb-1">¿Liberar servicio social?</p>
-                      <p className="text-xs text-[#8e8e93] mb-4 leading-relaxed">
+                      <p className="text-sm ui-texto-secundario mb-4 leading-relaxed">
                         Esto marcará <strong>todos</strong> los registros de este alumno como <strong>Liberado</strong>. El estatus pasará a <em>Liberado</em>.
                       </p>
-                      <div className="flex items-center gap-2 justify-end">
+                      <div className="flex flex-wrap items-center gap-2 justify-end">
                         <button
                           onClick={() => setShowDropdown(false)}
                           className="px-3 py-1.5 text-xs font-medium text-[#45515e] dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-[rgba(255,255,255,0.08)] rounded-[8px] transition-colors"
@@ -295,10 +289,10 @@ export default function TabServicioSocial({
                       <p className="text-sm font-semibold text-emerald-700 dark:text-emerald-400 mb-1 flex items-center gap-2">
                         <CheckCircle2 size={15} /> Confirmar liberación
                       </p>
-                      <p className="text-xs text-[#8e8e93] mb-4 leading-relaxed">
+                      <p className="text-sm ui-texto-secundario mb-4 leading-relaxed">
                         Esta acción <strong>no se puede deshacer</strong>. El estatus quedará como <strong>Liberado</strong>.
                       </p>
-                      <div className="flex items-center gap-2 justify-end">
+                      <div className="flex flex-wrap items-center gap-2 justify-end">
                         <button
                           onClick={() => setConfirmando(false)}
                           className="px-3 py-1.5 text-xs font-medium text-[#45515e] dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-[rgba(255,255,255,0.08)] rounded-[8px] transition-colors"
@@ -325,19 +319,19 @@ export default function TabServicioSocial({
           {!loading && estatusGlobal === 'LIBERADO' && (
             <button
               onClick={handleRevertirLiberado}
-              className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 hover:bg-amber-50 dark:hover:bg-amber-900/20 hover:text-amber-600 dark:hover:text-amber-400 border border-transparent hover:border-amber-200 dark:hover:border-amber-700 rounded-[8px] transition-colors"
+              className="ui-boton ui-boton-secundario"
             >
               <Ban size={15} />
-              Revertir a En Curso
+              Revertir a en curso
             </button>
           )}
 
-          {/* Botón Nuevo Registro */}
+          {/* Botón Nuevo registro */}
           <button
             onClick={() => { setEditando(null); setShowModal(true); }}
-            className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-purple-600 hover:bg-purple-700 rounded-[8px] shadow-md transition-colors active:scale-95"
+            className="ui-boton ui-boton-primario"
           >
-            <Plus size={15} /> Nuevo Registro
+            <Plus size={15} /> Nuevo registro
           </button>
         </div>
       </div>
@@ -348,19 +342,19 @@ export default function TabServicioSocial({
           <Loader2 size={28} className="animate-spin text-purple-400" />
         </div>
       ) : registros.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-16 bg-[#f8f9ff] dark:bg-[#1c2228] rounded-[20px] border border-dashed border-purple-200 dark:border-purple-900/40">
+        <div className="flex flex-col items-center justify-center px-4 py-12 text-center bg-[#f8f9ff] dark:bg-[#1c2228] rounded-[20px] border border-dashed border-purple-200 dark:border-purple-900/40">
           <div className="bg-purple-100 dark:bg-purple-900/30 p-4 rounded-[13px] text-purple-500 mb-4">
             <Briefcase size={32} />
           </div>
           <p className="text-base font-semibold text-[#45515e] dark:text-gray-300">Sin registros de servicio social</p>
-          <p className="text-sm text-[#8e8e93] mt-1">Usa el botón <strong>"Nuevo Registro"</strong> para agregar el primero.</p>
+          <p className="text-sm ui-texto-secundario mt-1">Usa «Nuevo registro» para agregar el primero.</p>
         </div>
       ) : (
         <div className="rounded-[13px] border border-[#e5e7eb] dark:border-[rgba(255,255,255,0.08)] overflow-hidden shadow-sm">
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" role="region" aria-label="Registros de servicio social" tabIndex={0}>
             <table className="w-full text-left border-collapse text-sm" style={{ fontFamily: 'var(--font-data)' }}>
               <thead>
-                <tr className="bg-purple-50 dark:bg-[#1c2228] text-[#45515e] dark:text-[#8e8e93] text-xs uppercase tracking-wider border-b border-[#e5e7eb] dark:border-[rgba(255,255,255,0.08)]">
+                <tr className="ui-tabla-encabezado border-b [border-color:var(--ui-borde)]">
                   <th className="py-3 px-4 font-semibold">Empresa / Institución</th>
                   <th className="py-3 px-4 font-semibold">Fundamento</th>
                   <th className="py-3 px-4 font-semibold">Tipo</th>

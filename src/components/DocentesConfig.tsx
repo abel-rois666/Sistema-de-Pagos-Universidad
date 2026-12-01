@@ -212,7 +212,7 @@ export default function DocentesConfig() {
     <div className="personal-pagina p-4 sm:p-6 lg:p-8">
       <div className="personal-directorios-marco">
         <header className="directorio-encabezado">
-          <div><h1>Gestión de Docentes</h1><p>Consulta sus fichas, habilitación y configuración académica.</p></div>
+          <div><h1>Docentes</h1><p>Consulta sus fichas, habilitación y configuración académica.</p></div>
           <div className="directorio-cabecera-acciones">
             <MenuDirectorio nombre="Directorio docente" etiqueta="Herramientas" acciones={['ADMINISTRADOR','COORDINADOR ACADEMICO'].includes(rol || '') ? [{ texto: 'Revisar nombres', ejecutar: () => setRevisarNombres(true) }] : []}/>
             <button type="button" onClick={() => { if (rol === 'ADMINISTRADOR') setAltaPersonal(true); else { setSelectedDocente(null); setReadOnlyMode(false); setIsModalDocenteOpen(true); } }}><Plus size={17}/>Registrar docente</button>

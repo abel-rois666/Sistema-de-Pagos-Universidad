@@ -79,10 +79,10 @@ export default function GradeCell({ val, onChange, isDocente, isAdmin, bloqueo, 
       return (
         <button
           onClick={() => { toggleSolicitud(false); toggleBloqueo(false); }}
-          title="Aprobar solicitud y desbloquear"
-          className="absolute -top-2 -right-2 p-1 rounded-full text-white shadow-md transition-transform hover:scale-110 bg-orange-500 z-10 animate-pulse"
+          aria-label="Aprobar solicitud y desbloquear" title="Aprobar solicitud y desbloquear"
+          className="absolute -top-2 -right-2 grid size-6 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-foco)] ui-estado-aviso shadow-sm z-10"
         >
-          <Hourglass size={12} />
+          <Hourglass size={14} aria-hidden="true" />
         </button>
       );
     }
@@ -91,10 +91,10 @@ export default function GradeCell({ val, onChange, isDocente, isAdmin, bloqueo, 
       return (
         <button
           onClick={() => toggleBloqueo(false)}
-          title="Desbloquear calificación"
-          className="absolute -top-2 -right-2 p-1 rounded-full text-white shadow-md transition-transform hover:scale-110 bg-red-500 z-10"
+          aria-label="Desbloquear calificación" title="Desbloquear calificación"
+          className="absolute -top-2 -right-2 grid size-6 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-foco)] ui-estado-error shadow-sm z-10"
         >
-          <Lock size={10} />
+          <Lock size={14} aria-hidden="true" />
         </button>
       );
     }
@@ -102,10 +102,10 @@ export default function GradeCell({ val, onChange, isDocente, isAdmin, bloqueo, 
     return (
       <button
         onClick={() => toggleBloqueo(true)}
-        title="Bloquear calificación"
-        className="absolute -top-2 -right-2 p-1 rounded-full text-gray-500 bg-gray-200 border border-gray-300 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-300 shadow-sm transition-transform hover:scale-110 z-10 opacity-70 hover:opacity-100"
+        aria-label="Bloquear calificación" title="Bloquear calificación"
+        className="absolute -top-2 -right-2 grid size-6 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-foco)] ui-estado-info shadow-sm z-10"
       >
-        <Unlock size={10} />
+        <Unlock size={14} aria-hidden="true" />
       </button>
     );
   };
@@ -116,10 +116,11 @@ export default function GradeCell({ val, onChange, isDocente, isAdmin, bloqueo, 
     return (
       <button
         onClick={() => toggleSolicitud(!isPending)}
+        aria-label={isPending ? "Cancelar solicitud" : "Solicitar corrección"}
         title={isPending ? "Cancelar solicitud" : "Solicitar corrección"}
-        className={`absolute -top-2 -right-2 p-1 rounded-full text-white shadow-md transition-transform hover:scale-110 ${isPending ? 'bg-orange-500' : 'bg-red-500'} z-10`}
+        className={`absolute -top-2 -right-2 grid size-6 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-foco)] shadow-sm ${isPending ? 'ui-estado-aviso' : 'ui-estado-error'} z-10`}
       >
-        {isPending ? <Hourglass size={10} /> : <Lock size={10} />}
+        {isPending ? <Hourglass size={14} aria-hidden="true" /> : <Lock size={14} aria-hidden="true" />}
       </button>
     );
   };
@@ -144,10 +145,10 @@ export default function GradeCell({ val, onChange, isDocente, isAdmin, bloqueo, 
       {isFinal && isModificada && !isLocked && !isPending && (
         <button 
           onClick={onRestore}
-          title="Restaurar cálculo original"
-          className="absolute -top-2 -left-2 p-1 rounded-full text-white shadow-md transition-transform hover:scale-110 bg-yellow-500 hover:bg-yellow-600 z-10"
+          aria-label="Restaurar cálculo original" title="Restaurar cálculo original"
+          className="absolute -top-2 -left-2 grid size-6 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-foco)] ui-estado-aviso shadow-sm z-10"
         >
-          <RefreshCw size={10} className="hover:animate-spin" />
+          <RefreshCw size={14} aria-hidden="true" className="hover:animate-spin" />
         </button>
       )}
       {isAdmin ? renderAdminButton() : renderDocenteButton()}

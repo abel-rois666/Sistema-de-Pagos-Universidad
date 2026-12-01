@@ -55,7 +55,13 @@ test('vista y exportación admiten varios grupos seleccionados', async () => {
   const xml = await zip.file('word/document.xml')?.async('string');
   assert.ok(xml?.includes('Historia del Derecho'));
   assert.ok(!xml?.includes('Derecho Civil'));
-  assert.equal(crearPdfHorario(datos, horarios, '2027-1', { tipo: 'grupos' }).getNumberOfPages(), 2);
+  const combinado = crearPdfHorario(datos, horarios, '2027-1', { tipo: 'grupos' });
+  assert.equal(combinado.getNumberOfPages(), 2);
+  const hojas = combinado.internal.pages.slice(1).map(comandos => comandos.join('\n'));
+  assert.ok(hojas.every(hoja => hoja.includes('Ciclo escolar 2027-1') && hoja.includes('Materias y docentes')));
+  assert.match(hojas[0], /Derecho Civil/);
+  assert.doesNotMatch(hojas[0], /Historia del Derecho/);
+  assert.match(hojas[1], /Historia del Derecho/);
 });
 
 test('plan flexible omite grado, Mixto estrecha horario y opciones ocultan detalles sin alterar datos', async () => {

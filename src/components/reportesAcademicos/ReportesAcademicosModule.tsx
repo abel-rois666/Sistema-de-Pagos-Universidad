@@ -570,7 +570,7 @@ export default function ReportesAcademicosModule() {
                     <input
                       id={inputBusquedaId}
                       type="search"
-                      className="ra-control"
+                      className="ui-placeholder ra-control"
                       value={busquedaInput}
                       onChange={e => setBusquedaInput(e.target.value)}
                       placeholder="Nombre, matrícula, grupo o folio…"

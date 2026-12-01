@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Search, X } from 'lucide-react';
+import Buscador from '../ui/Buscador';
 
 interface PlanOpcion {
   id: string;
@@ -45,12 +45,8 @@ export default function SelectorAsignaturasPreferidas({ planes, planIds, asignat
         <span className="text-xs font-medium text-blue-700 dark:text-blue-300">{seleccionadas} seleccionadas</span>
       </div>
       <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">Ayudan a ordenar alternativas; no sustituyen la disponibilidad.</p>
-      <div className="relative mb-2">
-        <label htmlFor="buscar-asignaturas-docente" className="sr-only">Buscar asignaturas por nombre, clave, licenciatura o plan</label>
-        <Search aria-hidden="true" size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-        <input id="buscar-asignaturas-docente" type="search" value={busqueda} onChange={event => setBusqueda(event.target.value)} disabled={!visibles.length} placeholder="Buscar materia, clave, licenciatura o plan" className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-9 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-600 dark:bg-slate-800 dark:text-white dark:placeholder:text-slate-500" />
-        {busqueda && <button type="button" onClick={() => setBusqueda('')} aria-label="Limpiar búsqueda de asignaturas" className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-slate-500 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"><X size={14} /></button>}
-      </div>
+      <Buscador etiqueta="Buscar asignaturas" placeholder="Materia, clave, licenciatura o plan"
+        valor={busqueda} onChange={setBusqueda} disabled={!visibles.length} className="mb-2" />
       <div className="max-h-64 space-y-1 overflow-y-auto rounded-xl border border-slate-200 p-2 dark:border-slate-700">
         {!visibles.length ? <p className="p-2 text-sm text-slate-500 dark:text-slate-400">Selecciona un plan primero.</p> : !filtradas.length ? <p className="p-2 text-sm text-slate-500 dark:text-slate-400">No hay materias que coincidan con la búsqueda.</p> : filtradas.map(asignatura => {
           const plan = planesPorId.get(asignatura.plan_id);
