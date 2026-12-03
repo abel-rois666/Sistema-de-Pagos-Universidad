@@ -1,5 +1,5 @@
 import {useId, type ReactNode} from 'react';
-import type {EstadosRequisitos, RequisitosTitulacion} from '../../titulacion/requisitos';
+import {esDetalleInglesValido, type EstadosRequisitos, type RequisitosTitulacion} from '../../titulacion/requisitos';
 
 interface Props {
   id: string;
@@ -57,6 +57,7 @@ function Fila({nombre, estado, aviso, children}: {nombre: string; estado: string
 export default function RequisitosTitulacionPanel(p: Props) {
   const id = useId();
   const r = p.completada ? p.respaldo : p.datos;
+  const detalleIngles = esDetalleInglesValido(r?.ingles_asignaturas) ? r.ingles_asignaturas : [];
   const numero = (campo: string): number | null => typeof r?.[campo] === 'number' ? r[campo] as number : null;
   const texto = (campo: string): string | null => typeof r?.[campo] === 'string' ? r[campo] as string : null;
   const plan = p.datos?.planes_pago.find(x => x.id === p.pago);
@@ -102,7 +103,25 @@ export default function RequisitosTitulacionPanel(p: Props) {
         <p>{r ? texto('certificacion_id') ? 'Ficha de certificación TOTAL del mismo programa.' : 'No hay un certificado TOTAL activo de este programa.' : p.completada ? 'Estado conservado en la ficha.' : 'Pendiente de comprobación.'}</p>
       </Fila>
       {!p.exentoInglesSS && <Fila nombre="Inglés" estado={estado('ingles')}>
-        <p>{r ? numero('ingles_total') ? `${numero('ingles_aprobadas')} de ${numero('ingles_total')} asignaturas aprobadas.` : numero('materias_plan') ? 'La retícula no exige asignaturas de Inglés.' : 'Sin retícula para comprobar el requisito.' : p.completada ? 'Estado conservado en la ficha.' : 'Pendiente de comprobación.'}</p>
+        <p>{r ? numero('ingles_total') ? `${numero('ingles_aprobadas')} de ${numero('ingles_total')} asignaturas aprobadas.`
+          : !numero('materias_plan') ? 'Sin retícula para comprobar el requisito.'
+          : r.ingles_en_reticula ? 'Pendiente de comprobar asignaciones de Inglés en este programa.'
+          : 'La retícula no exige asignaturas de Inglés.'
+          : p.completada ? 'Estado conservado en la ficha.' : 'Pendiente de comprobación.'}</p>
+        {detalleIngles.length > 0 && <details>
+          <summary className="w-fit cursor-pointer rounded font-medium text-gray-800 outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-gray-100">
+            Ver asignaturas de Inglés contabilizadas
+          </summary>
+          <ul className="mt-2 divide-y divide-gray-200 border-t border-gray-200 dark:divide-gray-700 dark:border-gray-700">
+            {detalleIngles.map(({id, nombre, nota, aprobada}) => <li key={id} className="flex flex-wrap justify-between gap-x-4 px-1 py-1.5">
+              <span>{nombre}</span>
+              <span className="text-xs font-medium">{aprobada ? 'Aprobada' : 'Pendiente'} · {nota === null ? 'Sin nota final' : nota === -555 ? 'NP' : nota}</span>
+            </li>)}
+          </ul>
+        </details>}
+        {detalleIngles.length === 0 && !!r?.ingles_total && r.ingles_en_reticula !== undefined && (
+          <p>Se cuentan las asignaturas de Inglés asignadas al alumno en este programa.</p>
+        )}
       </Fila>}
       {!p.exentoInglesSS && <Fila nombre="Servicio social" estado={estado('servicio_social_req',!(p.ss || texto('servicio_social_id')))} aviso={comprobado && !(p.ss || texto('servicio_social_id')) && !p.completada}>
         {p.editing && !p.completada && <div><label htmlFor={`${id}-ss`} className="text-xs font-medium">Servicio social que corresponde a este programa</label>
