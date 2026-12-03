@@ -247,6 +247,7 @@ CREATE TABLE IF NOT EXISTS public.alumnos (
   -- Procedencia y sociodemográficos
   escuela_procedencia text,
   estado_escolaridad text,
+  fecha_terminacion_procedencia date,
   discapacidad text,
   lengua_indigena text,
   -- Sincronización y CRM

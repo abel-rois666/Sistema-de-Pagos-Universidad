@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { isMatch } from 'date-fns';
 import ResumenProgramaAlumno from '../ficha/ResumenProgramaAlumno';
 import toast from 'react-hot-toast';
 import {
@@ -61,6 +62,7 @@ interface FormData {
   nacionalidad: string;
   escuela_procedencia: string;
   estado_escolaridad: string;
+  fecha_terminacion_procedencia: string;
   telefono: string;
   celular: string;
   email: string;
@@ -125,18 +127,22 @@ interface FieldProps {
   maxLength?: number;
   readonlyDisplay?: string; // override display text in read-only
   className?: string;
+  inputRef?: React.Ref<HTMLInputElement>;
   /** Cuando el campo ocupa 2 o 3 columnas en el grid padre */
   colSpan?: 2 | 3;
 }
 function Field({
   label, value, editing, name, onChange,
-  type = 'text', placeholder, maxLength, readonlyDisplay, colSpan,
+  type = 'text', placeholder, maxLength, readonlyDisplay, inputRef, colSpan, className,
 }: FieldProps) {
+  const id = useId();
   const spanClass = colSpan === 3 ? 'sm:col-span-2 xl:col-span-3' : colSpan === 2 ? 'sm:col-span-2' : '';
+  const displayValue = readonlyDisplay ?? (type === 'date' && value ? formatFecha(value) : value);
 
   return (
-    <div className={spanClass}>
+    <div className={className ?? spanClass}>
       <label
+        htmlFor={editing ? id : undefined}
         className="block text-sm font-semibold ui-texto-secundario mb-1"
         style={{ fontFamily: 'var(--font-ui)' }}
       >
@@ -144,6 +150,8 @@ function Field({
       </label>
       {editing ? (
         <input
+          id={id}
+          ref={inputRef}
           type={type}
           value={value ?? ''}
           onChange={e => onChange(name, e.target.value)}
@@ -157,7 +165,7 @@ function Field({
           className="text-sm text-[#222222] dark:text-gray-100 px-1 py-1.5 min-h-[34px] break-words"
           style={{ fontFamily: 'var(--font-ui)' }}
         >
-          {readonlyDisplay ?? (value || <span className="text-[#c0c0c8] dark:text-[#4b5563] italic">Sin dato</span>)}
+          {displayValue || <span className="ui-texto-tenue italic">Sin dato</span>}
         </p>
       )}
     </div>
@@ -358,6 +366,7 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
     nacionalidad: a.nacionalidad ?? 'MEXICANA',
     escuela_procedencia: a.escuela_procedencia ?? '',
     estado_escolaridad: a.estado_escolaridad ?? '',
+    fecha_terminacion_procedencia: a.fecha_terminacion_procedencia ?? '',
     telefono: a.telefono ?? '',
     celular: a.celular ?? '',
     email: a.email ?? '',
@@ -372,6 +381,8 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
   const hideSensibleData = currentUser?.rol === 'COORDINADOR FINANCIERO';
 
   const [form, setForm] = useState<FormData>(buildForm(alumno));
+  const fechaTerminacionOriginal = useRef(form.fecha_terminacion_procedencia);
+  const fechaTerminacionInput = useRef<HTMLInputElement>(null);
   const [academicForm, setAcademicForm] = useState({
     apellido_paterno: alumno.apellido_paterno || '',
     apellido_materno: alumno.apellido_materno || '',
@@ -447,6 +458,7 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
         setSystemConfirmModal(prev => ({ ...prev, isOpen: false }));
         const expand = (v: string) => ESTADOS_LIST.find(e => e.abbr === v?.toUpperCase())?.nombre ?? v;
 
+        // La fecha de terminación se captura localmente y se conserva al traer datos de GES.
         setForm(prev => ({
           ...prev,
           matricula: datosGes.matricula || '',
@@ -490,7 +502,9 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
   // Sincronizar cuando cambia el alumno seleccionado
   useEffect(() => {
     if (!editing) {
-      setForm(buildFormWithConversion(alumno));
+      const datos = buildFormWithConversion(alumno);
+      fechaTerminacionOriginal.current = datos.fecha_terminacion_procedencia;
+      setForm(datos);
       setAcademicForm({
         apellido_paterno: alumno.apellido_paterno || '',
         apellido_materno: alumno.apellido_materno || '',
@@ -808,13 +822,23 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
       toast.error(`Corrige los errores antes de guardar: ${campos}`);
       return;
     }
+    const { fecha_terminacion_procedencia: fechaTerminacion, ...datosGenerales } = form;
+    if (fechaTerminacionInput.current?.validity.badInput
+      || (fechaTerminacion && !isMatch(fechaTerminacion, 'yyyy-MM-dd'))) {
+      toast.error('Revisa la fecha de terminación de los estudios de procedencia.');
+      fechaTerminacionInput.current?.focus();
+      return;
+    }
     setSaving(true);
     // Normalizar: si string vacío → null para campos opcionales
     const payload: Partial<Alumno> = {};
-    (Object.keys(form) as (keyof FormData)[]).forEach(k => {
-      const v = form[k];
+    (Object.keys(datosGenerales) as (keyof typeof datosGenerales)[]).forEach(k => {
+      const v = datosGenerales[k];
       (payload as any)[k] = (v === '' || v === undefined) ? null : v;
     });
+    if (fechaTerminacion !== fechaTerminacionOriginal.current) {
+      payload.fecha_terminacion_procedencia = fechaTerminacion || null;
+    }
     // CURP siempre en mayúsculas
     if (payload.curp) payload.curp = (payload.curp as string).toUpperCase();
     // Matrícula en mayúsculas
@@ -1552,19 +1576,28 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
       {/* ── Sección: Escolaridad de Procedencia ──────────────────────── */}
       <Section icon={<School size={15} />} title="Escolaridad de procedencia">
         <Field
-          label="Escuela de Procedencia"
+          label="Escuela de procedencia"
           name="escuela_procedencia"
           value={form.escuela_procedencia}
           editing={editing}
           onChange={handleChange}
           placeholder="Nombre de la preparatoria / bachillerato"
-          colSpan={2}
+          className="sm:col-span-2 xl:col-span-1"
         />
         <StateSelector
-          label="Estado de Escolaridad"
+          label="Estado de escolaridad"
           value={form.estado_escolaridad}
           editing={editing}
           onChange={v => handleChange('estado_escolaridad', v)}
+        />
+        <Field
+          label={editing ? 'Fecha de terminación (opcional)' : 'Fecha de terminación'}
+          name="fecha_terminacion_procedencia"
+          type="date"
+          value={form.fecha_terminacion_procedencia}
+          editing={editing}
+          onChange={handleChange}
+          inputRef={fechaTerminacionInput}
         />
       </Section>
 

@@ -64,6 +64,7 @@ export interface Alumno {
   nacionalidad?: string | null;
   escuela_procedencia?: string | null;
   estado_escolaridad?: string | null;
+  fecha_terminacion_procedencia?: string | null;
 
   // Contacto y género
   telefono?: string | null;
