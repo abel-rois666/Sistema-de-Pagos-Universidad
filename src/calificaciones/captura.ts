@@ -5,6 +5,10 @@ export type CampoCaptura = 'parcial_1' | 'parcial_2' | 'parcial_3' | 'calificaci
 export type ValorCaptura = string | number | boolean | null;
 const parciales = ['parcial_1', 'parcial_2', 'parcial_3'] as const;
 
+export function esExtraordinario(tipo: string | null | undefined): boolean {
+  return /\bEXTRAORDINARIO\b/.test((tipo || '').toUpperCase().replace(/[_-]+/g, ' '));
+}
+
 export function normalizarValorCaptura(campo: CampoCaptura, raw: ValorCaptura): ValorCaptura {
   if ([...parciales, 'calificacion_final'].includes(campo)) {
     if (raw === null || raw === '' || (typeof raw === 'string' && !raw.trim())) return null;

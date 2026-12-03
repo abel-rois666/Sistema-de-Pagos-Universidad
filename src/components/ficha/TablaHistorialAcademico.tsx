@@ -25,8 +25,9 @@ const calificacionALetras = (num?: number | null): string => {
 
 
 
-export default function TablaHistorialAcademico({datosAgrupados,cantidad,esEspecialidad,minimo,columnas}: {
+export default function TablaHistorialAcademico({datosAgrupados,cantidad,esEspecialidad,minimo,columnas,onConsultarRecursamiento}: {
   datosAgrupados:any[];cantidad:number;esEspecialidad:boolean;minimo:number;columnas:ColumnaHistorial[];
+  onConsultarRecursamiento?: (origenId: string, cicloId: string) => void;
 }) {
   const [abiertas,setAbiertas]=useState<Set<string>>(new Set()),uid=useId();
   const ancho=260+columnas.reduce((sum,c)=>sum+c.ancho,0),anchoMovil=144+columnas.reduce((sum,c)=>sum+c.anchoMovil,0);
@@ -63,7 +64,7 @@ export default function TablaHistorialAcademico({datosAgrupados,cantidad,esEspec
                   </th>
                   {columnas.map(c=><td key={c.id} className={`historial-col-${c.id}`} data-estado={c.id==='final'?estado:undefined}
                     aria-label={c.id==='final'?`${notaHistorial(item.mejor_calificacion)} · ${estado}`:undefined}>{valor(item,c.id)}</td>)}
-                </tr>{abierta&&<tr className="historial-detalle"><td colSpan={totalColumnas}><div id={id}><DetalleMateriaHistorial item={item} minimo={minimo} especialidad={esEspecialidad}/></div></td></tr>}</React.Fragment>;
+                </tr>{abierta&&<tr className="historial-detalle"><td colSpan={totalColumnas}><div id={id}><DetalleMateriaHistorial item={item} minimo={minimo} especialidad={esEspecialidad} onConsultarRecursamiento={onConsultarRecursamiento}/></div></td></tr>}</React.Fragment>;
               })}
             </React.Fragment>)}
           </React.Fragment>)}

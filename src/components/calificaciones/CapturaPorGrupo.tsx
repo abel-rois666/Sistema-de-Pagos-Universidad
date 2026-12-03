@@ -1,5 +1,5 @@
 import EstadoError from '../ui/EstadoError';
-import { aplicarCambioCaptura, normalizarValorCaptura, type CampoCaptura, type ValorCaptura } from '../../calificaciones/captura';
+import { aplicarCambioCaptura, esExtraordinario, normalizarValorCaptura, type CampoCaptura, type ValorCaptura } from '../../calificaciones/captura';
 import { guardarCalificacionesLote } from '../../services/calificacionesService';
 import { useProteccionCaptura } from '../../app/ProteccionCaptura';
 import GradeCell from './GradeCell';
@@ -180,7 +180,8 @@ export default function CapturaPorGrupo({ cicloId: activeCicloId, refreshKey, se
         const { data: alumnosGrupo, error: agError } = await supabase
           .from('alumnos_grupos')
           .select('alumno_id, alumnos(nombre_completo, matricula)').abortSignal(consulta.signal)
-          .eq('grupo_id', selectedGrupoId);
+          .eq('grupo_id', selectedGrupoId)
+          .or(`asignatura_id.eq.${selectedMateriaId},asignatura_id.is.null`);
           
         if (agError) throw agError;
         
@@ -213,7 +214,10 @@ export default function CapturaPorGrupo({ cicloId: activeCicloId, refreshKey, se
           
           const califMap: Record<string, Partial<InscripcionAcademica>> = {};
           inscripciones?.forEach(ins => {
-            califMap[ins.alumno_id] = ins;
+            const grupoRecursamiento = ins.grupo_recursamiento_id;
+            if (!esExtraordinario(ins.tipo_evaluacion) && (!grupoRecursamiento || grupoRecursamiento === selectedGrupoId)) {
+              califMap[ins.alumno_id] = ins;
+            }
           });
           
           setCalificaciones(califMap);
@@ -448,6 +452,7 @@ export default function CapturaPorGrupo({ cicloId: activeCicloId, refreshKey, se
                           </td>
                           <td className="px-6 py-3 font-medium text-gray-900 dark:text-gray-100">
                             {ag.alumnos?.nombre_completo}
+                            {c.grupo_recursamiento_id && <span className="ml-2 text-xs font-medium text-[var(--ui-secundario)]">Recursamiento</span>}
                           </td>
                           
                           {nivelEducativo !== 'Especialidad' && (

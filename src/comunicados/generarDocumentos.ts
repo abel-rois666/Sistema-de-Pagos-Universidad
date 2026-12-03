@@ -7,6 +7,7 @@ import { ciclosBoletaElegibles } from './ciclos';
 import { seleccionarCalendario } from './preparacion';
 import { esPlanPagoTitulacion } from '../utils/cicloPlanPago';
 import { inspectPlan } from '../utils/planCoverageUtils';
+import { FILTRO_CALIFICACIONES_BOLETA } from '../calificaciones/lectura';
 import { prepararBoletaPdf, prepararCalendarioPdf, prepararCalendarioPagosPdf,
   prepararHorarioGruposPdf, type DocumentoPreparado } from './documentos';
 
@@ -44,8 +45,8 @@ export async function generarDocumentosAlumno(
     supabase.from('planes_estudio').select('id,nombre,clave_legado,modelo,modalidad,tipo_periodo,rvoe,carreras(nombre)')
       .eq('id', fila.planId).single(),
     !sinBoleta && cicloBoleta ? supabase.from('inscripciones_academicas')
-      .select('id,alumno_id,ciclo_id,ciclo_legado,asignatura_id,calificacion_final,estatus,asignaturas(nombre,clave_legado,creditos,numero_periodo,clasificacion_clave,clasificacion_nombre,plan_id,planes_estudio(modelo))')
-      .eq('alumno_id', fila.alumno.id).eq('ciclo_id', cicloBoleta.id) : Promise.resolve({ data: [], error: null }),
+      .select('id,alumno_id,ciclo_id,ciclo_legado,asignatura_id,tipo_evaluacion,calificacion_final,estatus,asignaturas(nombre,clave_legado,creditos,numero_periodo,clasificacion_clave,clasificacion_nombre,plan_id,planes_estudio(modelo))')
+      .eq('alumno_id', fila.alumno.id).eq('ciclo_id', cicloBoleta.id).or(FILTRO_CALIFICACIONES_BOLETA) : Promise.resolve({ data: [], error: null }),
     !sinBoleta && cicloBoleta ? supabase.from('alumnos_grupos')
       .select('grupo_id,grupos!inner(id,codigo_grupo,grado,ciclo_id,plan_id)')
       .eq('alumno_id', fila.alumno.id).eq('grupos.ciclo_id', cicloBoleta.id)
@@ -91,7 +92,7 @@ export async function generarDocumentosAlumno(
   let grado: number | null = null;
   if (!sinBoleta && String(plan.modelo).toUpperCase() === 'FLEXIBLE') {
     const historico = await supabase.from('inscripciones_academicas')
-      .select('ciclo_id,ciclo_legado,asignaturas(plan_id)').eq('alumno_id', fila.alumno.id);
+      .select('ciclo_id,ciclo_legado,asignaturas(plan_id)').eq('alumno_id', fila.alumno.id).or(FILTRO_CALIFICACIONES_BOLETA);
     if (historico.error) throw new Error(historico.error.message);
     const cicloPorId = new Map(ciclos.map(item => [item.id, item.nombre]));
     const nombres = [...new Set((historico.data || []).filter(item => {

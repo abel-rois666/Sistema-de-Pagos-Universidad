@@ -1,4 +1,5 @@
 import Buscador from '../ui/Buscador';
+import { acreditacionesUnicas } from '../../calificaciones/lectura';
 import SeleccionProgramasExportacion, { etiquetaProgramaExportacion } from '../ui/SeleccionProgramasExportacion';
 import { usePreparacionExportacion } from '../../hooks/usePreparacionExportacion';
 import ResultadosProgramasExportacion from '../ui/ResultadosProgramasExportacion';
@@ -175,9 +176,7 @@ export default function WizardLayoutDGAIR() {
 
       // Filtrar las aprobadas de las válidas
       const minAprobatoria = carrera.calificacion_minima_aprobatoria || 6;
-      const inscAprobadas = inscValidas.filter((insc: any) => 
-        (insc.calificacion_final || 0) >= minAprobatoria
-      );
+      const inscAprobadas = acreditacionesUnicas(inscValidas, minAprobatoria);
 
       // Ordenar aprobadas por ciclo para pasarlas al analista
       inscAprobadas.sort((a, b) => {

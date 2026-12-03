@@ -1,6 +1,7 @@
 import { promedioCicloTruncado as calcularPromedioTruncado } from './promedioAcademico';
 import type { AppConfig, CicloEscolar, Empleado } from '../types';
 import { esAsignaturaIngles } from './asignaturaIngles';
+import { evaluacionesParaBoleta } from '../calificaciones/lectura';
 
 export interface BoletaOpciones {
   copias: number;
@@ -368,7 +369,7 @@ export const renderBoletasHTML = ({
 }) => {
   
   const calificacionesPorAlumno: Record<string, any[]> = {};
-  inscripciones.forEach(ins => {
+  evaluacionesParaBoleta(inscripciones).forEach(ins => {
     if (!calificacionesPorAlumno[ins.alumno_id]) {
       calificacionesPorAlumno[ins.alumno_id] = [];
     }
@@ -627,7 +628,7 @@ export const generateBoletasZip = async ({
   const zip = new JSZip();
 
   const calificacionesPorAlumno: Record<string, any[]> = {};
-  inscripciones.forEach(ins => {
+  evaluacionesParaBoleta(inscripciones).forEach(ins => {
     if (!calificacionesPorAlumno[ins.alumno_id]) {
       calificacionesPorAlumno[ins.alumno_id] = [];
     }
@@ -769,7 +770,7 @@ export const crearBoletaPDF = async ({
   onProgress(1, 1, `${alumno.nombres} ${alumno.apellido_paterno}`);
 
   const calificacionesPorAlumno: Record<string, any[]> = {};
-  inscripciones.forEach(ins => {
+  evaluacionesParaBoleta(inscripciones).forEach(ins => {
     if (!calificacionesPorAlumno[ins.alumno_id]) calificacionesPorAlumno[ins.alumno_id] = [];
     calificacionesPorAlumno[ins.alumno_id].push(ins);
   });

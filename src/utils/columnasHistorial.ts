@@ -6,7 +6,7 @@ export interface ColumnaHistorial {
 export const COLUMNAS_INICIALES: ColumnaHistorialId[] = ['ordinario','extra1','extra2','recursamiento','creditos'];
 export interface MateriaColumnas {
   ordinario?: {parcial_1?: unknown; parcial_2?: unknown; parcial_3?: unknown; promedio_calculado?: unknown; calificacion_final?: unknown}|null;
-  extras: {calificacion_final?: unknown}[];
+  extras: {calificacion_final?: unknown; tipo_evaluacion?: string | null}[];
 }
 export function catalogoColumnasHistorial(esEspecialidad: boolean): ColumnaHistorial[] {
   return [
@@ -24,7 +24,26 @@ export function catalogoColumnasHistorial(esEspecialidad: boolean): ColumnaHisto
     {id:'creditos',etiqueta:'Créd.',nombre:'Créditos',ancho:62,anchoMovil:56},
   ];
 }
-/** Conserva la correspondencia de intentos usada por la tabla previa; no reordena evaluaciones. */
+function intentosPorTipo(extras: MateriaColumnas['extras']) {
+  const conTipo = extras.map(registro => ({
+    registro,
+    tipo: (registro.tipo_evaluacion || '').trim().toUpperCase().replace(/[_-]+/g, ' '),
+  }));
+  const extraordinarios = conTipo.filter(({ tipo }) => /\bEXTRAORDINARIO\b/.test(tipo));
+  const recursamientos = conTipo.filter(({ tipo }) => /\bRECURSAMIENTO\b/.test(tipo));
+  if (!extraordinarios.length && !recursamientos.length) return null;
+
+  const primero = extraordinarios.find(({ tipo }) => /\b1(?:ER|RO|O)?\b/.test(tipo));
+  const segundo = extraordinarios.find(({ tipo }) => /\b2(?:DO|O)?\b/.test(tipo));
+  const sinNumero = extraordinarios.filter(({ tipo }) => !/\b[12](?:ER|RO|DO|O)?\b/.test(tipo));
+  return {
+    primero: primero?.registro ?? sinNumero[0]?.registro,
+    segundo: segundo?.registro ?? sinNumero[primero ? 0 : 1]?.registro,
+    recursamiento: recursamientos[recursamientos.length - 1]?.registro,
+  };
+}
+
+/** Conserva la posición histórica cuando ningún intento tiene un tipo reconocible. */
 export function valorEvaluacionHistorial(item: MateriaColumnas, columna: ColumnaHistorialId, especialidad: boolean): unknown {
   switch(columna) {
     case 'p1': case 'evaluacion': return item.ordinario?.parcial_1;
@@ -32,9 +51,15 @@ export function valorEvaluacionHistorial(item: MateriaColumnas, columna: Columna
     case 'p3': return item.ordinario?.parcial_3;
     case 'promedio': return item.ordinario?.promedio_calculado;
     case 'ordinario': return especialidad ? item.ordinario?.calificacion_final ?? item.ordinario?.parcial_1 : item.ordinario?.calificacion_final;
-    case 'extra1': return item.extras[0]?.calificacion_final;
-    case 'extra2': return item.extras[1]?.calificacion_final;
-    case 'recursamiento': return item.extras[especialidad ? 0 : 2]?.calificacion_final;
+    case 'extra1': case 'extra2': case 'recursamiento': {
+      const porTipo = intentosPorTipo(item.extras);
+      if (porTipo) {
+        const clave = columna === 'extra1' ? 'primero' : columna === 'extra2' ? 'segundo' : 'recursamiento';
+        return porTipo[clave]?.calificacion_final;
+      }
+      const posicion = columna === 'extra1' ? 0 : columna === 'extra2' ? 1 : especialidad ? 0 : 2;
+      return item.extras[posicion]?.calificacion_final;
+    }
     default: return undefined;
   }
 }
