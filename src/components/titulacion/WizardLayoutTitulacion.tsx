@@ -7,8 +7,10 @@ import React, { useState, useEffect, useRef } from 'react';
 import { supabase, getAppConfig, fetchAllSupabase } from '../../lib/supabase';
 import { ChevronRight, FileSpreadsheet, AlertTriangle, ChevronLeft, Settings, Save, ChevronDown, ChevronUp, ShieldCheck, ShieldAlert } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { generarLayoutTitulacionDGAIR, TitulacionAlumnoData, ENTIDADES_CATALOGO, TIPOS_ANTECEDENTE_CATALOGO, generateFolioControl, prepararDatosLayoutTitulacion } from '../../utils/titulacionExportUtils';
+import { generarLayoutTitulacionDGAIR, TitulacionAlumnoData, TIPOS_ANTECEDENTE_CATALOGO, generateFolioControl, prepararDatosLayoutTitulacion } from '../../utils/titulacionExportUtils';
 import type { AppConfig, Empleado } from '../../types';
+import { getEntidadInfo, OPCIONES_ENTIDAD_ANTECEDENTE } from '../../titulacion/layoutTitulacion';
+import { proponerFechaTerminoAntecedente } from '../../titulacion/layoutTitulosContrato';
 import RevisionLayoutTitulacion, {AvisoDatosPropuestosTitulacion, IncidenciasLayoutTitulacion} from './RevisionLayoutTitulacion';
 import './layoutTitulacion.css';
 
@@ -196,8 +198,7 @@ export default function WizardLayoutTitulacion() {
       else if (['ESPECIALIDAD', 'MAESTRIA', 'MAESTRÍA'].includes(nivel)) defaultIdTipoAnt = '2';
       else if (nivel === 'LICENCIATURA') defaultIdTipoAnt = '4';
 
-      const entidadProcedenciaObj = Object.values(ENTIDADES_CATALOGO).find(e => e.nombre === (al.estado_escolaridad || '').trim().toUpperCase() || e.id === parseInt(al.estado_escolaridad || '', 10).toString().padStart(2, '0'));
-      const defaultIdEntidadAnt = entidadProcedenciaObj ? entidadProcedenciaObj.id : '';
+      const defaultIdEntidadAnt = getEntidadInfo(al.estado_escolaridad).id;
 
       let defFInicioCarrera = '';
       let defFFinCarrera = '';
@@ -229,7 +230,7 @@ export default function WizardLayoutTitulacion() {
           fecha_examen: defFechaExamen,
           fecha_exencion: defFechaExencion,
           antecedente_inicio: '',
-          antecedente_fin: '',
+          antecedente_fin: proponerFechaTerminoAntecedente(al.fecha_terminacion_procedencia),
           cedula_especialidad: '',
           folio_control: defaultFolio,
           id_autorizacion: defaultIdAut,
@@ -476,7 +477,11 @@ export default function WizardLayoutTitulacion() {
           <div className="space-y-4">
             {queue.map((item) => {
               const isExpanded = expandedId === item.alumno.uid;
-              const hasErrors = !item.configuracion.modalidad_id || (!item.configuracion.entidad_federativa_antecedente && !item.alumno.estado_escolaridad);
+              const hasErrors = !item.configuracion.modalidad_id || !item.configuracion.entidad_federativa_antecedente;
+              const fechaAntecedenteId = `layout-${item.alumno.uid}-antecedente_fin`;
+              const entidadAntecedenteId = `layout-${item.alumno.uid}-entidad_federativa_antecedente`;
+              const fechaTomadaDeFicha = item.configuracion.antecedente_fin &&
+                item.configuracion.antecedente_fin === item.alumno.fecha_terminacion_procedencia;
               
               return (
                 <div key={item.alumno.uid} className={`bg-white dark:bg-[#1c2228] rounded-xl border transition-all overflow-hidden ${hasErrors ? 'border-orange-300 dark:border-orange-800/50' : 'border-gray-200 dark:border-gray-700'}`}>
@@ -541,8 +546,23 @@ export default function WizardLayoutTitulacion() {
                       </div>
 
                       <div>
-                        <label htmlFor={`layout-${item.alumno.uid}-antecedente_fin`} className="block text-xs font-bold text-gray-500 mb-1">Fecha Término Antecedente <span className="text-red-500">*</span></label>
-                        <input type="date" id={`layout-${item.alumno.uid}-antecedente_fin`} value={item.configuracion.antecedente_fin} onChange={e => updateConfig(item.alumno.uid, 'antecedente_fin', e.target.value)} className="w-full p-2 text-sm border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-[#1c2228]" />
+                        <label htmlFor={fechaAntecedenteId} className="block text-xs font-bold text-gray-500 mb-1">Fecha de término del antecedente <span aria-hidden="true" className="text-red-500">*</span></label>
+                        <input
+                          type="date"
+                          id={fechaAntecedenteId}
+                          value={item.configuracion.antecedente_fin}
+                          onChange={e => updateConfig(item.alumno.uid, 'antecedente_fin', e.target.value)}
+                          className="ui-campo w-full"
+                          required
+                          aria-describedby={`${fechaAntecedenteId}-ayuda`}
+                        />
+                        <p id={`${fechaAntecedenteId}-ayuda`} className="mt-1 text-xs leading-relaxed ui-texto-secundario">
+                          {fechaTomadaDeFicha
+                            ? 'Tomada de Escolaridad de procedencia. Puedes corregirla para este archivo.'
+                            : item.configuracion.antecedente_fin
+                              ? 'Esta fecha se usará en el archivo.'
+                              : 'Captura la fecha del documento del antecedente.'}
+                        </p>
                       </div>
 
                       <div>
@@ -598,13 +618,20 @@ export default function WizardLayoutTitulacion() {
                             </select>
                           </div>
                           <div className="md:col-span-2">
-                            <label htmlFor={`layout-${item.alumno.uid}-entidad_federativa_antecedente`} className="block text-xs font-bold text-gray-500 mb-1">Entidad Federativa Antecedente</label>
-                            <select id={`layout-${item.alumno.uid}-entidad_federativa_antecedente`} value={item.configuracion.entidad_federativa_antecedente} onChange={e => updateConfig(item.alumno.uid, 'entidad_federativa_antecedente', e.target.value)} className="w-full p-2 text-sm border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-[#1c2228]">
-                              <option value="">(SELECCIONE UNA ENTIDAD)</option>
-                              {Array.from(new Set(Object.values(ENTIDADES_CATALOGO).map(e => JSON.stringify(e)))).map(str => JSON.parse(str)).sort((a,b) => parseInt(a.id) - parseInt(b.id)).map(e => (
+                            <label htmlFor={entidadAntecedenteId} className="block text-xs font-bold text-gray-500 mb-1">Entidad federativa del antecedente <span aria-hidden="true" className="text-red-500">*</span></label>
+                            <select id={entidadAntecedenteId} value={item.configuracion.entidad_federativa_antecedente} onChange={e => updateConfig(item.alumno.uid, 'entidad_federativa_antecedente', e.target.value)} className="ui-campo w-full" required aria-describedby={!item.configuracion.entidad_federativa_antecedente ? `${entidadAntecedenteId}-ayuda` : undefined}>
+                              <option value="" disabled>Selecciona una entidad</option>
+                              {OPCIONES_ENTIDAD_ANTECEDENTE.map(e => (
                                 <option key={e.id} value={e.id}>{e.id} - {e.nombre}</option>
                               ))}
                             </select>
+                            {!item.configuracion.entidad_federativa_antecedente && (
+                              <p id={`${entidadAntecedenteId}-ayuda`} className="mt-1 text-xs leading-relaxed ui-texto-secundario">
+                                {item.alumno.estado_escolaridad
+                                  ? 'El estado de escolaridad registrado requiere revisión. Selecciona la entidad que figura en el antecedente.'
+                                  : 'Selecciona la entidad que figura en el antecedente.'}
+                              </p>
+                            )}
                           </div>
                         </>
                       )}
@@ -624,11 +651,6 @@ export default function WizardLayoutTitulacion() {
 
                       {/* Warnings de Datos Base */}
                       <div className="col-span-1 md:col-span-2 lg:col-span-3 space-y-2 mt-2">
-                        {!item.alumno.estado_escolaridad && (
-                          <div className="text-xs text-orange-600 dark:text-orange-400 font-bold flex items-center gap-1">
-                            <AlertTriangle size={14}/> Falta Entidad de procedencia en la ficha del alumno. Quedará vacío (SIN SELECCIONAR).
-                          </div>
-                        )}
                         {item.alumno.carrera?.nivel_educativo === 'LICENCIATURA' && item.alumno.servicio_social?.estatus === 'LIBERADO' && !item.alumno.servicio_social?.variante_legal && (
                           <div className="text-xs text-orange-600 dark:text-orange-400 font-bold flex items-center gap-1">
                             <AlertTriangle size={14}/> Falta variante legal de Servicio Social en la base de datos. Quedará vacío.

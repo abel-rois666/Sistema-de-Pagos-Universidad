@@ -12,6 +12,10 @@ function fechaExcel(texto:string):Date|null {
   return y>=1900 && fecha.getUTCFullYear()===y && fecha.getUTCMonth()===m-1 && fecha.getUTCDate()===d ? fecha : null;
 }
 
+export function proponerFechaTerminoAntecedente(fecha: string | null | undefined): string {
+  return fecha && fechaExcel(fecha) ? fecha : '';
+}
+
 export function prepararFilaLayout(valores:unknown[]) {
   const errores:string[]=[];
   const textos=valores.map(v=>v==null?'':String(v).trim());
