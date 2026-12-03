@@ -14,10 +14,12 @@
 .cobertura-planes .cobertura-tabla td[data-columna=alumnoNombre] a{display:inline;overflow-wrap:anywhere}
 .cobertura-planes .cobertura-tabla td[data-columna=alumnoNombre] a svg{display:inline;vertical-align:middle}
 .cobertura-planes .cobertura-tabla [data-columna=licenciatura]{width:150px;max-width:180px}
+.cobertura-planes .cobertura-tabla [data-columna=estatusAlumno]{width:105px}
 .cobertura-planes .cobertura-tabla [data-columna=tipo]{width:130px;max-width:150px}
 .cobertura-planes .cobertura-tabla [data-columna=observaciones],.cobertura-planes .cobertura-tabla [data-columna=faltantes]{width:160px;max-width:180px}
 .cobertura-planes .cobertura-tabla [data-columna=conceptos]{width:75px}
 .cobertura-planes .cobertura-tabla td[data-columna=monto]{white-space:nowrap;overflow-wrap:normal;font-variant-numeric:tabular-nums}
+.cobertura-planes .cobertura-tabla [data-columna=parcialidades]{min-width:122px;width:135px;overflow-wrap:normal}
 .cobertura-planes .cobertura-tabla td span{font-size:11px}
 .cobertura-planes .cobertura-tabla td span.inline-flex{padding:3px 7px;line-height:1.4}
 .cobertura-planes .cobertura-desplazamiento:focus-visible{outline:2px solid #1456f0;outline-offset:-2px}

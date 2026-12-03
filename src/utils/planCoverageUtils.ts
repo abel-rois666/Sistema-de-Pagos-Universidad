@@ -1,9 +1,13 @@
 import type { Alumno, CicloEscolar, PaymentPlan, PaymentPlanDetalle } from '../types';
+import { formatCicloEscolar } from './formatUtils';
 
 export type PlanCoverageStatus = 'COMPLETO' | 'INCOMPLETO' | 'SIN_PLAN';
 export type PlanCoverageIntegralFilter = 'TODOS' | 'INTEGRAL' | 'NO_INTEGRAL';
+export const ESTATUS_ALUMNO_COBERTURA = { ACTIVO: 'Activo', EGRESADO: 'Egresado', TITULADO: 'Titulado' } as const;
+export type EstatusAlumnoCobertura = keyof typeof ESTATUS_ALUMNO_COBERTURA;
 export const PLAN_COVERAGE_COLUMNS = [
   { key: 'alumnoNombre', label: 'Alumno' },
+  { key: 'estatusAlumno', label: 'Estatus del alumno' },
   { key: 'licenciatura', label: 'Licenciatura' },
   { key: 'tipo', label: 'Tipo / folio' },
   { key: 'integral', label: 'Plan integral' },
@@ -11,9 +15,12 @@ export const PLAN_COVERAGE_COLUMNS = [
   { key: 'estado', label: 'Situación' },
   { key: 'conceptos', label: 'Conceptos' },
   { key: 'monto', label: 'Monto programado' },
+  { key: 'parcialidades', label: 'Parcialidad mensual' },
   { key: 'faltantes', label: 'Faltantes' },
 ] as const;
 export type PlanCoverageColumn = typeof PLAN_COVERAGE_COLUMNS[number]['key'];
+export const DEFAULT_PLAN_COVERAGE_COLUMNS = PLAN_COVERAGE_COLUMNS
+  .map(column => column.key).filter(key => key !== 'parcialidades');
 
 export interface PlanCoverageEntry {
   key: string;
@@ -21,6 +28,7 @@ export interface PlanCoverageEntry {
   cicloNombre: string;
   alumnoId: string;
   alumnoNombre: string;
+  estatusAlumno: EstatusAlumnoCobertura;
   matricula: string;
   licenciatura: string;
   planId?: string;
@@ -31,12 +39,14 @@ export interface PlanCoverageEntry {
   estado: PlanCoverageStatus;
   conceptos: number;
   monto: number;
+  parcialidades: number[];
   faltantes: string[];
 }
 
 export interface PlanCoverageCycle {
   cicloId: string;
   cicloNombre: string;
+  cicloTipo: string;
   alumnos: number;
   alumnosConPlanCompleto: number;
   alumnosSinPlanCompleto: number;
@@ -51,6 +61,7 @@ export interface PlanCoverageCycle {
 export interface PlanCoverageFilters {
   cicloId: string;
   licenciaturas: string[];
+  estatusAlumnos?: string[];
   tipos: string[];
   observaciones: string[];
   integral: PlanCoverageIntegralFilter;
@@ -65,6 +76,7 @@ export function filterPlanCoverage(cycles: PlanCoverageCycle[], filters: PlanCov
     .map(ciclo => {
       const eligible = ciclo.entries.filter(entry =>
         (filters.licenciaturas.length === 0 || filters.licenciaturas.includes(entry.licenciatura)) &&
+        (!filters.estatusAlumnos?.length || filters.estatusAlumnos.includes(entry.estatusAlumno)) &&
         (filters.tipos.length === 0 || (entry.estado !== 'SIN_PLAN' && filters.tipos.includes(entry.tipo))) &&
         (filters.observaciones.length === 0 || entry.observaciones.some(observacion => filters.observaciones.includes(observacion))) &&
         (filters.integral === 'TODOS' || (entry.estado !== 'SIN_PLAN' && entry.integral === (filters.integral === 'INTEGRAL'))) &&
@@ -76,6 +88,23 @@ export function filterPlanCoverage(cycles: PlanCoverageCycle[], filters: PlanCov
       ).map(entry => entry.alumnoId));
       return { ...ciclo, entries: eligible.filter(entry => matchingStudents.has(entry.alumnoId)) };
     });
+}
+
+export const etiquetaCicloCobertura = (ciclo: PlanCoverageCycle) =>
+  formatCicloEscolar({ nombre: ciclo.cicloNombre, tipo_periodo: ciclo.cicloTipo });
+
+export function ciclosExportablesCobertura(cycles: readonly PlanCoverageCycle[]) {
+  return cycles.filter(ciclo => ciclo.planes > 0).sort((a, b) =>
+    b.cicloNombre.localeCompare(a.cicloNombre, 'es-MX', { numeric: true })
+    || a.cicloTipo.localeCompare(b.cicloTipo, 'es-MX') || a.cicloId.localeCompare(b.cicloId));
+}
+
+/** La selección de la descarga es independiente del ciclo consultado en pantalla. */
+export function filtrarCoberturaParaExportar(
+  ciclosConPlanes: PlanCoverageCycle[], filters: PlanCoverageFilters, seleccion: readonly string[] | null,
+) {
+  const ciclos = ciclosConPlanes.filter(ciclo => ciclo.planes > 0 && (seleccion === null || seleccion.includes(ciclo.cicloId)));
+  return filterPlanCoverage(ciclos, { ...filters, cicloId: 'TODOS' });
 }
 
 export function summarizeCoverage(cycles: Pick<PlanCoverageCycle, 'entries'>[]) {
@@ -114,11 +143,22 @@ interface Concepto {
 const clean = (value: unknown) => String(value ?? '').trim();
 
 const institutionalStatus = (alumno: Alumno) => clean(alumno.estatus).toLocaleUpperCase('es-MX').replace(/[_\s]+/g, ' ');
-const canIncludePlan = (alumno: Alumno) => ['ACTIVO', 'EGRESADO', 'TITULADO', 'EGRESADO TITULADO'].includes(institutionalStatus(alumno));
-const canIncludeWithoutPlan = (alumno: Alumno) => ['ACTIVO', 'EGRESADO'].includes(institutionalStatus(alumno));
+function estatusAlumnoCobertura(alumno: Alumno): EstatusAlumnoCobertura | null {
+  const estatus = institutionalStatus(alumno);
+  if (estatus === 'EGRESADO TITULADO') return 'TITULADO';
+  return estatus === 'ACTIVO' || estatus === 'EGRESADO' || estatus === 'TITULADO' ? estatus : null;
+}
+const canIncludeWithoutPlan = (estatus: EstatusAlumnoCobertura | null) => estatus === 'ACTIVO' || estatus === 'EGRESADO';
 
 const hasAmount = (value: unknown) => value !== null && value !== undefined && clean(value) !== '';
 const amount = (value: unknown) => Number(value);
+const formatoMoneda = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
+export const formatParcialidades = (montos: readonly number[]) =>
+  montos.length ? montos.map(monto => formatoMoneda.format(monto)).join(' · ') : '—';
+
+const esParcialidadNumerada = (concepto: string) =>
+  /^(?:[1-9]\d*(?:\.?\s*(?:ER|RO|DO|TO|MO|VO|NO|O|º|°))? PAGO|PAGO [1-9]\d*)$/iu
+    .test(concepto.replace(/\s+/g, ' '));
 
 export function inspectPlan(plan: PaymentPlan) {
   const useDetails = (plan.detalles?.length ?? 0) > 0;
@@ -129,14 +169,15 @@ export function inspectPlan(plan: PaymentPlan) {
 
   let conceptos = 0;
   let monto = 0;
+  const parcialidades = new Set<number>();
   const faltantes: string[] = [];
+  const wide = plan as unknown as Record<string, unknown>;
 
   for (let index = 1; index <= 18; index++) {
     const detail = details.get(index);
     // La pantalla del plan usa los detalles normalizados cuando existen.
     // No mezclar en ese caso campos numerados antiguos que ya no se muestran.
     if (useDetails && !detail) continue;
-    const wide = plan as unknown as Record<string, unknown>;
     const row: Concepto = useDetails ? {
       concepto: clean(detail?.concepto),
       fecha: clean(detail?.fecha_vencimiento),
@@ -153,11 +194,18 @@ export function inspectPlan(plan: PaymentPlan) {
     if (!row.concepto) faltantes.push(`#${index}: concepto`);
     if (!row.fecha) faltantes.push(`#${index}: fecha`);
     if (!hasAmount(row.cantidad)) faltantes.push(`#${index}: monto`);
-    else if (Number.isFinite(amount(row.cantidad))) monto += amount(row.cantidad);
+    else {
+      const importe = amount(row.cantidad);
+      if (Number.isFinite(importe)) {
+        monto += importe;
+        if (importe >= 0 && (typeof row.cantidad === 'number' || typeof row.cantidad === 'string')
+          && esParcialidadNumerada(row.concepto)) parcialidades.add(importe);
+      }
+    }
   }
 
   if (conceptos === 0) faltantes.push('Sin conceptos programados');
-  return { completo: faltantes.length === 0, conceptos, monto, faltantes };
+  return { completo: faltantes.length === 0, conceptos, monto, parcialidades: [...parcialidades], faltantes };
 }
 
 export function buildPlanCoverage(ciclos: CicloEscolar[], alumnos: Alumno[], planes: PaymentPlan[]): PlanCoverageCycle[] {
@@ -168,21 +216,27 @@ export function buildPlanCoverage(ciclos: CicloEscolar[], alumnos: Alumno[], pla
     if (byName.has(name)) byName.set(name, null);
     else byName.set(name, alumno);
   }
+  const ciclosPorNombre = new Map<string, string | null>();
+  for (const ciclo of ciclos) {
+    ciclosPorNombre.set(ciclo.nombre, ciclosPorNombre.has(ciclo.nombre) ? null : ciclo.id);
+  }
 
   return ciclos.map(ciclo => {
     const cyclePlans = planes
-      .filter(plan => plan.ciclo_id === ciclo.id || (!plan.ciclo_id && plan.ciclo_escolar === ciclo.nombre))
+      .filter(plan => (plan.ciclo_id || ciclosPorNombre.get(plan.ciclo_escolar || '')) === ciclo.id)
       .flatMap(plan => {
         const alumno = (plan.alumno_id && byId.get(plan.alumno_id)) || byName.get(clean(plan.nombre_alumno).toLocaleUpperCase('es-MX'));
-        return alumno && canIncludePlan(alumno) ? [{ plan, alumno }] : [];
+        if (!alumno) return [];
+        const estatusAlumno = estatusAlumnoCobertura(alumno);
+        return estatusAlumno ? [{ plan, alumno, estatusAlumno }] : [];
       });
-    const studentIds = new Set<string>(alumnos.filter(alumno => canIncludeWithoutPlan(alumno) && alumno.ciclo_ultima_asignacion_grado === ciclo.id).map(alumno => alumno.id));
+    const studentIds = new Set<string>(alumnos.filter(alumno => canIncludeWithoutPlan(estatusAlumnoCobertura(alumno)) && alumno.ciclo_ultima_asignacion_grado === ciclo.id).map(alumno => alumno.id));
     const entries: PlanCoverageEntry[] = [];
     const typeCount = new Map<string, { total: number; completos: number }>();
     const completeStudentIds = new Set<string>();
     const studentsWithPlan = new Set<string>();
 
-    for (const { plan, alumno } of cyclePlans) {
+    for (const { plan, alumno, estatusAlumno } of cyclePlans) {
       const alumnoId = alumno.id;
       studentIds.add(alumnoId);
       studentsWithPlan.add(alumnoId);
@@ -205,6 +259,7 @@ export function buildPlanCoverage(ciclos: CicloEscolar[], alumnos: Alumno[], pla
         cicloNombre: ciclo.nombre,
         alumnoId,
         alumnoNombre: alumno.nombre_completo || plan.nombre_alumno || 'Alumno sin nombre',
+        estatusAlumno,
         matricula: clean(alumno.matricula),
         licenciatura: clean(plan.licenciatura) || clean(alumno.licenciatura) || 'Sin licenciatura',
         planId: plan.id,
@@ -215,18 +270,21 @@ export function buildPlanCoverage(ciclos: CicloEscolar[], alumnos: Alumno[], pla
         estado: review.completo ? 'COMPLETO' : 'INCOMPLETO',
         conceptos: review.conceptos,
         monto: review.monto,
+        parcialidades: review.parcialidades,
         faltantes: review.faltantes,
       });
     }
 
     for (const alumno of alumnos) {
-      if (!canIncludeWithoutPlan(alumno) || alumno.ciclo_ultima_asignacion_grado !== ciclo.id || studentsWithPlan.has(alumno.id)) continue;
+      const estatusAlumno = estatusAlumnoCobertura(alumno);
+      if (!estatusAlumno || !canIncludeWithoutPlan(estatusAlumno) || alumno.ciclo_ultima_asignacion_grado !== ciclo.id || studentsWithPlan.has(alumno.id)) continue;
       entries.push({
         key: `sin-plan:${ciclo.id}:${alumno.id}`,
         cicloId: ciclo.id,
         cicloNombre: ciclo.nombre,
         alumnoId: alumno.id,
         alumnoNombre: alumno.nombre_completo,
+        estatusAlumno,
         matricula: clean(alumno.matricula),
         licenciatura: clean(alumno.licenciatura) || 'Sin licenciatura',
         folio: '—',
@@ -236,6 +294,7 @@ export function buildPlanCoverage(ciclos: CicloEscolar[], alumnos: Alumno[], pla
         estado: 'SIN_PLAN',
         conceptos: 0,
         monto: 0,
+        parcialidades: [],
         faltantes: ['Sin plan registrado en el ciclo'],
       });
     }
@@ -245,6 +304,7 @@ export function buildPlanCoverage(ciclos: CicloEscolar[], alumnos: Alumno[], pla
     return {
       cicloId: ciclo.id,
       cicloNombre: ciclo.nombre,
+      cicloTipo: clean(ciclo.tipo_periodo),
       alumnos: studentIds.size,
       alumnosConPlanCompleto: completeStudentIds.size,
       alumnosSinPlanCompleto: studentIds.size - completeStudentIds.size,
