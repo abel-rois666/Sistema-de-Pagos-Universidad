@@ -1,6 +1,7 @@
 import ExcelJS from 'exceljs';
 import { prepararFilaLayout, validarPlantillaLayout } from './layoutTitulosContrato';
 import type { AppConfig, Empleado } from '../types';
+import { ESTADOS_LIST, getStateAbbr } from '../utils/geoUtils';
 
 export interface TitulacionAlumnoData {
   alumno: any;
@@ -125,6 +126,10 @@ export const ENTIDADES_CATALOGO: Record<string, { id: string, nombre: string }> 
   'EXTRANJERO': { id: '33', nombre: 'EXTRANJERO' }
 };
 
+const entidadesPorId = new Map(Object.values(ENTIDADES_CATALOGO).map(entidad => [entidad.id, entidad]));
+export const OPCIONES_ENTIDAD_ANTECEDENTE = [...entidadesPorId.values()].sort((a, b) => a.id.localeCompare(b.id));
+const ENTIDAD_SIN_IDENTIFICAR = { id: '', nombre: '' };
+
 const MODALIDADES_TITULACION: Record<string, string> = {
   '1': 'POR TESIS',
   '2': 'POR PROMEDIO',
@@ -171,35 +176,19 @@ const TIPOS_ANTECEDENTE: Record<string, { id: string, desc: string }> = {
   'LICENCIATURA': { id: '4', desc: 'BACHILLERATO' }
 };
 
-export function getEntidadInfo(estadoName?: string | null): { id: string, nombre: string } {
-  if (!estadoName) return { id: '', nombre: '' };
-  let normalized = estadoName.trim().toUpperCase();
-
-  // If it's a numeric ID like "15" or "09" or "9"
-  const asNumber = parseInt(normalized, 10);
-  if (!isNaN(asNumber) && asNumber >= 1 && asNumber <= 33) {
-    const padded = asNumber.toString().padStart(2, '0');
-    const found = Object.values(ENTIDADES_CATALOGO).find(e => e.id === padded);
-    if (found) return found;
+export function getEntidadInfo(valor?: string | number | null): { id: string, nombre: string } {
+  const clave = String(valor ?? '').trim().toUpperCase().replace(/\s+/g, ' ');
+  if (!clave) return ENTIDAD_SIN_IDENTIFICAR;
+  if (/^\d{1,2}$/.test(clave)) {
+    return entidadesPorId.get(clave.padStart(2, '0')) ?? ENTIDAD_SIN_IDENTIFICAR;
   }
 
-  // Remove accents for searching
-  normalized = normalized.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const directa = ENTIDADES_CATALOGO[clave];
+  if (directa) return directa;
 
-  // Direct match
-  if (ENTIDADES_CATALOGO[normalized]) {
-    return ENTIDADES_CATALOGO[normalized];
-  }
-
-  // Find in keys by removing accents from keys too
-  for (const key of Object.keys(ENTIDADES_CATALOGO)) {
-    const normalizedKey = key.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-    if (normalized === normalizedKey || normalizedKey.includes(normalized) || normalized.includes(normalizedKey)) {
-      return ENTIDADES_CATALOGO[key];
-    }
-  }
-
-  return { id: '', nombre: '' };
+  const abreviatura = getStateAbbr(clave.replace(/\./g, ''));
+  const estado = ESTADOS_LIST.find(entidad => entidad.abbr === (abreviatura === 'GR' ? 'GRO' : abreviatura));
+  return estado ? ENTIDADES_CATALOGO[estado.nombre.toUpperCase()] ?? ENTIDAD_SIN_IDENTIFICAR : ENTIDAD_SIN_IDENTIFICAR;
 }
 
 export async function crearLibroLayoutTitulacion(
@@ -264,10 +253,9 @@ export function prepararDatosLayoutTitulacion(alumnosData:TitulacionAlumnoData[]
       const descAut = idAut ? AUTORIZACIONES_RECONOCIMIENTO[idAut] || '' : '';
 
       // Entidades
-      // Entidades
       const idEntidadManual = configuracion.entidad_federativa_antecedente;
       const entidadProcedencia = idEntidadManual
-        ? Object.values(ENTIDADES_CATALOGO).find(e => e.id === idEntidadManual) || { id: '', nombre: '' }
+        ? entidadesPorId.get(idEntidadManual) ?? ENTIDAD_SIN_IDENTIFICAR
         : getEntidadInfo(alumno.estado_escolaridad);
 
       // Tipo Antecedente
