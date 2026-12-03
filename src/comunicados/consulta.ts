@@ -6,6 +6,7 @@ import { esNuevoIngresoSinBoleta, esPrimerGradoPersonal, tieneHistorialAnterior,
   type GrupoComunicado, type ReferenciaPlanPagoComunicado, type SeleccionDocumento } from './preparacion';
 import { esAsignaturaIngles } from '../utils/asignaturaIngles';
 import { ciclosBoletaElegibles } from './ciclos';
+import { FILTRO_CALIFICACIONES_BOLETA } from '../calificaciones/lectura';
 
 interface GrupoFila { id: string; ciclo_id: string; plan_id: string; codigo_grupo: string; turno: string }
 interface AlumnoGrupoFila { id: string; alumno_id: string; grupo_id: string }
@@ -97,7 +98,7 @@ export async function revisarComunicadosDelCiclo(cicloId: string, cicloBoletaId:
     porIds(planIds, lote => paginar<PlanFila>((desde, hasta) => supabase.from('planes_estudio')
       .select('id,tipo_periodo,modalidad').in('id', lote).order('id').range(desde, hasta))),
     porIds(alumnoIds, lote => paginar<InscripcionFila>((desde, hasta) => supabase.from('inscripciones_academicas')
-      .select('id,alumno_id,ciclo_id,calificacion_final,asignaturas(plan_id,nombre)').in('alumno_id', lote)
+      .select('id,alumno_id,ciclo_id,calificacion_final,asignaturas(plan_id,nombre)').in('alumno_id', lote).or(FILTRO_CALIFICACIONES_BOLETA)
       .order('id').range(desde, hasta))),
     porIds(alumnoIds, lote => paginar<PaymentPlan>((desde, hasta) => supabase.from('planes_pago')
       .select('*,detalles:planes_pago_detalles(*)').in('alumno_id', lote).eq('ciclo_id', cicloId)

@@ -1,5 +1,7 @@
 import { supabase } from '../lib/supabase';
 import { useAppStore } from '../store/useAppStore';
+import { esExtraordinario } from '../calificaciones/captura';
+import { errorOperacionAcademica } from '../services/operacionesAcademicasService';
 
 export interface SyncKardexResult {
   success: boolean;
@@ -8,7 +10,7 @@ export interface SyncKardexResult {
   planesAfectados?: number;
 }
 
-export async function prepKardexAlumno(
+async function prepKardexAlumno(
   alumno: { id: string; matricula: string | null; estatus: string | null },
   asignaturas: { id: string; clave_legado: string | null; plan_id: string | null }[],
   planes: { id: string; clave_legado: string | null; tipo_periodo: string | null }[],
@@ -83,7 +85,11 @@ export async function prepKardexAlumno(
 
   const registrosUnicos = new Map<string, any>();
   for (const reg of registrosMapeados) {
-    const key = `${reg.alumno_id}_${reg.asignatura_id}_${reg.ciclo_id || 'NULL'}`;
+    const tipo = String(reg.tipo_evaluacion).trim().toUpperCase().replace(/[_\s-]+/g, ' ');
+    const intento = esExtraordinario(tipo)
+      ? [tipo, reg.calificacion_final, reg.parcial_1, reg.parcial_2, reg.parcial_3, reg.observaciones]
+      : [tipo];
+    const key = JSON.stringify([reg.alumno_id, reg.asignatura_id, reg.ciclo_id || reg.ciclo_legado, ...intento]);
     const existente = registrosUnicos.get(key);
     
     if (!existente) {
@@ -127,43 +133,17 @@ export async function syncAlumnoKardex(
     return { success: false, message: prep.message };
   }
   
-  const { registrosFinales, planIdsImportados } = prep;
-
-  await supabase.from('inscripciones_academicas').delete().eq('alumno_id', alumno.id);
-  const { error: insertError } = await supabase.from('inscripciones_academicas').insert(registrosFinales);
-
-  if (insertError) throw insertError;
-
-  if (!planIdsImportados) return { success: false, message: 'Error' };
-
-  const { data: programasExistentes } = await supabase
-    .from('alumno_programas')
-    .select('plan_id')
-    .eq('alumno_id', alumno.id);
-
-  const planIdsExistentes = (programasExistentes || []).map(p => p.plan_id);
-  const planesFaltantes = planIdsImportados.filter(pid => !planIdsExistentes.includes(pid));
-
-  if (planesFaltantes.length > 0) {
-    const nuevosRegistros = planesFaltantes.map(pid => ({
-      alumno_id: alumno.id,
-      plan_id: pid,
-      estatus: alumno.estatus || 'CURSANDO',
-      fecha_inscripcion: new Date().toISOString().split('T')[0]
-    }));
-    await supabase.from('alumno_programas').insert(nuevosRegistros);
-  }
-
-  // Marcar al alumno como sincronizado en la base de datos local
-  await supabase.from('alumnos').update({ 
-    kardex_sincronizado: true,
-    kardex_sincronizado_at: new Date().toISOString()
-  }).eq('id', alumno.id);
+  const { data: total, error } = await supabase.rpc('importar_kardex_ges_v1', {
+    p_alumno: alumno.id, p_filas: prep.registrosFinales,
+  });
+  if (error?.code === 'PGRST202') throw new Error('La importación actualizada de kardex aún no está disponible en esta instalación.');
+  if (error) throw errorOperacionAcademica(error);
+  if (!Number.isInteger(total)) throw new Error('No se recibió la confirmación de la importación.');
 
   return {
     success: true,
-    message: `Sincronizado: ${registrosFinales.length} registros.`,
-    registrosAfectados: registrosFinales.length,
-    planesAfectados: planIdsImportados.length
+    message: `Sincronizado: ${total} registros de GES 4.`,
+    registrosAfectados: total,
+    planesAfectados: prep.planIdsImportados?.length ?? 0
   };
 }

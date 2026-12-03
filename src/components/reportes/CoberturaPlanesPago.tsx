@@ -5,8 +5,12 @@ import Buscador from '../ui/Buscador';
 import { useAppStore } from '../../store/useAppStore';
 import { useCicloModulo } from '../../hooks/useCicloModulo';
 import { MultiSelectFilter } from '../MultiSelectFilter';
-import { buildPlanCoverage, countPlanObservations, filterPlanCoverage, PLAN_COVERAGE_COLUMNS, summarizeCoverage, type PlanCoverageColumn, type PlanCoverageEntry, type PlanCoverageFilters, type PlanCoverageIntegralFilter, type PlanCoverageStatus } from '../../utils/planCoverageUtils';
-import { createPlanCoveragePdf } from '../../utils/planCoveragePdf';
+import ExportarCoberturaPlanes from './ExportarCoberturaPlanes';
+import { formatCicloEscolar } from '../../utils/formatUtils';
+import { buildPlanCoverage, ciclosExportablesCobertura, countPlanObservations, DEFAULT_PLAN_COVERAGE_COLUMNS, ESTATUS_ALUMNO_COBERTURA,
+  etiquetaCicloCobertura, filterPlanCoverage, formatParcialidades, PLAN_COVERAGE_COLUMNS, summarizeCoverage, type EstatusAlumnoCobertura,
+  type PlanCoverageColumn, type PlanCoverageEntry, type PlanCoverageFilters, type PlanCoverageIntegralFilter, type PlanCoverageStatus,
+} from '../../utils/planCoverageUtils';
 import './coberturaPlanesPago.css';
 
 const money = (value: number) => new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(value);
@@ -14,19 +18,21 @@ const countStudents = (rows: PlanCoverageEntry[]) => new Set(rows.map(row => row
 const PAGE_SIZE = 20;
 type SortKey = PlanCoverageColumn;
 const COLUMN_STORAGE_KEY = 'plan_coverage_visible_columns';
-const defaultColumns = PLAN_COVERAGE_COLUMNS.map(column => column.key);
+const columnKeys = PLAN_COVERAGE_COLUMNS.map(column => column.key);
+const columnasNumericas = new Set<PlanCoverageColumn>(['conceptos', 'monto', 'parcialidades']);
 const readVisibleColumns = (): PlanCoverageColumn[] => {
   try {
     const saved = JSON.parse(localStorage.getItem(COLUMN_STORAGE_KEY) || 'null');
     if (Array.isArray(saved)) {
-      const valid = saved.filter((key): key is PlanCoverageColumn => defaultColumns.includes(key));
+      const valid = saved.filter((key): key is PlanCoverageColumn => columnKeys.includes(key));
       return ['alumnoNombre', ...valid.filter(key => key !== 'alumnoNombre')];
     }
   } catch { /* Preferencias locales no disponibles. */ }
-  return defaultColumns;
+  return DEFAULT_PLAN_COVERAGE_COLUMNS;
 };
 const compareEntries = (a: PlanCoverageEntry, b: PlanCoverageEntry, key: SortKey) => {
   if (key === 'conceptos' || key === 'monto') return a[key] - b[key];
+  if (key === 'parcialidades') return (a.parcialidades[0] ?? -1) - (b.parcialidades[0] ?? -1);
   if (key === 'integral') return Number(a.integral) - Number(b.integral);
   const aValue = key === 'faltantes' || key === 'observaciones' ? a[key].join('; ') : key === 'tipo' ? `${a.tipo} ${a.folio}` : a[key];
   const bValue = key === 'faltantes' || key === 'observaciones' ? b[key].join('; ') : key === 'tipo' ? `${b.tipo} ${b.folio}` : b[key];
@@ -41,6 +47,7 @@ export default function CoberturaPlanesPago() {
   const [cicloId, setCicloId] = useCicloModulo('cobertura-planes-pago', ciclos, activeCicloId,
     currentUser?.id, { todos: true, inicialId: restoredFilters?.cicloId });
   const [selectedLicenciaturas, setSelectedLicenciaturas] = useState<string[]>(restoredFilters?.licenciaturas || []);
+  const [selectedEstatus, setSelectedEstatus] = useState<string[]>(restoredFilters?.estatusAlumnos || []);
   const [selectedTipos, setSelectedTipos] = useState<string[]>(restoredFilters?.tipos || []);
   const [selectedObservaciones, setSelectedObservaciones] = useState<string[]>(restoredFilters?.observaciones || []);
   const [integral, setIntegral] = useState<PlanCoverageIntegralFilter>(restoredFilters?.integral === 'INTEGRAL' || restoredFilters?.integral === 'NO_INTEGRAL' ? restoredFilters.integral : 'TODOS');
@@ -51,6 +58,7 @@ export default function CoberturaPlanesPago() {
   const [pages, setPages] = useState<Record<string, number>>({});
   const [visibleColumns, setVisibleColumns] = useState<PlanCoverageColumn[]>(readVisibleColumns);
   const [showColumnSettings, setShowColumnSettings] = useState(false);
+  const [mostrarExportacion, setMostrarExportacion] = useState(false);
   const visibleColumnDefs = PLAN_COVERAGE_COLUMNS.filter(column => visibleColumns.includes(column.key));
   useEffect(() => {
     try { localStorage.setItem(COLUMN_STORAGE_KEY, JSON.stringify(visibleColumns)); } catch { /* Preferencias locales no disponibles. */ }
@@ -67,6 +75,13 @@ export default function CoberturaPlanesPago() {
   };
 
   const report = useMemo(() => buildPlanCoverage(ciclos, alumnos, plans), [ciclos, alumnos, plans]);
+  const ciclosConPlanes = useMemo(() => ciclosExportablesCobertura(report), [report]);
+  const opcionesEstatus = useMemo(() => {
+    const disponibles = new Set(report.flatMap(ciclo => ciclo.entries.map(entry => entry.estatusAlumno)));
+    return Object.keys(ESTATUS_ALUMNO_COBERTURA).filter(valor => disponibles.has(valor as EstatusAlumnoCobertura));
+  }, [report]);
+  const ciclosOrdenados = useMemo(() => [...ciclos].sort((a, b) => b.nombre.localeCompare(a.nombre, 'es-MX', { numeric: true })
+    || formatCicloEscolar(a).localeCompare(formatCicloEscolar(b), 'es-MX')), [ciclos]);
   const availableLicenciaturas = useMemo(() => Array.from(new Set<string>(
     report.flatMap(ciclo => ciclo.entries.map(entry => entry.licenciatura))
   )).sort((a, b) => a.localeCompare(b, 'es')), [report]);
@@ -77,26 +92,15 @@ export default function CoberturaPlanesPago() {
     report.flatMap(ciclo => ciclo.entries.flatMap(entry => entry.observaciones))
   )).sort((a, b) => a.localeCompare(b, 'es')), [report]);
 
-  const cycles = useMemo(() => filterPlanCoverage(report, {
-    cicloId, licenciaturas: selectedLicenciaturas, tipos: selectedTipos,
+  const filtros = useMemo<PlanCoverageFilters>(() => ({
+    cicloId, licenciaturas: selectedLicenciaturas, estatusAlumnos: selectedEstatus, tipos: selectedTipos,
     observaciones: selectedObservaciones, integral, busqueda, estado,
-  }), [report, cicloId, selectedLicenciaturas, selectedTipos, selectedObservaciones, integral, busqueda, estado]);
+  }), [cicloId, selectedLicenciaturas, selectedEstatus, selectedTipos, selectedObservaciones, integral, busqueda, estado]);
+  const cycles = useMemo(() => filterPlanCoverage(report, filtros), [report, filtros]);
 
   const rows = cycles.flatMap(ciclo => ciclo.entries);
   const summary = summarizeCoverage(cycles);
 
-  const exportPDF = () => {
-    const doc = createPlanCoveragePdf(cycles, {
-      ciclo: cicloId === 'TODOS' ? 'Todos' : ciclos.find(ciclo => ciclo.id === cicloId)?.nombre || 'Sin nombre',
-      licenciatura: selectedLicenciaturas.length === 0 || selectedLicenciaturas.length === availableLicenciaturas.length ? 'Todas' : selectedLicenciaturas.join(', '),
-      tipo: selectedTipos.length === 0 || selectedTipos.length === availableTipos.length ? 'Todos' : selectedTipos.join(', '),
-      observaciones: selectedObservaciones.length === 0 ? 'Todas' : selectedObservaciones.join(', '),
-      integral: integral === 'TODOS' ? 'Todos' : integral === 'INTEGRAL' ? 'Solo integrales' : 'Sin integral',
-      busqueda: busqueda.trim(),
-      estado: estado === 'TODOS' ? 'Todos' : estado === 'SIN_PLAN' ? 'Sin plan' : estado === 'COMPLETO' ? 'Completos' : 'Incompletos',
-    }, visibleColumnDefs.map(column => column.key));
-    doc.save(`cobertura_planes_pago_${new Date().toLocaleDateString('sv-SE')}.pdf`);
-  };
   const renderCell = (entry: PlanCoverageEntry, key: PlanCoverageColumn) => {
     switch (key) {
       case 'alumnoNombre': return <td key={key} data-columna={key} className="p-3 align-top font-medium">
@@ -106,7 +110,7 @@ export default function CoberturaPlanesPago() {
             alumnoId: entry.alumnoId,
             ...(entry.planId ? { initialPlanId: entry.planId } : {}),
             fromCoverageReport: true,
-            coverageFilters: { cicloId, licenciaturas: selectedLicenciaturas, tipos: selectedTipos, observaciones: selectedObservaciones, integral, busqueda, estado },
+            coverageFilters: filtros,
           }}
           title={entry.planId ? `Abrir plan ${entry.folio} de ${entry.alumnoNombre}` : `Abrir ficha de ${entry.alumnoNombre}; sin plan en este ciclo`}
           className="inline-flex items-center gap-1 text-[#1456f0] dark:text-blue-400 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1456f0]"
@@ -115,6 +119,7 @@ export default function CoberturaPlanesPago() {
         </Link>
         {entry.matricula && <span className="block text-xs font-normal text-[#8e8e93]">{entry.matricula}</span>}
       </td>;
+      case 'estatusAlumno': return <td key={key} data-columna={key} className="p-3 align-top">{ESTATUS_ALUMNO_COBERTURA[entry.estatusAlumno]}</td>;
       case 'licenciatura': return <td key={key} data-columna={key} className="p-3 align-top">{entry.licenciatura}</td>;
       case 'tipo': return <td key={key} data-columna={key} className="p-3 align-top">{entry.tipo}<span className="block text-xs text-[#8e8e93]">{entry.folio}</span></td>;
       case 'integral': return <td key={key} data-columna={key} className="p-3 align-top">
@@ -126,6 +131,7 @@ export default function CoberturaPlanesPago() {
       case 'estado': return <td key={key} data-columna={key} className="p-3 align-top"><span className={`inline-flex px-2 py-1 rounded-full text-xs font-semibold ${entry.estado === 'COMPLETO' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300' : entry.estado === 'INCOMPLETO' ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300' : 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-100'}`}>{entry.estado === 'SIN_PLAN' ? 'Sin plan' : entry.estado === 'COMPLETO' ? 'Completo' : 'Incompleto'}</span></td>;
       case 'conceptos': return <td key={key} data-columna={key} className="p-3 align-top text-right tabular-nums">{entry.conceptos || '—'}</td>;
       case 'monto': return <td key={key} data-columna={key} className="p-3 align-top text-right tabular-nums">{entry.estado === 'SIN_PLAN' ? '—' : money(entry.monto)}</td>;
+      case 'parcialidades': return <td key={key} data-columna={key} className="p-3 align-top text-right tabular-nums">{formatParcialidades(entry.parcialidades)}</td>;
       case 'faltantes': return <td key={key} data-columna={key} className="p-3 align-top text-xs text-[#45515e] dark:text-gray-400 max-w-[180px]">{entry.faltantes.length ? entry.faltantes.join('; ') : '—'}</td>;
     }
   };
@@ -142,8 +148,8 @@ export default function CoberturaPlanesPago() {
                 <p className="text-sm text-[#45515e] dark:text-gray-400 mt-1">Consulta alumnos, tipos y planes completos por ciclo escolar.</p>
               </div>
             </div>
-            <button onClick={exportPDF} disabled={rows.length === 0} className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#1456f0] hover:bg-[#1048cd] text-white text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1456f0]">
-              <Download size={18} /> Descargar PDF
+            <button type="button" onClick={() => setMostrarExportacion(true)} disabled={!ciclosConPlanes.length} className="ui-boton ui-boton-primario">
+              <Download size={18} aria-hidden="true" /> Exportar reporte
             </button>
           </div>
         </div>
@@ -153,9 +159,19 @@ export default function CoberturaPlanesPago() {
             <label className="text-xs font-semibold text-[#45515e] dark:text-gray-300">Ciclo escolar
               <select value={cicloId} onChange={event => { setCicloId(event.target.value); setPages({}); }} className="mt-1.5 w-full rounded-lg border border-[#d1d5db] dark:border-gray-700 bg-white dark:bg-[#1c2228] px-3 py-2.5 text-sm text-[#222222] dark:text-gray-100">
                 <option value="TODOS">Todos los ciclos</option>
-                {ciclos.map(ciclo => <option key={ciclo.id} value={ciclo.id}>{ciclo.nombre}</option>)}
+                {ciclosOrdenados.map(ciclo => <option key={ciclo.id} value={ciclo.id}>{formatCicloEscolar(ciclo)}</option>)}
               </select>
             </label>
+            <div className="min-w-0 text-xs font-semibold text-[#45515e] dark:text-gray-300">
+              <span>Estatus del alumno</span>
+              <div className="mt-1.5">
+                <MultiSelectFilter ariaLabel="Estatus del alumno" fullWidth options={opcionesEstatus} selected={selectedEstatus}
+                  label={!selectedEstatus.length || selectedEstatus.length === opcionesEstatus.length ? 'Todos' : selectedEstatus.length === 1
+                    ? ESTATUS_ALUMNO_COBERTURA[selectedEstatus[0] as EstatusAlumnoCobertura] : `${selectedEstatus.length} estatus`}
+                  formatLabel={valor => ESTATUS_ALUMNO_COBERTURA[valor as EstatusAlumnoCobertura]}
+                  onChange={valor => { setSelectedEstatus(valor); setPages({}); }} />
+              </div>
+            </div>
             <div className="min-w-0 text-xs font-semibold text-[#45515e] dark:text-gray-300">
               <span className="block">Licenciatura</span>
               <div className="mt-1.5">
@@ -217,10 +233,10 @@ export default function CoberturaPlanesPago() {
               <SlidersHorizontal size={16} /> Columnas visibles ({visibleColumnDefs.length}/{PLAN_COVERAGE_COLUMNS.length})
             </button>
             {showColumnSettings && <fieldset className="mt-3 rounded-xl border border-[#d1d5db] bg-[#f8faff] p-4 dark:border-gray-700 dark:bg-[#1c2228]">
-              <legend className="sr-only">Elegir columnas del reporte y del PDF</legend>
+              <legend className="sr-only">Elegir columnas del reporte y las exportaciones</legend>
               <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                <p className="text-xs text-[#45515e] dark:text-gray-300">Elige las columnas de la tabla y del PDF. Alumno permanece visible para abrir su plan.</p>
-                <button type="button" onClick={() => setVisibleColumns(defaultColumns)} className="text-xs font-semibold text-[#1456f0] hover:underline dark:text-blue-400">Mostrar todas</button>
+                <p className="text-xs text-[#45515e] dark:text-gray-300">Elige las columnas de la tabla y de las exportaciones. Alumno permanece visible para abrir su plan.</p>
+                <button type="button" onClick={() => setVisibleColumns(columnKeys)} className="text-xs font-semibold text-[#1456f0] hover:underline dark:text-blue-400">Mostrar todas</button>
               </div>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
                 {PLAN_COVERAGE_COLUMNS.map(column => <label key={column.key} className="flex items-center gap-2 text-xs text-[#45515e] dark:text-gray-200">
@@ -229,6 +245,9 @@ export default function CoberturaPlanesPago() {
                 </label>)}
               </div>
             </fieldset>}
+            {visibleColumns.includes('parcialidades') && <p className="mt-2 text-xs text-[#45515e] dark:text-gray-300">
+              Parcialidad mensual muestra los importes programados de 1er pago, 2do pago y demás pagos numerados. Cada importe aparece una sola vez por plan.
+            </p>}
           </div>
 
           <p className="text-xs text-[#45515e] dark:text-gray-400">Un plan es completo cuando tiene al menos una fila con concepto, fecha y monto capturados; $0 es válido. Las filas sin concepto ni fecha con monto vacío o $0 de relleno no se evalúan. Un plan semestral o cuatrimestral es integral mientras tenga una o más observaciones guardadas; esta clasificación es independiente de completo o incompleto. Al seleccionar varias observaciones se muestran planes que contienen cualquiera de ellas. Se incluyen alumnos activos y egresados; los titulados solo aparecen en ciclos donde tienen plan. Los alumnos en baja quedan fuera. «Sin plan» se limita a la última asignación de grado. Los totales y el PDF respetan los filtros; el PDF incluye todas las filas filtradas.</p>
@@ -262,7 +281,7 @@ export default function CoberturaPlanesPago() {
             return <section key={ciclo.cicloId} className="rounded-xl border border-[#e5e7eb] dark:border-white/10 overflow-hidden">
               <div className="px-4 py-3 bg-[#f8faff] dark:bg-[#1c2228] border-b border-[#e5e7eb] dark:border-white/10">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                  <h2 className="text-base font-semibold" style={{ fontFamily: 'var(--font-display)' }}>{ciclo.cicloNombre}</h2>
+                  <h2 className="text-base font-semibold" style={{ fontFamily: 'var(--font-display)' }}>{etiquetaCicloCobertura(ciclo)}</h2>
                   <p className="text-xs text-[#45515e] dark:text-gray-400">{countStudents(ciclo.entries)} alumnos · {ciclo.entries.filter(entry => entry.estado !== 'SIN_PLAN').length} planes · {integralEntries.length} integrales · {countStudents(integralEntries)} alumnos con integral</p>
                 </div>
                 <div className="flex flex-wrap gap-2 mt-2">{types.size ? Array.from(types, ([tipo, total]) => <span key={tipo} className="px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-900/30 text-blue-800 dark:text-blue-200 text-xs font-medium">{tipo}: {total}</span>) : <span className="text-xs text-[#8e8e93]">Sin planes registrados</span>}</div>
@@ -272,10 +291,10 @@ export default function CoberturaPlanesPago() {
                   <span className="text-[#8e8e93]">Un plan puede figurar en varias.</span>
                 </div>}
               </div>
-              <div className="cobertura-desplazamiento overflow-x-auto custom-scrollbar" tabIndex={0} role="region" aria-label={`Cobertura de ${ciclo.cicloNombre}, tabla desplazable`}>
+              <div className="cobertura-desplazamiento overflow-x-auto custom-scrollbar" tabIndex={0} role="region" aria-label={`Cobertura de ${etiquetaCicloCobertura(ciclo)}, tabla desplazable`}>
                 <table className="cobertura-tabla w-full" style={{minWidth:visibleColumnDefs.length>6?1000:visibleColumnDefs.length>3?680:0}}>
                   <thead className="bg-[#f2f3f5] dark:bg-[#202831] text-[#45515e] dark:text-gray-300 text-xs uppercase tracking-wide">
-                    <tr>{visibleColumnDefs.map(({ key, label }) => <th key={key} data-columna={key} scope="col" aria-sort={sortKey === key ? sortDirection === 'asc' ? 'ascending' : 'descending' : 'none'} className={`p-3 ${key === 'conceptos' || key === 'monto' ? 'text-right' : 'text-left'}`}><button type="button" onClick={() => changeSort(key)} className={`inline-flex items-center gap-1 hover:text-[#1456f0] dark:hover:text-blue-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1456f0] ${key === 'conceptos' || key === 'monto' ? 'justify-end w-full' : ''}`}>{label}<ArrowUpDown size={13} aria-hidden="true" /></button></th>)}</tr>
+                    <tr>{visibleColumnDefs.map(({ key, label }) => <th key={key} data-columna={key} scope="col" aria-sort={sortKey === key ? sortDirection === 'asc' ? 'ascending' : 'descending' : 'none'} className={`p-3 ${columnasNumericas.has(key) ? 'text-right' : 'text-left'}`}><button type="button" onClick={() => changeSort(key)} className={`inline-flex items-center gap-1 hover:text-[#1456f0] dark:hover:text-blue-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1456f0] ${columnasNumericas.has(key) ? 'justify-end w-full' : ''}`}>{label}<ArrowUpDown size={13} aria-hidden="true" /></button></th>)}</tr>
                   </thead>
                   <tbody className="divide-y divide-[#e5e7eb] dark:divide-white/10">
                     {pageEntries.map(entry => <tr key={entry.key} className="hover:bg-blue-50/40 dark:hover:bg-blue-900/10">
@@ -297,6 +316,8 @@ export default function CoberturaPlanesPago() {
           {rows.length === 0 && <div className="rounded-xl border border-dashed border-[#d1d5db] dark:border-gray-700 p-10 text-center text-[#45515e] dark:text-gray-400">No hay alumnos o planes que coincidan con estos filtros.</div>}
         </div>
       </div>
+      {mostrarExportacion && <ExportarCoberturaPlanes ciclosConPlanes={ciclosConPlanes} filtros={filtros}
+        columnas={visibleColumnDefs.map(columna => columna.key)} onCerrar={() => setMostrarExportacion(false)} />}
     </main>
   );
 }

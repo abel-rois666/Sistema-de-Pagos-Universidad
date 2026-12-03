@@ -1,5 +1,6 @@
 import { participaEnPromedio } from '../../utils/promedioAcademico';
 import React, { useState, useEffect, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Loader2, AlertCircle } from 'lucide-react';
 import CabeceraHistorial from '../ficha/CabeceraHistorial';
 import TablaHistorialAcademico from '../ficha/TablaHistorialAcademico';
@@ -42,6 +43,7 @@ const getCicloWeight = (cicloStr?: string | null): number => {
 };
 
 export default function TabHistorialAcademico({ alumno, ampliado = false, onAmpliar }: TabHistorialAcademicoProps) {
+  const navegar = useNavigate();
   const [columnasElegidas,setColumnasElegidas]=useState<ColumnaHistorialId[]>([...COLUMNAS_INICIALES]);
   const [ocultarColumnasVacias,setOcultarColumnasVacias]=useState(false);
   const [historial, setHistorial] = useState<any[]>([]);
@@ -572,7 +574,10 @@ export default function TabHistorialAcademico({ alumno, ampliado = false, onAmpl
            </p>
         </div>
       ) : (
-        <TablaHistorialAcademico datosAgrupados={datosAgrupados} cantidad={datosFiltrados.length} esEspecialidad={esEspecialidad} columnas={columnasVisibles} minimo={calificacionMinima}/>
+        <TablaHistorialAcademico datosAgrupados={datosAgrupados} cantidad={datosFiltrados.length} esEspecialidad={esEspecialidad} columnas={columnasVisibles} minimo={calificacionMinima}
+          onConsultarRecursamiento={['ADMINISTRADOR', 'COORDINADOR CONTROL ESCOLAR', 'COORDINADOR ACADEMICO'].includes(currentUser?.rol || '')
+            ? (origenId, cicloId) => navegar('/calificaciones', { state: { recursamiento: { alumnoId: alumno.id, cicloId, origenId } } })
+            : undefined} />
 
       )}
       

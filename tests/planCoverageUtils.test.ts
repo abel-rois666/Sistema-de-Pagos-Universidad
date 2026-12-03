@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Alumno, CicloEscolar, PaymentPlan } from '../src/types';
-import { buildPlanCoverage, countPlanObservations, filterPlanCoverage, inspectPlan, summarizeCoverage } from '../src/utils/planCoverageUtils';
+import { buildPlanCoverage, ciclosExportablesCobertura, countPlanObservations, filtrarCoberturaParaExportar, filterPlanCoverage, inspectPlan, summarizeCoverage } from '../src/utils/planCoverageUtils';
+import { crearCoberturaCSV } from '../src/utils/planCoverageExport';
 import { createPlanCoveragePdf } from '../src/utils/planCoveragePdf';
 
 const ciclo = (id: string) => ({ id, nombre: `Ciclo ${id}`, activo: id === 'actual' }) as CicloEscolar;
@@ -99,6 +100,44 @@ test('cuenta varios planes por alumno y limita los sin plan a la última asignac
   assert.equal(report[0].entries.filter(row => row.alumnoId === 'a1').length, 2);
   assert.equal(report[1].entries.some(row => row.alumnoId === 'a3' && row.estado === 'SIN_PLAN'), true);
   assert.equal(report[1].entries.some(row => row.alumnoId === 'a1' && row.estado === 'SIN_PLAN'), false);
+});
+
+test('muestra cada parcialidad numerada una vez en orden del plan y excluye otros conceptos', () => {
+  const planVariable = plan('p1', 'a1', 'actual', {
+    concepto_1: '1er pago', cantidad_1: 1600,
+    concepto_2: '2do   pago', cantidad_2: 1600,
+    concepto_3: '3.º PAGO', cantidad_3: 1530,
+    concepto_4: 'RVOE', cantidad_4: 500,
+    concepto_5: 'REINSCRIPCIÓN', cantidad_5: 700,
+    concepto_6: 'INSCRIPCIÓN', cantidad_6: 900,
+    concepto_7: 'GASTOS ADMINISTRATIVOS', cantidad_7: 300,
+    concepto_8: 'CONSTANCIAS DE RENOVACIÓN DE BECA', cantidad_8: 200,
+    concepto_9: '1ER PAGO RVOE', cantidad_9: 1500,
+    concepto_10: '4TO PAGO', cantidad_10: null,
+    cantidad_11: 0,
+  });
+  assert.deepEqual(inspectPlan(planVariable).parcialidades, [1600, 1530]);
+  const report = buildPlanCoverage([ciclo('actual')], [alumno('a1', 'actual'), alumno('a2', 'actual')], [planVariable]);
+  assert.deepEqual(report[0].entries.find(fila => fila.planId === 'p1')?.parcialidades, [1600, 1530]);
+  assert.deepEqual(report[0].entries.find(fila => fila.estado === 'SIN_PLAN')?.parcialidades, []);
+  const filtros = { ciclo: 'Actual', licenciatura: 'Todas', busqueda: '' };
+  assert.doesNotMatch(createPlanCoveragePdf(report, filtros).output(), /Parcialidad mensual/);
+  const pdf = createPlanCoveragePdf(report, filtros, ['alumnoNombre', 'parcialidades']).output();
+  assert.match(pdf, /Parcialidad mensual/);
+  assert.ok(pdf.includes('$1,600.00') && pdf.includes('$1,530.00'));
+});
+
+test('la parcialidad toma los detalles normalizados y conserva el cero programado', () => {
+  const normalizado = plan('p1', 'a1', 'actual', {
+    concepto_4: '4TO PAGO', cantidad_4: 999,
+    detalles: [
+      { id: 'd1', plan_id: 'p1', indice_concepto: 1, concepto: 'PAGO 1', fecha_vencimiento: null, cantidad: 0, estatus: 'PENDIENTE' },
+      { id: 'd2', plan_id: 'p1', indice_concepto: 2, concepto: '2DO PAGO', fecha_vencimiento: null, cantidad: 1600, estatus: 'PAGADO' },
+      { id: 'd3', plan_id: 'p1', indice_concepto: 3, concepto: '3ER PAGO', fecha_vencimiento: null, cantidad: 1600, estatus: 'PENDIENTE' },
+    ],
+  });
+  assert.deepEqual(inspectPlan(normalizado).parcialidades, [0, 1600]);
+  assert.deepEqual(inspectPlan({ ...normalizado, detalles: normalizado.detalles?.slice(1) }).parcialidades, [1600]);
 });
 
 test('excluye bajas y prospectos; titulados solo aparecen donde tienen plan', () => {
@@ -234,4 +273,40 @@ test('genera un PDF con detalles y un ciclo sin planes', () => {
   assert.ok(contenido.includes(`${pdf.getNumberOfPages()} de ${pdf.getNumberOfPages()}`));
   const selectedColumns = createPlanCoveragePdf(report, { ciclo: 'Todos', licenciatura: 'Todas', busqueda: '', observaciones: 'Inglés' }, ['alumnoNombre', 'integral', 'observaciones']);
   assert.ok(new Uint8Array(selectedColumns.output('arraybuffer')).length > 1000);
+});
+
+test('CSV y PDF filtran por estatus de alumno y seleccionan ciclos con planes por ID', () => {
+  const sem = { ...ciclo('sem'), nombre: '2026-2', tipo_periodo: 'Semestral' };
+  const cuat = { ...ciclo('cuat'), nombre: '2026-2', tipo_periodo: 'Cuatrimestral' };
+  const sinPlan = ciclo('vacío');
+  const reporte = buildPlanCoverage([sem, cuat, sinPlan], [
+    alumno('a1', sem.id), alumno('a2', sem.id, 'EGRESADO'), alumno('a3', cuat.id, 'EGRESADO_TITULADO'),
+    alumno('a4', sinPlan.id), alumno('a5', sem.id, 'BAJA'),
+  ], [
+    plan('activo-1', 'a1', sem.id),
+    plan('egreso-1', 'a2', sem.id),
+    plan('titulado-1', 'a3', cuat.id, { concepto_1: '1ER PAGO', cantidad_1: 1600 }),
+    plan('legado-ambiguo', 'a3', cuat.id, { ciclo_id: null, ciclo_escolar: '2026-2' }),
+    plan('no-incluir-baja', 'a5', sem.id),
+  ]);
+  const filtros = { cicloId: sem.id, estatusAlumnos: ['ACTIVO', 'TITULADO'], licenciaturas: [], tipos: [], observaciones: [],
+    integral: 'TODOS' as const, estado: 'TODOS' as const, busqueda: '' };
+  assert.deepEqual(filterPlanCoverage(reporte, filtros)[0].entries.map(fila => fila.planId), ['activo-1']);
+  const exportables = ciclosExportablesCobertura(reporte);
+  assert.deepEqual(exportables.map(fila => fila.cicloId), ['cuat', 'sem']);
+  const todos = filtrarCoberturaParaExportar(exportables, filtros, null);
+  assert.deepEqual(todos.flatMap(c => c.entries.map(fila => fila.planId)), ['titulado-1', 'activo-1']);
+  assert.deepEqual(filtrarCoberturaParaExportar(exportables, filtros, []), []);
+  const seleccionados = filtrarCoberturaParaExportar(exportables, filtros, [cuat.id]);
+  const columnas = ['alumnoNombre', 'estatusAlumno', 'tipo', 'parcialidades'] as const;
+  const csv = crearCoberturaCSV(seleccionados, columnas);
+  assert.equal(csv.charCodeAt(0), 0xfeff);
+  assert.match(csv, /"Ciclo escolar","Periodicidad","Matrícula","Alumno","Estatus del alumno","Tipo de plan","Folio","Parcialidad mensual"/);
+  assert.match(csv, /"2026-2","Cuatrimestral","","Alumno a3","Titulado","Cuatrimestral","titulado-1","1600.00"/);
+  assert.doesNotMatch(csv, /activo-1|egreso-1|Sin plan|legado-ambiguo/);
+  const pdf = createPlanCoveragePdf(seleccionados, {
+    ciclo: '2026-2 Cuatrimestral', licenciatura: 'Todas', busqueda: '', estatusAlumnos: 'Activo, Titulado',
+  }, columnas).output();
+  assert.match(pdf, /titulado-1/);
+  assert.doesNotMatch(pdf, /activo-1|egreso-1|legado-ambiguo/);
 });

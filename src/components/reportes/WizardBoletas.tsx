@@ -8,6 +8,7 @@ import type { AppConfig, Empleado, CicloEscolar } from '../../types';
 import { renderBoletasHTML } from '../../utils/boletasExportUtils';
 import { useAppStore } from '../../store/useAppStore';
 import { useCicloModulo } from '../../hooks/useCicloModulo';
+import { FILTRO_CALIFICACIONES_BOLETA } from '../../calificaciones/lectura';
 
 const etapasBoletas = ["Elegir modalidad", "Seleccionar alumnos", "Configurar boletas", "Revisar y generar"] as const;
 
@@ -108,6 +109,7 @@ export const WizardBoletas: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       const fetchInscripciones = supabase
         .from('inscripciones_academicas')
         .select('asignaturas(plan_id)')
+        .or(FILTRO_CALIFICACIONES_BOLETA)
         .eq('ciclo_id', selectedCicloId);
         
       Promise.all([fetchGrupos, fetchInscripciones]).then(([gruposRes, inscRes]) => {
@@ -134,7 +136,8 @@ export const WizardBoletas: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     if (selectedAlumnos.length > 0) {
       const fetchCiclos = async () => {
         const alumnosIds = selectedAlumnos.map(a => a.id);
-        const { data } = await supabase.from('inscripciones_academicas').select('ciclo_id, ciclo_legado').in('alumno_id', alumnosIds);
+        const { data } = await supabase.from('inscripciones_academicas').select('ciclo_id, ciclo_legado')
+          .in('alumno_id', alumnosIds).or(FILTRO_CALIFICACIONES_BOLETA);
         
         const validIds = new Set<string>();
         const validLegado = new Set<string>();
@@ -226,6 +229,7 @@ export const WizardBoletas: React.FC<{ onBack: () => void }> = ({ onBack }) => {
         const queryFn = (start: number, end: number) => supabase
           .from('inscripciones_academicas')
           .select('asignaturas(plan_id), alumnos(id, matricula, nombres, apellido_paterno, apellido_materno, nombre_completo, licenciatura, turno, estatus, alumno_programas(plan_id, estatus, planes_estudio(modelo, nombre, rvoe, tipo_periodo, carreras(nombre))))')
+          .or(FILTRO_CALIFICACIONES_BOLETA)
           .eq('ciclo_id', selectedCicloId)
           .range(start, end);
         
@@ -256,6 +260,7 @@ export const WizardBoletas: React.FC<{ onBack: () => void }> = ({ onBack }) => {
             asignaturas(plan_id),
             alumnos(id, matricula, nombres, apellido_paterno, apellido_materno, nombre_completo, licenciatura, turno, estatus, alumno_programas(plan_id, estatus, planes_estudio(modelo, nombre, rvoe, tipo_periodo, carreras(nombre))))
           `)
+          .or(FILTRO_CALIFICACIONES_BOLETA)
           .eq('ciclo_id', selectedCicloId)
           .range(start, end);
           
@@ -387,7 +392,8 @@ export const WizardBoletas: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       const alumnosIds = selectedAlumnos.map(a => a.id);
       const queryFn = (start: number, end: number) => supabase
         .from('inscripciones_academicas')
-        .select(`id, alumno_id, ciclo_id, ciclo_legado, asignatura_id, calificacion_final, estatus, asignaturas (nombre, clave_legado, creditos, numero_periodo, plan_id, planes_estudio (modelo))`)
+        .select(`id, alumno_id, ciclo_id, ciclo_legado, asignatura_id, tipo_evaluacion, calificacion_final, estatus, asignaturas (nombre, clave_legado, creditos, numero_periodo, plan_id, planes_estudio (modelo))`)
+        .or(FILTRO_CALIFICACIONES_BOLETA)
         .in('alumno_id', alumnosIds)
         .range(start, end);
 
@@ -423,6 +429,7 @@ export const WizardBoletas: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       const queryHistorialFn = (start: number, end: number) => supabase
         .from('inscripciones_academicas')
         .select('alumno_id, ciclo_legado, ciclo_id')
+        .or(FILTRO_CALIFICACIONES_BOLETA)
         .in('alumno_id', alumnosIds)
         .range(start, end);
       const { data: historialData } = await fetchAll(queryHistorialFn);
@@ -530,7 +537,8 @@ export const WizardBoletas: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       const alumnosIds = selectedAlumnos.map(a => a.id);
       const queryFn = (start: number, end: number) => supabase
         .from('inscripciones_academicas')
-        .select(`id, alumno_id, ciclo_id, ciclo_legado, asignatura_id, calificacion_final, estatus, asignaturas (nombre, clave_legado, creditos, numero_periodo, plan_id, planes_estudio (modelo))`)
+        .select(`id, alumno_id, ciclo_id, ciclo_legado, asignatura_id, tipo_evaluacion, calificacion_final, estatus, asignaturas (nombre, clave_legado, creditos, numero_periodo, plan_id, planes_estudio (modelo))`)
+        .or(FILTRO_CALIFICACIONES_BOLETA)
         .in('alumno_id', alumnosIds)
         .eq('ciclo_id', selectedCicloId)
         .range(start, end);
@@ -563,6 +571,7 @@ export const WizardBoletas: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       const queryHistorialFn = (start: number, end: number) => supabase
         .from('inscripciones_academicas')
         .select('alumno_id, ciclo_legado, ciclo_id')
+        .or(FILTRO_CALIFICACIONES_BOLETA)
         .in('alumno_id', alumnosIds)
         .range(start, end);
       const { data: historialData } = await fetchAll(queryHistorialFn);
@@ -694,7 +703,8 @@ export const WizardBoletas: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       const alumnosIds = selectedAlumnos.map(a => a.id);
       const { data: todasInscripciones, error } = await supabase
         .from('inscripciones_academicas')
-        .select(`id, alumno_id, ciclo_id, ciclo_legado, asignatura_id, calificacion_final, estatus, asignaturas (nombre, clave_legado, creditos, numero_periodo, plan_id, planes_estudio (modelo))`)
+        .select(`id, alumno_id, ciclo_id, ciclo_legado, asignatura_id, tipo_evaluacion, calificacion_final, estatus, asignaturas (nombre, clave_legado, creditos, numero_periodo, plan_id, planes_estudio (modelo))`)
+        .or(FILTRO_CALIFICACIONES_BOLETA)
         .in('alumno_id', alumnosIds);
 
       if (error) throw error;
@@ -728,6 +738,7 @@ export const WizardBoletas: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       const queryHistorialFn = (start: number, end: number) => supabase
         .from('inscripciones_academicas')
         .select('alumno_id, ciclo_legado, ciclo_id')
+        .or(FILTRO_CALIFICACIONES_BOLETA)
         .in('alumno_id', alumnosIds)
         .range(start, end);
       const { data: historialData } = await fetchAll(queryHistorialFn);

@@ -554,6 +554,8 @@ export interface InscripcionAcademica {
   alumno_id: string;
   ciclo_id?: string | null;
   ciclo_legado?: string | null;
+  inscripcion_origen_id?: string | null;
+  grupo_recursamiento_id?: string | null;
   asignatura_id: string;
   parcial_1?: number | null;
   parcial_2?: number | null;

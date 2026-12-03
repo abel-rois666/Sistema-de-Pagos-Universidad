@@ -2,6 +2,7 @@ import { useProteccionCaptura } from '../app/ProteccionCaptura';
 import CapturaPorGrupo from './calificaciones/CapturaPorGrupo';
 import CapturaIndividual from './calificaciones/CapturaIndividual';
 import { useState } from 'react';
+import { useLocation } from 'react-router-dom';
 
 import { useAppStore } from '../store/useAppStore';
 import { useCicloModulo } from '../hooks/useCicloModulo';
@@ -11,13 +12,18 @@ import SelectorCicloModulo from './ui/SelectorCicloModulo';
 
 export default function CalificacionesModule() {
   const { currentUser, activeCicloId: cicloGlobalId, ciclos } = useAppStore();
-  const [activeCicloId, setCicloModuloId] = useCicloModulo('calificaciones', ciclos, cicloGlobalId, currentUser?.id);
+  const [cicloPreferidoId, setCicloModuloId] = useCicloModulo('calificaciones', ciclos, cicloGlobalId, currentUser?.id);
+  const { state } = useLocation();
   const solicitarSalida = useProteccionCaptura();
-  const activeCiclo = ciclos.find(c => c.id === activeCicloId);
   const isDocente = currentUser?.rol === 'DOCENTE';
+  const enlace = !isDocente && state?.recursamiento?.alumnoId && state.recursamiento?.origenId ? state.recursamiento : null;
+  const [usarCicloEnlazado, setUsarCicloEnlazado] = useState(Boolean(enlace));
+  const contexto = usarCicloEnlazado && ciclos.some(ciclo => ciclo.id === enlace?.cicloId) ? enlace : null;
+  const activeCicloId = contexto?.cicloId ?? cicloPreferidoId;
+  const activeCiclo = ciclos.find(c => c.id === activeCicloId);
 
   // Tabs: 'grupo' | 'individual'
-  const [activeTab, setActiveTab] = useState<'grupo' | 'individual'>('grupo');
+  const [activeTab, setActiveTab] = useState<'grupo' | 'individual'>(enlace ? 'individual' : 'grupo');
   const [refreshKey, setRefreshKey] = useState(0);
 
   return (
@@ -34,13 +40,16 @@ export default function CalificacionesModule() {
                 Calificaciones
               </h1>
               <p className="text-sm text-gray-500 dark:text-gray-400">
-                {activeCiclo?.nombre || 'Ciclo no seleccionado'}
+                {activeTab === 'individual' ? 'Captura individual' : activeCiclo?.nombre || 'Ciclo no seleccionado'}
               </p>
             </div>
           </div>
           
-          <SelectorCicloModulo ciclos={ciclos} cicloId={activeCicloId || ''}
-            label="Ciclo de calificaciones" onChange={id => solicitarSalida(() => setCicloModuloId(id))} className="w-full sm:w-60" />
+          {activeTab === 'grupo' && <SelectorCicloModulo ciclos={ciclos} cicloId={activeCicloId || ''}
+            label="Ciclo de calificaciones" onChange={id => solicitarSalida(() => {
+              setUsarCicloEnlazado(false);
+              setCicloModuloId(id);
+            })} className="w-full sm:w-60" />}
           {/* Solo admin puede cambiar de tab */}
           {!isDocente && (
             <div className="flex p-1 bg-gray-100 dark:bg-[#181e25] rounded-xl border border-gray-200 dark:border-gray-800">
@@ -75,7 +84,7 @@ export default function CalificacionesModule() {
       <div className="flex-1 overflow-hidden flex flex-col">
         {activeTab === 'grupo'
           ? <CapturaPorGrupo key={`grupo-${activeCicloId}`} cicloId={activeCicloId} refreshKey={refreshKey} setRefreshKey={setRefreshKey} />
-          : <CapturaIndividual key={`individual-${activeCicloId}`} cicloId={activeCicloId} refreshKey={refreshKey} />}
+          : <CapturaIndividual key={`individual-${activeCicloId}`} cicloId={activeCicloId} refreshKey={refreshKey} contexto={contexto} />}
       </div>
 
     </div>

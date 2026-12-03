@@ -1,27 +1,46 @@
 import EstadoError from '../ui/EstadoError';
 import { aplicarCambioCaptura, normalizarValorCaptura, type CampoCaptura, type ValorCaptura } from '../../calificaciones/captura';
-import { guardarCalificacionesLote } from '../../services/calificacionesService';
+import { consultarCapturaIndividual, consultarCiclosCapturaIndividual, guardarCalificacionesLote,
+  type AsignaturaCapturaIndividual, type CiclosCapturaIndividual } from '../../services/calificacionesService';
 import { useProteccionCaptura } from '../../app/ProteccionCaptura';
 import GradeCell from './GradeCell';
+import RegularizacionIndividual from './RegularizacionIndividual';
+import SelectorCicloModulo from '../ui/SelectorCicloModulo';
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { supabase } from '../../lib/supabase';
 import { useAppStore } from '../../store/useAppStore';
+import { formatCicloEscolar } from '../../utils/formatUtils';
 
-import { Search, Loader2, Save, Info, X } from 'lucide-react';
+import { ChevronRight, Search, Loader2, Save, Info, X } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { InscripcionAcademica } from '../../types';
+import type { Alumno, InscripcionAcademica } from '../../types';
 
-export default function CapturaIndividual({ cicloId: activeCicloId, refreshKey }: any) {
+const TODOS_LOS_CICLOS = { value: 'TODOS', label: 'Todos los ciclos' };
+
+export default function CapturaIndividual({ cicloId: cicloSugeridoId, refreshKey, contexto }: {
+  key?: string; cicloId: string; refreshKey: number; contexto?: { alumnoId: string; origenId: string } | null;
+}) {
   const { alumnos, carreras, currentUser, ciclos } = useAppStore();
-  const activeCiclo = ciclos.find(c => c.id === activeCicloId);
-  const activeCiclosIds = activeCicloId ? [activeCicloId] : [];
   const isDocente = currentUser?.rol === 'DOCENTE';
   
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedAlumno, setSelectedAlumno] = useState<any>(null);
+  const [selectedAlumno, setSelectedAlumno] = useState<Alumno | null>(null);
+  const alumnoId = selectedAlumno?.id;
+  const [cicloElegido, setCicloElegido] = useState<string | null>(null);
+  const [consultaCiclos, setConsultaCiclos] = useState<{ alumnoId: string; datos?: CiclosCapturaIndividual; error?: boolean } | null>(null);
+  const [reintentoCiclos, setReintentoCiclos] = useState(0);
+  const listado = consultaCiclos?.alumnoId === alumnoId ? consultaCiclos : null;
+  const vinculos = listado?.datos?.vinculos;
+  const ciclosDelAlumno = ciclos.filter(ciclo => listado?.datos?.ciclosIds.has(ciclo.id))
+    .sort((a, b) => b.nombre.localeCompare(a.nombre, 'es-MX', { numeric: true })
+      || formatCicloEscolar(a).localeCompare(formatCicloEscolar(b), 'es-MX'));
+  const cicloVisible = cicloElegido ?? (ciclosDelAlumno.some(ciclo => ciclo.id === cicloSugeridoId)
+    ? cicloSugeridoId : TODOS_LOS_CICLOS.value);
+  const activeCicloId = cicloVisible === TODOS_LOS_CICLOS.value ? '' : cicloVisible;
+  const [regularizacion, setRegularizacion] = useState(Boolean(contexto));
+  const puedeRegularizar = ['ADMINISTRADOR', 'COORDINADOR CONTROL ESCOLAR', 'COORDINADOR ACADEMICO'].includes(currentUser?.rol || '');
   
-  const [materias, setMaterias] = useState<any[]>([]);
+  const [materias, setMaterias] = useState<AsignaturaCapturaIndividual[]>([]);
   const [calificaciones, setCalificaciones] = useState<Record<string, Partial<InscripcionAcademica>>>({});
   const [calificacionesOriginales, setCalificacionesOriginales] = useState<Record<string, Partial<InscripcionAcademica>>>({});
   const hayCambios = Object.keys(calificaciones).some(id => JSON.stringify(calificaciones[id]) !== JSON.stringify(calificacionesOriginales[id] || {}));
@@ -47,112 +66,69 @@ export default function CapturaIndividual({ cicloId: activeCicloId, refreshKey }
       .slice(0, 50);
   }, [searchTerm, alumnos]);
 
-  const selectAlumno = (alumno: any) => {
-    solicitarSalida(() => { setSelectedAlumno(alumno); setSearchTerm(''); });
+  const selectAlumno = (alumno: Alumno) => {
+    if (alumno.id === alumnoId) { setSearchTerm(''); return; }
+    solicitarSalida(() => {
+      limpiarCaptura();
+      setCicloElegido(null);
+      setSelectedAlumno(alumno);
+      setSearchTerm('');
+    });
   };
 
-  // Cargar kardex del alumno para el ciclo activo
   useEffect(() => {
-    const consulta = new AbortController();
-    setErrorConsulta('');
-    if (!selectedAlumno || !activeCicloId) {
-      setLoading(false);
-      setMaterias([]);
-      setCalificaciones({});
-      setCalificacionesOriginales({});
-      return;
+    if (!selectedAlumno && contexto) {
+      const alumno = alumnos.find(fila => fila.id === contexto.alumnoId);
+      if (alumno) setSelectedAlumno(alumno);
     }
+  }, [alumnos, contexto, selectedAlumno]);
 
-    const fetchKardex = async () => {
-      try {
-        setLoading(true);
-        // 1. Obtener grupos del alumno
-        const { data: agData, error: agError } = await supabase
-          .from('alumnos_grupos')
-          .select('grupo_id').abortSignal(consulta.signal)
-          .eq('alumno_id', selectedAlumno.id);
-        if (agError) throw agError;
-
-        if (!agData || agData.length === 0) {
-          setMaterias([]);
-          return;
-        }
-        const grupoIds = Array.from(new Set(agData.map(ag => ag.grupo_id)));
-
-        // 2. Filtrar grupos que pertenezcan al ciclo activo
-        const { data: gData, error: gError } = await supabase
-          .from('grupos')
-          .select('id, codigo_grupo, ciclo_id, plan:plan_id(carrera_id)').abortSignal(consulta.signal)
-          .in('id', grupoIds)
-          .in('ciclo_id', activeCiclosIds);
-        if (gError) throw gError;
-
-        const gruposDelCiclo = gData || [];
-        if (gruposDelCiclo.length === 0) {
-          setMaterias([]);
-          setAlumnoGrupos('');
-          return;
-        }
-        
-        setAlumnoGrupos(gruposDelCiclo.map(g => g.codigo_grupo).join(', '));
-        
-        const gIdsCiclo = gruposDelCiclo.map(g => g.id);
-
-        // 3. Obtener materias de esos grupos
-        const { data: mData, error: mError } = await supabase
-          .from('docentes_grupos_asignaturas')
-          .select('asignatura_id, grupo_id, asignaturas(nombre, clave_legado, clasificacion_clave, clasificacion_nombre)').abortSignal(consulta.signal)
-          .in('grupo_id', gIdsCiclo);
-        if (mError) throw mError;
-
-        // Limpiar duplicados de materias
-        const uniqueMaterias = new Map();
-        (mData || []).forEach((m: any) => {
-          if (!uniqueMaterias.has(m.asignatura_id)) {
-            // Determinar nivel educativo
-            const grupo = gruposDelCiclo.find(g => g.id === m.grupo_id);
-            const carrera = carreras.find(c => c.id === (grupo?.plan as any)?.carrera_id);
-            uniqueMaterias.set(m.asignatura_id, {
-              ...m,
-              ciclo_id: grupo?.ciclo_id || activeCicloId,
-              nivel_educativo: carrera?.nivel_educativo || 'Licenciatura',
-              minima_aprobatoria: carrera?.calificacion_minima_aprobatoria || 6
-            });
-          }
-        });
-        const materiasFinal = Array.from(uniqueMaterias.values());
-        setMaterias(materiasFinal);
-
-        if (materiasFinal.length > 0) {
-          // 4. Obtener calificaciones registradas
-          const { data: inscripciones, error: insError } = await supabase
-            .from('inscripciones_academicas')
-            .select('*').abortSignal(consulta.signal)
-            .eq('alumno_id', selectedAlumno.id)
-            .in('ciclo_id', activeCiclosIds)
-            .in('asignatura_id', materiasFinal.map(m => m.asignatura_id));
-          if (insError) throw insError;
-
-          const califMap: Record<string, Partial<InscripcionAcademica>> = {};
-          inscripciones?.forEach(ins => {
-            califMap[ins.asignatura_id] = ins;
-          });
-          setCalificaciones(califMap);
-          setCalificacionesOriginales(JSON.parse(JSON.stringify(califMap)));
-        }
-
-      } catch (error: any) {
-        if (consulta.signal.aborted) return;
-        setErrorConsulta('No se pudieron consultar los datos de esta captura. Reintenta antes de registrar calificaciones.');
-        toast.error('Error al cargar datos del alumno: ' + error.message);
-      } finally {
-        if (!consulta.signal.aborted) setLoading(false);
-      }
-    };
-
-    fetchKardex();
+  useEffect(() => {
+    if (!alumnoId) return;
+    const consulta = new AbortController();
+    consultarCiclosCapturaIndividual(alumnoId, consulta.signal)
+      .then(datos => { if (!consulta.signal.aborted) setConsultaCiclos({ alumnoId, datos }); })
+      .catch(() => { if (!consulta.signal.aborted) setConsultaCiclos({ alumnoId, error: true }); });
     return () => consulta.abort();
-  }, [selectedAlumno, activeCicloId, refreshKey, key, reintentoConsulta]);
+  }, [alumnoId, reintentoCiclos]);
+
+  useEffect(() => {
+    if (!alumnoId || !activeCicloId || !vinculos) return;
+    const consulta = new AbortController();
+    setLoading(true);
+    setErrorConsulta('');
+    consultarCapturaIndividual(alumnoId, activeCicloId, vinculos, carreras, consulta.signal)
+      .then(datos => {
+        if (consulta.signal.aborted) return;
+        setMaterias(datos.materias);
+        setCalificaciones(datos.calificaciones);
+        setCalificacionesOriginales(datos.calificaciones);
+        setAlumnoGrupos(datos.grupos);
+      })
+      .catch((error: Error) => {
+        if (consulta.signal.aborted) return;
+        setErrorConsulta('No se pudieron consultar los datos de este ciclo. Reintenta antes de registrar calificaciones.');
+        toast.error('Error al cargar datos del alumno: ' + error.message);
+      })
+      .finally(() => { if (!consulta.signal.aborted) setLoading(false); });
+    return () => consulta.abort();
+  }, [alumnoId, activeCicloId, vinculos, refreshKey, key, reintentoConsulta]);
+
+  function limpiarCaptura() {
+    setMaterias([]);
+    setCalificaciones({});
+    setCalificacionesOriginales({});
+    setAlumnoGrupos('');
+    setErrorConsulta('');
+  }
+
+  function elegirCiclo(id: string) {
+    if (id === cicloVisible) return;
+    solicitarSalida(() => {
+      limpiarCaptura();
+      setCicloElegido(id);
+    });
+  }
 
   // Lógica de cálculo (similar a grupal, pero la clave del mapa es asignatura_id)
   const handleCalificacionChange = (asignaturaId: string, campo: CampoCaptura, rawValue: ValorCaptura, nivelEducativo: string, minimaAprobatoria: number, action?: 'restore') => {
@@ -166,6 +142,7 @@ export default function CapturaIndividual({ cicloId: activeCicloId, refreshKey }
   };
 
   const handleGuardar = async () => {
+    if (!selectedAlumno || !activeCicloId) return;
     const materiasConCambios = Object.keys(calificaciones).filter(asigId => {
       const actual = calificaciones[asigId];
       const original = calificacionesOriginales[asigId] || {};
@@ -249,7 +226,7 @@ export default function CapturaIndividual({ cicloId: activeCicloId, refreshKey }
 
   return (
     <div className="flex flex-col h-full relative">
-      {errorConsulta && <div className="p-4"><EstadoError mensaje={errorConsulta} onReintentar={() => solicitarSalida(() => setReintentoConsulta(n => n + 1))} /></div>}
+      {!regularizacion && activeCicloId && errorConsulta && <div className="p-4"><EstadoError mensaje={errorConsulta} onReintentar={() => solicitarSalida(() => setReintentoConsulta(n => n + 1))} /></div>}
 
       {/* Buscador */}
       <div className="p-4 px-6 bg-white dark:bg-[#1c2228] border-b border-gray-100 dark:border-gray-800 shrink-0">
@@ -301,21 +278,23 @@ export default function CapturaIndividual({ cicloId: activeCicloId, refreshKey }
       {/* Grid de Materias */}
       <div className="captura-contenido flex-1 overflow-auto bg-gray-50 dark:bg-[#181e25] p-6 pb-24">
         <div className="max-w-7xl mx-auto">
-          {errorConsulta ? null : !selectedAlumno ? (
+          {!selectedAlumno ? (
              <div className="flex flex-col items-center justify-center h-64 text-center">
                <div className="w-16 h-16 bg-blue-50 dark:bg-blue-900/20 rounded-full flex items-center justify-center text-blue-500 mb-4">
                  <Search size={32} />
                </div>
                <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-1">Búsqueda Individual</h3>
-               <p className="text-gray-500 dark:text-gray-400 max-w-sm">Busca y selecciona a un alumno para editar su kardex del ciclo activo.</p>
+               <p className="text-gray-500 dark:text-gray-400 max-w-sm">Selecciona a un alumno para consultar sus ciclos y capturar calificaciones.</p>
              </div>
           ) : (
             <>
               {/* Encabezado del alumno */}
-              <div className="bg-white dark:bg-[#1c2228] p-5 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-800 mb-6 flex items-center gap-4">
+              <div className="bg-white dark:bg-[#1c2228] p-5 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-800 mb-6 flex flex-wrap items-center gap-4">
                 <div className="w-12 h-12 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center text-blue-600 dark:text-blue-400 font-bold text-xl">
-                  {selectedAlumno.nombre_completo.charAt(0)}
+                  {selectedAlumno.nombre_completo?.charAt(0)}
                 </div>
+                {!!ciclosDelAlumno.length && <SelectorCicloModulo ciclos={ciclosDelAlumno} cicloId={cicloVisible}
+                  label="Ciclo del alumno" opcionTodos={TODOS_LOS_CICLOS} onChange={elegirCiclo} />}
                 <div>
                   <h2 className="text-xl font-bold text-gray-900 dark:text-white">{selectedAlumno.nombre_completo}</h2>
                   <p className="text-sm text-gray-500 dark:text-gray-400">
@@ -323,13 +302,47 @@ export default function CapturaIndividual({ cicloId: activeCicloId, refreshKey }
                     {alumnoGrupos && ` • Grupo: ${alumnoGrupos}`}
                   </p>
                 </div>
+                {puedeRegularizar && activeCicloId && (
+                  <div className="flex flex-wrap gap-2 sm:ml-auto" role="group" aria-label="Tipo de captura individual">
+                    <button type="button" aria-pressed={!regularizacion}
+                      className={`ui-boton ${regularizacion ? 'ui-boton-secundario' : 'ui-boton-primario'}`}
+                      onClick={() => { if (regularizacion) solicitarSalida(() => setRegularizacion(false)); }}>Ordinarias</button>
+                    <button type="button" aria-pressed={regularizacion}
+                      className={`ui-boton ${regularizacion ? 'ui-boton-primario' : 'ui-boton-secundario'}`}
+                      onClick={() => { if (!regularizacion) solicitarSalida(() => {
+                        setCalificaciones(calificacionesOriginales);
+                        setRegularizacion(true);
+                      }); }}>Extraordinarios y recursamiento</button>
+                  </div>
+                )}
               </div>
 
-              {loading ? (
+              {!listado ? <p role="status" className="text-sm text-[var(--ui-secundario)]">Consultando ciclos del alumno…</p>
+                : listado.error ? <EstadoError mensaje="No se pudieron consultar los ciclos del alumno."
+                  onReintentar={() => { setConsultaCiclos(null); setReintentoCiclos(n => n + 1); }} />
+                : !activeCicloId ? (
+                  <section className="rounded-xl border border-[var(--ui-borde)] bg-[var(--ui-superficie)] p-4 sm:p-6">
+                    <h3 className="text-lg font-semibold text-[var(--ui-texto)]">Ciclos del alumno</h3>
+                    {ciclosDelAlumno.length > 0 ? <>
+                      <p className="mt-1 text-sm text-[var(--ui-secundario)]">Abre un ciclo para consultar o capturar sus calificaciones.</p>
+                      <ul className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                        {ciclosDelAlumno.map(ciclo => <li key={ciclo.id}>
+                          <button type="button" className="ui-boton ui-boton-secundario w-full justify-between text-left"
+                            onClick={() => elegirCiclo(ciclo.id)}>
+                            {formatCicloEscolar(ciclo)}<ChevronRight size={16} aria-hidden="true" className="shrink-0" />
+                          </button>
+                        </li>)}
+                      </ul>
+                    </> : <p className="mt-1 text-sm text-[var(--ui-secundario)]">No hay ciclos identificados en los grupos ni en el historial del alumno.</p>}
+                  </section>
+                ) : regularizacion && puedeRegularizar ? (
+                <RegularizacionIndividual key={`${selectedAlumno.id}:${activeCicloId}`} alumnoId={selectedAlumno.id} cicloId={activeCicloId} ciclos={ciclos}
+                  origenInicialId={activeCicloId === cicloSugeridoId && contexto?.alumnoId === selectedAlumno.id ? contexto?.origenId : undefined} />
+              ) : errorConsulta ? null : loading ? (
                 <div className="flex justify-center py-12"><Loader2 className="animate-spin text-blue-500" size={32} /></div>
               ) : materias.length === 0 ? (
                 <div className="text-center py-12 bg-white dark:bg-[#1c2228] rounded-2xl border border-gray-200 dark:border-gray-800">
-                  <p className="text-gray-500 dark:text-gray-400">El alumno no está inscrito en ningún grupo con materias en este ciclo.</p>
+                  <p className="text-gray-500 dark:text-gray-400">No hay materias asignadas ni calificaciones de curso en este ciclo.</p>
                 </div>
               ) : (
                 <div className="bg-white dark:bg-[#1c2228] border border-gray-200 dark:border-gray-800 rounded-2xl shadow-sm overflow-hidden">
@@ -421,7 +434,7 @@ export default function CapturaIndividual({ cicloId: activeCicloId, refreshKey }
 
       {/* Barra Fija Inferior */}
       <AnimatePresence>
-        {selectedAlumno && materias.length > 0 && (
+        {!regularizacion && selectedAlumno && materias.length > 0 && (
           <motion.div
             initial={{ y: 100 }}
             animate={{ y: 0 }}

@@ -38,3 +38,20 @@ test('habilitar promedio o letra no afecta la correspondencia de las evaluacione
   assert.equal(valorEvaluacionHistorial(item,'recursamiento',false),10);
   assert.ok(resolverColumnasHistorial(false,['promedio','letra'],true,[item]).some(c=>c.id==='promedio'));
 });
+test('las columnas respetan la clase y el número de intento aunque cambie el orden de los registros', () => {
+  const item = { extras: [
+    { tipo_evaluacion: 'RECURSAMIENTO', calificacion_final: 9 },
+    { tipo_evaluacion: 'EXTRAORDINARIO_2', calificacion_final: -555 },
+    { tipo_evaluacion: 'Extraordinario', calificacion_final: 4 },
+  ] };
+  assert.equal(valorEvaluacionHistorial(item, 'extra1', false), 4);
+  assert.equal(valorEvaluacionHistorial(item, 'extra2', false), -555);
+  assert.equal(valorEvaluacionHistorial(item, 'recursamiento', false), 9);
+});
+
+test('un recursamiento con tipo identificado no aparece como extraordinario', () => {
+  const item = { extras: [{ tipo_evaluacion: 'Recursamiento', calificacion_final: 7 }] };
+  assert.equal(valorEvaluacionHistorial(item, 'extra1', false), undefined);
+  assert.equal(valorEvaluacionHistorial(item, 'recursamiento', false), 7);
+  assert.equal(valorEvaluacionHistorial({ extras: [{ tipo_evaluacion: 'Extraordinario', calificacion_final: 8 }] }, 'recursamiento', true), undefined);
+});
