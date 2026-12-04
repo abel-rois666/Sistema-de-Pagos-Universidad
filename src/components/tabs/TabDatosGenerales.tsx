@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { isMatch } from 'date-fns';
 import ResumenProgramaAlumno from '../ficha/ResumenProgramaAlumno';
+import MediosConocimientoEscuela from '../alumnos/MediosConocimientoEscuela';
 import toast from 'react-hot-toast';
 import {
   MapPin, IdCard, Phone, Save, Edit2,
@@ -15,6 +16,7 @@ import { academicosService } from '../../services/academicosService';
 import { useAppStore } from '../../store/useAppStore';
 import { lookupCP, getStateAbbr, STATE_MAPPING, ESTADOS_LIST, mapToLegacyCode } from '../../utils/geoUtils';
 import { calcularCURP, calcularDigitoVerificador, inferirDigito17 } from '../../utils/curpUtils';
+import { esSeleccionMediosValida, type MedioConocimientoEscuela } from '../../utils/medioConocimientoEscuela';
 import ModalConfirmacion, { ModalConfirmacionProps } from '../ui/ModalConfirmacion';
 
 // ── Utilidades ──────────────────────────────────────────────────────────────
@@ -70,7 +72,9 @@ interface FormData {
   sexo: string;
   discapacidad: string;
   lengua_indigena: string;
+  medio_conocimiento_escuela: MedioConocimientoEscuela[];
 }
+type CampoTextoDatosGenerales = Exclude<keyof FormData, 'medio_conocimiento_escuela'>;
 
 // Mapa inverso: abreviatura GES 4 → nombre largo (primer match)
 const ABBR_TO_NAME: Record<string, string> = Object.entries(STATE_MAPPING)
@@ -120,8 +124,8 @@ interface FieldProps {
   label: string;
   value: string | null | undefined;
   editing: boolean;
-  name: keyof FormData;
-  onChange: (name: keyof FormData, value: string) => void;
+  name: CampoTextoDatosGenerales;
+  onChange: (name: CampoTextoDatosGenerales, value: string) => void;
   type?: 'text' | 'date' | 'email' | 'tel';
   placeholder?: string;
   maxLength?: number;
@@ -176,18 +180,20 @@ interface SelectFieldProps {
   label: string;
   value: string | null | undefined;
   editing: boolean;
-  name: keyof FormData;
-  onChange: (name: keyof FormData, value: string) => void;
-  options: { value: string; label: string }[];
+  name: CampoTextoDatosGenerales;
+  onChange: (name: CampoTextoDatosGenerales, value: string) => void;
+  options: readonly { value: string; label: string }[];
   colSpan?: 2 | 3;
 }
 function SelectField({ label, value, editing, name, onChange, options, colSpan }: SelectFieldProps) {
+  const id = useId();
   const spanClass = colSpan === 3 ? 'sm:col-span-2 xl:col-span-3' : colSpan === 2 ? 'sm:col-span-2' : '';
   const selected = options.find(o => o.value === value);
 
   return (
     <div className={spanClass}>
       <label
+        htmlFor={editing ? id : undefined}
         className="block text-sm font-semibold ui-texto-secundario mb-1"
         style={{ fontFamily: 'var(--font-ui)' }}
       >
@@ -195,6 +201,7 @@ function SelectField({ label, value, editing, name, onChange, options, colSpan }
       </label>
       {editing ? (
         <select
+          id={id}
           value={value ?? ''}
           onChange={e => onChange(name, e.target.value)}
           className="ui-campo w-full"
@@ -210,7 +217,7 @@ function SelectField({ label, value, editing, name, onChange, options, colSpan }
           className="text-sm text-[#222222] dark:text-gray-100 px-1 py-1.5 min-h-[34px]"
           style={{ fontFamily: 'var(--font-ui)' }}
         >
-          {selected?.label ?? (value || <span className="text-[#c0c0c8] dark:text-[#4b5563] italic">Sin dato</span>)}
+          {selected?.label ?? (value || <span className="ui-texto-tenue italic">Sin dato</span>)}
         </p>
       )}
     </div>
@@ -373,6 +380,9 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
     sexo: a.sexo ?? '',
     discapacidad: a.discapacidad ?? '',
     lengua_indigena: a.lengua_indigena ?? '',
+    medio_conocimiento_escuela: typeof a.medio_conocimiento_escuela === 'string'
+      ? [a.medio_conocimiento_escuela]
+      : a.medio_conocimiento_escuela ?? [],
   }), []);
 
   const [isValidatingCURP, setIsValidatingCURP] = useState(false);
@@ -382,6 +392,7 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
 
   const [form, setForm] = useState<FormData>(buildForm(alumno));
   const fechaTerminacionOriginal = useRef(form.fecha_terminacion_procedencia);
+  const medioConocimientoOriginal = useRef(form.medio_conocimiento_escuela);
   const fechaTerminacionInput = useRef<HTMLInputElement>(null);
   const [academicForm, setAcademicForm] = useState({
     apellido_paterno: alumno.apellido_paterno || '',
@@ -458,7 +469,7 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
         setSystemConfirmModal(prev => ({ ...prev, isOpen: false }));
         const expand = (v: string) => ESTADOS_LIST.find(e => e.abbr === v?.toUpperCase())?.nombre ?? v;
 
-        // La fecha de terminación se captura localmente y se conserva al traer datos de GES.
+        // La fecha de terminación y el medio de conocimiento se conservan al traer datos de GES.
         setForm(prev => ({
           ...prev,
           matricula: datosGes.matricula || '',
@@ -504,6 +515,7 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
     if (!editing) {
       const datos = buildFormWithConversion(alumno);
       fechaTerminacionOriginal.current = datos.fecha_terminacion_procedencia;
+      medioConocimientoOriginal.current = datos.medio_conocimiento_escuela;
       setForm(datos);
       setAcademicForm({
         apellido_paterno: alumno.apellido_paterno || '',
@@ -521,7 +533,7 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
   }, [alumno, editing, buildFormWithConversion]);
 
 
-  const handleChange = (name: keyof FormData, value: string) => {
+  const handleChange = (name: CampoTextoDatosGenerales, value: string) => {
     setForm(prev => ({ ...prev, [name]: value }));
   };
 
@@ -822,11 +834,19 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
       toast.error(`Corrige los errores antes de guardar: ${campos}`);
       return;
     }
-    const { fecha_terminacion_procedencia: fechaTerminacion, ...datosGenerales } = form;
+    const {
+      fecha_terminacion_procedencia: fechaTerminacion,
+      medio_conocimiento_escuela: medioConocimiento,
+      ...datosGenerales
+    } = form;
     if (fechaTerminacionInput.current?.validity.badInput
       || (fechaTerminacion && !isMatch(fechaTerminacion, 'yyyy-MM-dd'))) {
       toast.error('Revisa la fecha de terminación de los estudios de procedencia.');
       fechaTerminacionInput.current?.focus();
+      return;
+    }
+    if (!esSeleccionMediosValida(medioConocimiento)) {
+      toast.error('Revisa cómo se enteró de la escuela. «No especificó» se selecciona por sí sola.');
       return;
     }
     setSaving(true);
@@ -838,6 +858,11 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
     });
     if (fechaTerminacion !== fechaTerminacionOriginal.current) {
       payload.fecha_terminacion_procedencia = fechaTerminacion || null;
+    }
+    const mediosOriginales = medioConocimientoOriginal.current;
+    if (medioConocimiento.length !== mediosOriginales.length
+      || medioConocimiento.some(medio => !mediosOriginales.includes(medio))) {
+      payload.medio_conocimiento_escuela = medioConocimiento.length ? medioConocimiento : null;
     }
     // CURP siempre en mayúsculas
     if (payload.curp) payload.curp = (payload.curp as string).toUpperCase();
@@ -1619,6 +1644,10 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
           editing={editing}
           onChange={handleChange}
           placeholder="Ej. Náhuatl o 'NINGUNA'"
+        />
+        <MediosConocimientoEscuela
+          seleccion={form.medio_conocimiento_escuela}
+          onChange={editing ? seleccion => setForm(prev => ({ ...prev, medio_conocimiento_escuela: seleccion })) : undefined}
         />
       </Section>
 
