@@ -2,16 +2,49 @@ import { supabase, fetchAllSupabase } from '../lib/supabase';
 import { PaymentPlan, PlantillaPlan } from '../types';
 import { Result, createSuccess, createError } from './types';
 import { borrarReciboPrueba } from '../recibos/borradoPrueba';
+import { SELECT_VISTA_PLAN_CON_DETALLES } from '../finanzas/vinculosPlan';
 
 export const pagosService = {
   async getPlanesPago(): Promise<Result<PaymentPlan[]>> {
     try {
       const { data, error } = await fetchAllSupabase(() => 
-        supabase.from('vista_planes_pago').select('*, detalles:planes_pago_detalles(*)').order('id')
+        supabase.from('vista_planes_pago').select(SELECT_VISTA_PLAN_CON_DETALLES).order('id')
       );
       
       if (error) throw error;
       return createSuccess(data as PaymentPlan[]);
+    } catch (error) {
+      return createError(error as Error);
+    }
+  },
+
+  async getPlanPagoById(planId: string): Promise<Result<PaymentPlan | null>> {
+    try {
+      const { data, error } = await supabase
+        .from('vista_planes_pago')
+        .select(SELECT_VISTA_PLAN_CON_DETALLES)
+        .eq('id', planId)
+        .maybeSingle();
+
+      if (error) throw error;
+      return createSuccess((data as PaymentPlan | null) ?? null);
+    } catch (error) {
+      return createError(error as Error);
+    }
+  },
+
+  async getPlanesPagoByAlumno(alumnoId: string): Promise<Result<PaymentPlan[]>> {
+    try {
+      const { data, error } = await fetchAllSupabase(() =>
+        supabase
+          .from('vista_planes_pago')
+          .select(SELECT_VISTA_PLAN_CON_DETALLES)
+          .eq('alumno_id', alumnoId)
+          .order('id')
+      );
+
+      if (error) throw error;
+      return createSuccess((data || []) as PaymentPlan[]);
     } catch (error) {
       return createError(error as Error);
     }

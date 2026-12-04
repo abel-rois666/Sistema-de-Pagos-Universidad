@@ -20,6 +20,6 @@ window.fetch=async(input,init)=>{
  else throw new Error('Petición no prevista en el ensayo');
  return new Response(JSON.stringify(datos),{status:200,headers:{'Content-Type':'application/json','Content-Range':'0-0/1'}});
 };
-const archivos:Blob[]=[];Object.assign(window,{archivosLayout:archivos});const crear=URL.createObjectURL.bind(URL);URL.createObjectURL=blob=>{archivos.push(blob);return crear(blob);};
+const archivos:Blob[]=[];Object.assign(window,{archivosLayout:archivos});const crear=URL.createObjectURL.bind(URL);URL.createObjectURL=blob=>{if(blob instanceof Blob)archivos.push(blob);return crear(blob);};
 const {default:Wizard}=await import('../src/components/titulacion/WizardLayoutTitulacion');
 createRoot(document.getElementById('root')!).render(<MemoryRouter><main className="min-h-screen bg-gray-50 text-gray-900 dark:bg-[#080e18] dark:text-gray-100"><Wizard/></main></MemoryRouter>);

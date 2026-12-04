@@ -1,12 +1,17 @@
 import { supabase, fetchAllSupabase } from '../lib/supabase';
 import { Alumno } from '../types';
 import { Result, createSuccess, createError } from './types';
+import {
+  SELECT_ALUMNO_DETALLE_COMPLETO,
+  SELECT_ALUMNO_OPERATIVO,
+  SELECT_ALUMNO_PERFIL_LISTADO,
+} from '../alumnos/proyeccionesAlumno';
 
 export const alumnosService = {
   async getAlumnos(): Promise<Result<Alumno[]>> {
     try {
       const { data, error } = await fetchAllSupabase(() => 
-        supabase.from('alumnos').select('*').order('id')
+        supabase.from('alumnos').select(SELECT_ALUMNO_OPERATIVO).order('id')
       );
       
       if (error) throw error;
@@ -16,16 +21,44 @@ export const alumnosService = {
     }
   },
 
+  async getPerfilesExtendidosListado(): Promise<Result<Partial<Alumno>[]>> {
+    try {
+      const { data, error } = await fetchAllSupabase(() =>
+        supabase.from('alumnos').select(SELECT_ALUMNO_PERFIL_LISTADO).order('id')
+      );
+
+      if (error) throw error;
+      return createSuccess((data || []) as Partial<Alumno>[]);
+    } catch (error) {
+      return createError(error as Error);
+    }
+  },
+
   async getAlumnoById(id: string): Promise<Result<Alumno>> {
     try {
       const { data, error } = await supabase
         .from('alumnos')
-        .select('*')
+        .select(SELECT_ALUMNO_DETALLE_COMPLETO)
         .eq('id', id)
         .single();
         
       if (error) throw error;
       return createSuccess(data as Alumno);
+    } catch (error) {
+      return createError(error as Error);
+    }
+  },
+
+  async getSaldoAlumnoById(id: string): Promise<Result<{ id: string; saldo_a_favor: number | null }>> {
+    try {
+      const { data, error } = await supabase
+        .from('alumnos')
+        .select('id, saldo_a_favor')
+        .eq('id', id)
+        .single();
+
+      if (error) throw error;
+      return createSuccess(data as { id: string; saldo_a_favor: number | null });
     } catch (error) {
       return createError(error as Error);
     }

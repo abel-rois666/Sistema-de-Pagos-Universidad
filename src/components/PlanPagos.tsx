@@ -14,6 +14,12 @@ import { isPaid, getMaxFolioCounter, getCyclePrefix, toTitleCase } from '../util
 import { formatGrado } from '../utils/formatUtils';
 import { estatusVisiblePlanPago } from '../utils/estatusPlanPago';
 import { indicesRestablecidosPlan, referenciaHistoricaRequiereRevision } from '../finanzas/cambiosEstatusPlan';
+import {
+  SELECT_VINCULOS_PLAN,
+  debeRefrescarPlanPorEvento,
+  debeRefrescarPorFoco,
+  mapearVinculosPlan,
+} from '../finanzas/vinculosPlan';
 import { resolverCicloPlanPagoImportado, tipoPeriodoPlanPago, validarCicloPlanPago, validarPeriodicidadAcademicaPlanPago } from '../utils/cicloPlanPago';
 import { cargarPeriodicidadAcademicaAlumno, tieneVinculoExplicitoPlan } from '../services/asociacionPlanPagoService';
 import { supabase, fetchAllSupabase } from '../lib/supabase';
@@ -301,6 +307,7 @@ export default function PlanPagos({ initialAlumnoId, initialPlanId, origenComuni
   const planVisibleId = planesConsulta.some(plan => plan.id === selectedPlanId)
     ? selectedPlanId : (alumnoSeleccionado ? planesRecientes.find(p => p.alumno_id === alumnoSeleccionado)?.id : planesRecientes[0]?.id) || '';
   const planVisibleRef = useRef(planVisibleId); planVisibleRef.current = planVisibleId;
+  const ultimoRefrescoFocoRef = useRef(Date.now());
   const [vinculosPorIndice, setVinculosPorIndice] = useState<Record<number, Array<{ folio: string; importe: number }>>>({});
   const [revisionVinculos, setRevisionVinculos] = useState(0);
 
@@ -308,32 +315,15 @@ export default function PlanPagos({ initialAlumnoId, initialPlanId, origenComuni
     let vigente = true;
     setVinculosPorIndice({});
     if (!planVisibleId) return () => { vigente = false; };
+    ultimoRefrescoFocoRef.current = Date.now();
     const cargar = async () => {
-      const { data: vinculos, error } = await supabase.from('planes_pago_vinculos_recibo')
-        .select('indice_concepto, importe, recibo_detalle_id')
-        .eq('plan_id', planVisibleId).is('anulado_en', null);
+      const { data: vinculos, error } = await supabase
+        .from('planes_pago_vinculos_recibo')
+        .select(SELECT_VINCULOS_PLAN)
+        .eq('plan_id', planVisibleId)
+        .is('anulado_en', null);
       if (error) throw error;
-      const idsDetalle = [...new Set((vinculos || []).map(vinculo => vinculo.recibo_detalle_id))];
-      if (!idsDetalle.length) { if (vigente) setVinculosPorIndice({}); return; }
-      const { data: detalles, error: errorDetalles } = await supabase.from('recibos_detalles')
-        .select('id, recibo_id').in('id', idsDetalle);
-      if (errorDetalles) throw errorDetalles;
-      const idsRecibo = [...new Set((detalles || []).map(detalle => detalle.recibo_id))];
-      if (!idsRecibo.length) return;
-      const { data: recibos, error: errorRecibos } = await supabase.from('recibos')
-        .select('id, folio, estatus').in('id', idsRecibo);
-      if (errorRecibos) throw errorRecibos;
-      const reciboPorId = new Map((recibos || []).map(recibo => [recibo.id, recibo]));
-      const detallePorId = new Map((detalles || []).map(detalle => [detalle.id, detalle]));
-      const porIndice: Record<number, Array<{ folio: string; importe: number }>> = {};
-      (vinculos || []).forEach(vinculo => {
-        const detalle = detallePorId.get(vinculo.recibo_detalle_id);
-        const recibo = detalle && reciboPorId.get(detalle.recibo_id);
-        if (!recibo || recibo.estatus !== 'ACTIVO') return;
-        const indice = Number(vinculo.indice_concepto);
-        (porIndice[indice] ||= []).push({ folio: String(recibo.folio), importe: Number(vinculo.importe) });
-      });
-      if (vigente) setVinculosPorIndice(porIndice);
+      if (vigente) setVinculosPorIndice(mapearVinculosPlan((vinculos || []) as any));
     };
     void cargar().catch(error => { if (vigente) toast.error(`No se pudieron consultar los recibos vinculados: ${error.message}`); });
     return () => { vigente = false; };
@@ -430,21 +420,33 @@ export default function PlanPagos({ initialAlumnoId, initialPlanId, origenComuni
   useEffect(() => {
     let temporizador: ReturnType<typeof setTimeout> | undefined;
     const pendientes = new Set<string>();
-    const actualizar = (payload?: any) => {
-      const id = payload?.new?.plan_id || payload?.old?.plan_id || (payload?.table === 'planes_pago' && (payload?.new?.id || payload?.old?.id)) || planVisibleRef.current;
-      if (id) pendientes.add(id);
+    const programarRefresco = (id: string) => {
+      pendientes.add(id);
       if (temporizador) clearTimeout(temporizador);
       temporizador = setTimeout(() => {
         const ids = [...pendientes]; pendientes.clear();
-        void Promise.all(ids.map(id => refrescarPlanFinanciero(id, true))).catch(() => toast.error('No se pudo actualizar el plan. Reintenta la consulta.'));
-        setRevisionVinculos(v => v+1);
+        ultimoRefrescoFocoRef.current = Date.now();
+        void Promise.all(ids.map(planId => refrescarPlanFinanciero(planId, true))).catch(() => toast.error('No se pudo actualizar el plan. Reintenta la consulta.'));
+        setRevisionVinculos(v => v + 1);
       }, 350);
     };
+    const alEventoRealtime = (payload?: any) => {
+      const id = debeRefrescarPlanPorEvento(payload, planVisibleRef.current);
+      if (id) programarRefresco(id);
+    };
     const canal = supabase.channel(`planes-pago-${crypto.randomUUID()}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'planes_pago' }, actualizar)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'planes_pago_detalles' }, actualizar)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'planes_pago_vinculos_recibo' }, actualizar).subscribe();
-    const alVolver = () => { if (document.visibilityState === 'visible') actualizar(); };
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'planes_pago' }, alEventoRealtime)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'planes_pago_detalles' }, alEventoRealtime)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'planes_pago_vinculos_recibo' }, alEventoRealtime).subscribe();
+    const alVolver = () => {
+      if (document.visibilityState !== 'visible') return;
+      const id = planVisibleRef.current;
+      if (!id) return;
+      const ahora = Date.now();
+      if (!debeRefrescarPorFoco(ultimoRefrescoFocoRef.current, ahora)) return;
+      ultimoRefrescoFocoRef.current = ahora;
+      programarRefresco(id);
+    };
     window.addEventListener('focus', alVolver); document.addEventListener('visibilitychange', alVolver);
     return () => { if (temporizador) clearTimeout(temporizador); window.removeEventListener('focus', alVolver); document.removeEventListener('visibilitychange', alVolver); void supabase.removeChannel(canal); };
   }, []);

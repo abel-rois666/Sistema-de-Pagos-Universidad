@@ -12,6 +12,14 @@ import { alumnosService } from '../services/alumnosService';
 import { pagosService } from '../services/pagosService';
 import { catalogosService } from '../services/catalogosService';
 import { configService } from '../services/configService';
+import { combinarPerfilExtendidoAlumnos } from '../alumnos/proyeccionesAlumno';
+
+export interface OpcionesRefreshPago {
+  alumnoId?: string | null;
+  planId?: string | null;
+  actualizarSaldo?: boolean;
+  actualizarPlanesAlumno?: boolean;
+}
 
 type AppState = AuthSlice & 
   UISlice & 
@@ -19,14 +27,23 @@ type AppState = AuthSlice &
   AlumnosSlice & 
   PagosSlice & 
   CatalogosSlice & {
+    alumnosDetalleCargadoIds: Record<string, true>;
+    alumnosPerfilListadoCargado: boolean;
     fetchAllData: () => Promise<void>;
     fetchCarreras: () => Promise<void>;
     refreshPlans: () => Promise<void>;
+    refreshPlanById: (planId: string) => Promise<void>;
+    refreshPlanesByAlumno: (alumnoId: string) => Promise<void>;
     refreshAlumnos: () => Promise<void>;
-    refreshAfterPayment: () => Promise<void>;
+    refreshAlumnoById: (alumnoId: string) => Promise<void>;
+    ensureAlumnoDetalle: (alumnoId: string) => Promise<void>;
+    ensureAlumnosPerfilListado: () => Promise<void>;
+    refreshAfterPayment: (opciones?: OpcionesRefreshPago) => Promise<void>;
   };
 
 let ultimaConsultaPlanes = 0;
+const promesasDetalleAlumno = new Map<string, Promise<void>>();
+let promesaPerfilListado: Promise<void> | null = null;
 
 export const useAppStore = create<AppState>()((...a) => ({
   ...createAuthSlice(...a),
@@ -35,6 +52,8 @@ export const useAppStore = create<AppState>()((...a) => ({
   ...createAlumnosSlice(...a),
   ...createPagosSlice(...a),
   ...createCatalogosSlice(...a),
+  alumnosDetalleCargadoIds: {},
+  alumnosPerfilListadoCargado: false,
 
   fetchCarreras: async () => {
     const res = await academicosService.getCarreras();
@@ -73,7 +92,11 @@ export const useAppStore = create<AppState>()((...a) => ({
 
       if (configRes.success) newState.appConfig = configRes.data;
       if (planesRes.success) newState.plans = planesRes.data;
-      if (alumnosRes.success) newState.alumnos = alumnosRes.data;
+      if (alumnosRes.success) {
+        newState.alumnos = alumnosRes.data;
+        newState.alumnosDetalleCargadoIds = {};
+        newState.alumnosPerfilListadoCargado = false;
+      }
       if (plantillasRes.success) newState.plantillas = plantillasRes.data;
       
       if (catalogosRes.success) {
@@ -112,12 +135,125 @@ export const useAppStore = create<AppState>()((...a) => ({
     if (res.success && consulta === ultimaConsultaPlanes) a[0]({ plans: res.data });
   },
 
-  refreshAlumnos: async () => {
-    const res = await alumnosService.getAlumnos();
-    if (res.success) a[0]({ alumnos: res.data });
+  refreshPlanById: async (planId: string) => {
+    if (!planId) return;
+    const res = await pagosService.getPlanPagoById(planId);
+    if (!res.success) throw res.error;
+    const plan = res.data;
+    a[1]().setPlans(prev =>
+      plan
+        ? prev.some(p => p.id === planId)
+          ? prev.map(p => (p.id === planId ? plan : p))
+          : [...prev, plan]
+        : prev.filter(p => p.id !== planId)
+    );
   },
 
-  refreshAfterPayment: async () => {
-    await Promise.all([a[1]().refreshPlans(), a[1]().refreshAlumnos()]);
+  refreshPlanesByAlumno: async (alumnoId: string) => {
+    if (!alumnoId) return;
+    const res = await pagosService.getPlanesPagoByAlumno(alumnoId);
+    if (!res.success) throw res.error;
+    const planesAlumno = res.data;
+    a[1]().setPlans(prev => [
+      ...prev.filter(p => p.alumno_id !== alumnoId),
+      ...planesAlumno,
+    ]);
+  },
+
+  refreshAlumnos: async () => {
+    const res = await alumnosService.getAlumnos();
+    if (res.success) {
+      a[0]({
+        alumnos: res.data,
+        alumnosDetalleCargadoIds: {},
+        alumnosPerfilListadoCargado: false,
+      });
+    }
+  },
+
+  refreshAlumnoById: async (alumnoId: string) => {
+    if (!alumnoId) return;
+    const res = await alumnosService.getAlumnoById(alumnoId);
+    if (!res.success) throw res.error;
+    const alumno = res.data;
+    a[1]().setAlumnos(prev =>
+      prev.some(item => item.id === alumnoId)
+        ? prev.map(item => (item.id === alumnoId ? alumno : item))
+        : [...prev, alumno]
+    );
+    a[0](state => ({
+      alumnosDetalleCargadoIds: { ...state.alumnosDetalleCargadoIds, [alumnoId]: true },
+    }));
+    // Sincronizar nombre visible en planes locales sin re-consultar vista_planes_pago
+    if (alumno.nombre_completo) {
+      a[1]().setPlans(prev =>
+        prev.some(p => p.alumno_id === alumnoId && p.nombre_alumno !== alumno.nombre_completo)
+          ? prev.map(p => (p.alumno_id === alumnoId ? { ...p, nombre_alumno: alumno.nombre_completo } : p))
+          : prev
+      );
+    }
+  },
+
+  ensureAlumnoDetalle: async (alumnoId: string) => {
+    if (!alumnoId) return;
+    if (a[1]().alumnosDetalleCargadoIds[alumnoId]) return;
+    const enVuelo = promesasDetalleAlumno.get(alumnoId);
+    if (enVuelo) return enVuelo;
+    const tarea = a[1]().refreshAlumnoById(alumnoId).finally(() => {
+      if (promesasDetalleAlumno.get(alumnoId) === tarea) {
+        promesasDetalleAlumno.delete(alumnoId);
+      }
+    });
+    promesasDetalleAlumno.set(alumnoId, tarea);
+    return tarea;
+  },
+
+  ensureAlumnosPerfilListado: async () => {
+    if (a[1]().alumnosPerfilListadoCargado) return;
+    if (promesaPerfilListado) return promesaPerfilListado;
+    const tarea = alumnosService.getPerfilesExtendidosListado().then(res => {
+      if (!res.success) throw res.error;
+      a[1]().setAlumnos(prev => combinarPerfilExtendidoAlumnos(prev, res.data));
+      a[0]({ alumnosPerfilListadoCargado: true });
+    }).finally(() => {
+      if (promesaPerfilListado === tarea) {
+        promesaPerfilListado = null;
+      }
+    });
+    promesaPerfilListado = tarea;
+    return tarea;
+  },
+
+  refreshAfterPayment: async (opciones?: OpcionesRefreshPago) => {
+    if (!opciones) {
+      await Promise.all([a[1]().refreshPlans(), a[1]().refreshAlumnos()]);
+      return;
+    }
+
+    const tareas: Promise<unknown>[] = [];
+    if (opciones.planId) {
+      tareas.push(a[1]().refreshPlanById(opciones.planId));
+    } else if (opciones.actualizarPlanesAlumno && opciones.alumnoId) {
+      tareas.push(a[1]().refreshPlanesByAlumno(opciones.alumnoId));
+    }
+
+    if (opciones.actualizarSaldo && opciones.alumnoId) {
+      tareas.push(
+        alumnosService.getSaldoAlumnoById(opciones.alumnoId).then(res => {
+          if (!res.success) throw res.error;
+          a[1]().setAlumnos(prev =>
+            prev.map(item =>
+              item.id === opciones.alumnoId
+                ? { ...item, saldo_a_favor: res.data.saldo_a_favor ?? 0 }
+                : item
+            )
+          );
+        })
+      );
+    }
+
+    if (tareas.length > 0) {
+      await Promise.all(tareas);
+    }
   }
 }));

@@ -63,6 +63,7 @@ Si una revisión automática de permisos rechaza una acción, busca una alternat
 6. Protege frente a respuestas antiguas y cambios concurrentes. Si una operación debe ser atómica, prepárala con validación en el servidor, permisos y auditoría; no sustituyas una función transaccional por varias escrituras separadas.
 7. No ejecutes texto arbitrario importado. Valida formatos, tipos, límites y operaciones permitidas.
 8. Usa nombres claros, comentarios y textos de interfaz en español. Conserva el estilo y las convenciones del repositorio.
+9. Cuida el consumo de cuota (Egress / lecturas) y el tipado estricto en Supabase: proyecta solo las columnas requeridas mediante constantes literales `as const` (evita `select('*')` y `.join()` dinámico que produce `GenericStringError` en PostgREST); pagina en servidor vistas históricas como `recibos` (`src/recibos/consultaRecibos.ts`); usa refrescos puntuales en Zustand (`refreshPlanById`, `refreshPlanesByAlumno`, `refreshAlumnoById`, `ensureAlumnoDetalle`, `ensureAlumnosPerfilListado`) en lugar de recargar tablas completas tras editar o cobrar un registro; acota listeners Realtime/`focus` con filtro de entidad y enfriamiento (`src/finanzas/vinculosPlan.ts`), y omite `.select()` en `insert`/`update` cuando no se use la respuesta. Si un componente propio recibe `key` en JSX, declara `key?: string` en su interfaz de props (el proyecto compila sin `@types/react`).
 
 ### 6. Patrones de interfaz obligatorios
 

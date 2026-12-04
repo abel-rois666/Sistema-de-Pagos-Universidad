@@ -36,6 +36,7 @@ const TABS: TabDef[] = [
 
 // ── Props ───────────────────────────────────────────────────────────────────
 interface FichaAlumnoProps {
+  key?: string;
   initialAlumnoId?: string | null;
   onBack: () => void;
   onGoToPlan?: (id: string, planId?: string) => void;

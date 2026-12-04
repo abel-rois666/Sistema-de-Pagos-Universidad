@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { validarInstitucional,PUESTOS_PERSONAL } from '../src/personal/institucional';
 import { validarAltaFuncion } from '../src/personal/funciones';
 import type { PerfilPersonal,ConfiguracionInstitucionalPersonal } from '../src/personal/types';
-const perfil={original:{nombre_completo:'DE LA CRUZ ANA'},datos:{nombre_completo:'DE LA CRUZ ANA',nombres:'ANA',apellido_paterno:'DE LA CRUZ'},docente_id:null,empleado_id:'empleado'} as PerfilPersonal;
+const perfil={original:{nombre_completo:'DE LA CRUZ ANA'},datos:{nombre_completo:'DE LA CRUZ ANA',nombres:'ANA',apellido_paterno:'DE LA CRUZ'},docente_id:null,empleado_id:'empleado'} as unknown as PerfilPersonal;
 test('añadir docencia reutiliza al administrativo existente y no necesita un segundo registro personal',()=>{
  assert.deepEqual(validarAltaFuncion({tipo:'EMPLEADO',id:'empleado'},perfil,'DOCENTE','PF0101','Identidad revisada en expediente',true),[]);
  assert.equal(perfil.docente_id,null);assert.equal(perfil.empleado_id,'empleado');

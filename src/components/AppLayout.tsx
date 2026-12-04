@@ -53,6 +53,13 @@ export default function AppLayout({ children }: AppLayoutProps) {
   useEffect(() => {
     if (!canSeeNotifications) return;
     fetchPendingCount();
+    let timerRefresco: ReturnType<typeof setTimeout> | undefined;
+    const programarConteo = () => {
+      if (timerRefresco) clearTimeout(timerRefresco);
+      timerRefresco = setTimeout(() => {
+        void fetchPendingCount();
+      }, 1000);
+    };
 
     const channel = supabase
       .channel('prospectos-pendientes')
@@ -73,14 +80,17 @@ export default function AppLayout({ children }: AppLayoutProps) {
       .on(
         'postgres_changes',
         { event: 'UPDATE', schema: 'public', table: 'alumnos' },
-        () => {
-          // Como 'payload.old' no trae el estatus sin REPLICA IDENTITY FULL, simplemente recalculamos.
-          fetchPendingCount();
+        (payload) => {
+          // Solo recalcular si la fila actualizada proviene del flujo de prospectos CRM
+          // (evita disparar lecturas en cada cobro o edición de alumnos regulares).
+          if (!(payload.new as any)?.crm_lead_id) return;
+          programarConteo();
         }
       )
       .subscribe();
 
     return () => {
+      if (timerRefresco) clearTimeout(timerRefresco);
       supabase.removeChannel(channel);
     };
   }, [canSeeNotifications, fetchPendingCount]);

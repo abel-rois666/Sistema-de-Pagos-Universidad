@@ -10,7 +10,17 @@ import JSZip from 'jszip';
 import ReciboPlantillaPDF from './ReciboPlantillaPDF';
 import LoadingSkeleton from './LoadingSkeleton';
 import type { Recibo, ReciboDetalle, PaymentPlan } from '../types';
-import { supabase, cancelarRecibo, fetchAllSupabase, updateReciboFactura } from '../lib/supabase';
+import { supabase, cancelarRecibo, updateReciboFactura } from '../lib/supabase';
+import {
+  SELECT_RECIBO_CON_DETALLES,
+  SELECT_RECIBO_DETALLE_COLUMNAS,
+  consultarIdsRecibosFiltrados,
+  consultarRecibosPaginados,
+  consultarRecibosParaExportar,
+  consultarRecibosPorIds,
+  type FiltrosConsultaRecibos,
+  type ReciboPaginadoRaw,
+} from '../recibos/consultaRecibos';
 import ModalVinculacionFinanciera from './recibos/ModalVinculacionFinanciera';
 import { CSV_HEADERS_RECIBOS, generateCSV, downloadCSV, toTitleCase } from '../utils';
 import ImportarRegistrosCSV from './ImportarRegistrosCSV';
@@ -29,13 +39,33 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
   const [cicloConsultaId, setCicloConsultaId] = useCicloModulo('consultar-recibos', ciclos, activeCicloId,
     currentUser?.id, { todos: true, valorTodos: '' });
   const activeCiclo = ciclos.find(c => c.id === cicloConsultaId);
-  const [recibos, setRecibos] = useState<(Recibo & { recibos_detalles: ReciboDetalle[] })[]>([]);
+  const [recibosRaw, setRecibosRaw] = useState<ReciboPaginadoRaw[]>([]);
+  const [totalRecibos, setTotalRecibos] = useState(0);
+  const [reloadTick, setReloadTick] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [exportandoCsv, setExportandoCsv] = useState(false);
+  const [seleccionandoTodos, setSeleccionandoTodos] = useState(false);
+  const [zipExportRecibos, setZipExportRecibos] = useState<(Recibo & { recibos_detalles: ReciboDetalle[] })[]>([]);
   const [searchTerm, setSearchTerm] = useState(initialSearchTerm || '');
+  const [debouncedSearch, setDebouncedSearch] = useState(initialSearchTerm || '');
   // Un acceso por folio no debe quedar oculto por el ciclo consultado en una visita anterior.
   useEffect(() => {
-    if (initialSearchTerm) setCicloConsultaId('');
+    if (initialSearchTerm) {
+      setCicloConsultaId('');
+      setSearchTerm(initialSearchTerm);
+      setDebouncedSearch(initialSearchTerm);
+      setCurrentPage(1);
+    }
   }, [initialSearchTerm, setCicloConsultaId]);
+  useEffect(() => {
+    const trimmed = searchTerm.trim();
+    if (!trimmed) {
+      setDebouncedSearch('');
+      return;
+    }
+    const timer = setTimeout(() => setDebouncedSearch(searchTerm), 250);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
   const [reciboSeleccionado, setReciboSeleccionado] = useState<(Recibo & { recibos_detalles: ReciboDetalle[] }) | null>(null);
   const printRef = useRef<HTMLDivElement>(null);
   const tituloReciboRef = useRef<HTMLHeadingElement>(null);
@@ -81,6 +111,58 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
   const [isProcessingMass, setIsProcessingMass] = useState(false);
   const [systemConfirmModal, setSystemConfirmModal] = useState<ModalConfirmacionProps>({ isOpen: false, title: '', message: '', onCancel: () => setSystemConfirmModal(prev => ({ ...prev, isOpen: false })) });
 
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(20);
+
+  const alumnosMap = React.useMemo(() => new Map(alumnos.map(a => [a.id, a])), [alumnos]);
+  const ciclosMap = React.useMemo(() => new Map(ciclos.map(c => [c.id, c])), [ciclos]);
+  const alumnosRef = useRef(alumnos);
+  alumnosRef.current = alumnos;
+  const alumnosCargados = alumnos.length > 0;
+
+  const enriquecerRecibo = React.useCallback(
+    (r: ReciboPaginadoRaw): Recibo & { recibos_detalles: ReciboDetalle[] } => {
+      const al = r.alumno_id ? alumnosMap.get(r.alumno_id) : undefined;
+      const ci = r.ciclo_id ? ciclosMap.get(r.ciclo_id) : undefined;
+      return {
+        ...r,
+        nombre_alumno: al ? al.nombre_completo : (r.nombre_alumno || 'Desconocido'),
+        licenciatura: al ? al.licenciatura : (r.licenciatura || ''),
+        ciclo_escolar: ci ? ci.nombre : (r.ciclo_escolar || ''),
+        recibos_detalles: r.recibos_detalles || [],
+      };
+    },
+    [alumnosMap, ciclosMap],
+  );
+
+  const paginatedRecibos = React.useMemo(
+    () => recibosRaw.map(enriquecerRecibo),
+    [recibosRaw, enriquecerRecibo],
+  );
+
+  const filtrosActuales = React.useMemo<FiltrosConsultaRecibos>(
+    () => ({
+      cicloId: cicloConsultaId,
+      searchTerm: debouncedSearch,
+      filterStartDate,
+      filterEndDate,
+      filterMetodoPago,
+      filterStartFolio,
+      filterEndFolio,
+      filterFactura,
+    }),
+    [
+      cicloConsultaId,
+      debouncedSearch,
+      filterStartDate,
+      filterEndDate,
+      filterMetodoPago,
+      filterStartFolio,
+      filterEndFolio,
+      filterFactura,
+    ],
+  );
+
   const toggleSelection = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
     const newSet = new Set(selectedReceiptIds);
@@ -89,11 +171,20 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
     setSelectedReceiptIds(newSet);
   };
 
-  const handleSelectAllFilters = (ids: string[]) => {
-    if (selectedReceiptIds.size === ids.length && ids.every(id => selectedReceiptIds.has(id))) {
+  const handleSelectAllFilters = async () => {
+    if (totalRecibos === 0) return;
+    if (selectedReceiptIds.size === totalRecibos) {
       setSelectedReceiptIds(new Set());
-    } else {
+      return;
+    }
+    setSeleccionandoTodos(true);
+    try {
+      const ids = await consultarIdsRecibosFiltrados(filtrosActuales, alumnosRef.current);
       setSelectedReceiptIds(new Set(ids));
+    } catch (err: any) {
+      toast.error('No se pudieron seleccionar todos los resultados: ' + (err?.message || 'Error'));
+    } finally {
+      setSeleccionandoTodos(false);
     }
   };
 
@@ -114,7 +205,7 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
         let errorCount = 0;
 
         for (const id of Array.from(selectedReceiptIds)) {
-           const folio = String(recibos.find(r => r.id === id)?.folio || id);
+           const folio = String(paginatedRecibos.find(r => r.id === id)?.folio || id);
            setMassStatus({ isOpen: true, msg: `Cancelando recibo #${folio}...`, results });
            const err = await cancelarRecibo(id as string);
            if (!err) {
@@ -139,40 +230,70 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
   };
 
   const executeMassExportZIP = async () => {
-    const listToExport = selectedReceiptIds.size > 0 
-      ? recibosFiltrados.filter(r => selectedReceiptIds.has(r.id))
-      : recibosFiltrados;
-      
-    if (listToExport.length === 0) return;
-    if (listToExport.length > 100) {
-      toast.error(`Actualmente solo se pueden exportar un máximo de 100 recibos por lote. Has intentado exportar ${listToExport.length}. Por favor, utiliza los filtros o selecciona manualmente una porción más pequeña.`);
+    const cantidadObjetivo = selectedReceiptIds.size > 0 ? selectedReceiptIds.size : totalRecibos;
+    if (cantidadObjetivo === 0) return;
+    if (cantidadObjetivo > 100) {
+      toast.error(`Actualmente solo se pueden exportar un máximo de 100 recibos por lote. Has intentado exportar ${cantidadObjetivo}. Por favor, utiliza los filtros o selecciona manualmente una porción más pequeña.`);
       return;
     }
 
     setIsProcessingMass(true);
-    const zip = new JSZip();
-    let currentCount = 0;
+    setMassStatus({ isOpen: true, msg: 'Preparando recibos para exportación ZIP...', results: [] });
 
-    for (const r of listToExport) {
-       currentCount++;
-       setMassStatus({ isOpen: true, msg: `Generando PDF ${currentCount} de ${listToExport.length} (Recibo #${r.folio})...`, results: [] });
-       
-       const el = exportRefs.current[r.id];
-       if (el) {
-          try {
-             const blob = await generarReciboPdfBlob(el);
-             const safeName = r.nombre_alumno.replace(/[^a-zA-Z0-9]/g, '_');
-             zip.file(`Recibo_${r.folio}_${safeName}.pdf`, blob);
-          } catch (err) {
-             console.error(`Error generando PDF para #${r.folio}`, err);
-          }
-       } else {
-         console.warn(`Referencia de PDF no encontrada para recibo ${r.folio}`);
-       }
-    }
-
-    setMassStatus({ isOpen: true, msg: `Comprimiendo archivo ZIP...`, results: [] });
     try {
+      let listToExport: (Recibo & { recibos_detalles: ReciboDetalle[] })[] = [];
+      if (selectedReceiptIds.size > 0) {
+        const seleccionIds = Array.from(selectedReceiptIds) as string[];
+        const enPagina = new Map<string, Recibo & { recibos_detalles: ReciboDetalle[] }>(
+          paginatedRecibos.map(r => [r.id, r]),
+        );
+        const faltantes = seleccionIds.filter(id => !enPagina.has(id));
+        const descargados = faltantes.length > 0 ? await consultarRecibosPorIds(faltantes) : [];
+        const descargadosMap = new Map<string, Recibo & { recibos_detalles: ReciboDetalle[] }>(
+          descargados.map(r => [r.id, enriquecerRecibo(r)]),
+        );
+        listToExport = seleccionIds
+          .map(id => enPagina.get(id) || descargadosMap.get(id))
+          .filter((r): r is Recibo & { recibos_detalles: ReciboDetalle[] } => Boolean(r));
+      } else {
+        const descargados = await consultarRecibosParaExportar(filtrosActuales, alumnosRef.current, 100);
+        listToExport = descargados.map(r => enriquecerRecibo(r));
+      }
+
+      if (listToExport.length === 0) {
+        setMassStatus({ isOpen: false, msg: '', results: [] });
+        setIsProcessingMass(false);
+        return;
+      }
+
+      exportRefs.current = {};
+      setZipExportRecibos(listToExport);
+      await new Promise<void>(resolve =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      );
+
+      const zip = new JSZip();
+      let currentCount = 0;
+
+      for (const r of listToExport) {
+         currentCount++;
+         setMassStatus({ isOpen: true, msg: `Generando PDF ${currentCount} de ${listToExport.length} (Recibo #${r.folio})...`, results: [] });
+
+         const el = exportRefs.current[r.id];
+         if (el) {
+            try {
+               const blob = await generarReciboPdfBlob(el);
+               const safeName = (r.nombre_alumno || 'Alumno').replace(/[^a-zA-Z0-9]/g, '_');
+               zip.file(`Recibo_${r.folio}_${safeName}.pdf`, blob);
+            } catch (err) {
+               console.error(`Error generando PDF para #${r.folio}`, err);
+            }
+         } else {
+           console.warn(`Referencia de PDF no encontrada para recibo ${r.folio}`);
+         }
+      }
+
+      setMassStatus({ isOpen: true, msg: `Comprimiendo archivo ZIP...`, results: [] });
       const content = await zip.generateAsync({ type: 'blob' });
       const url = URL.createObjectURL(content);
       const link = document.createElement('a');
@@ -185,10 +306,12 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
     } catch(e) {
       console.error(e);
       toast.error("Error al comprimir el archivo ZIP.");
+    } finally {
+      setZipExportRecibos([]);
+      exportRefs.current = {};
+      setMassStatus({ isOpen: false, msg: '', results: [] });
+      setIsProcessingMass(false);
     }
-
-    setMassStatus({ isOpen: false, msg: '', results: [] });
-    setIsProcessingMass(false);
   };
   
   // Vincular Modal State
@@ -222,7 +345,11 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
                 recibos_detalles: prev.recibos_detalles.map(d => d.id === id ? { ...d, observaciones: textToSave } : d)
               };
             });
-            if(onDataRefresh) onDataRefresh();
+            setRecibosRaw(prev => prev.map(r =>
+              r.recibos_detalles.some(d => d.id === id)
+                ? { ...r, recibos_detalles: r.recibos_detalles.map(d => d.id === id ? { ...d, observaciones: textToSave } : d) }
+                : r
+            ));
          } else {
             toast.error('Error guardando nota: ' + (error as any).message);
          }
@@ -255,7 +382,11 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
                 recibos_detalles: prev.recibos_detalles.map(d => d.id === id ? { ...d, concepto: textToSave } : d)
               };
             });
-            if(onDataRefresh) onDataRefresh();
+            setRecibosRaw(prev => prev.map(r =>
+              r.recibos_detalles.some(d => d.id === id)
+                ? { ...r, recibos_detalles: r.recibos_detalles.map(d => d.id === id ? { ...d, concepto: textToSave } : d) }
+                : r
+            ));
          } else {
             toast.error('Error guardando concepto: ' + (error as any).message);
          }
@@ -319,7 +450,7 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
          });
          
          // Refrescamos localmente en el listado de recibos consultado
-         setRecibos(oldRecibos => oldRecibos.map(r => {
+         setRecibosRaw(oldRecibos => oldRecibos.map(r => {
              if (r.id === reciboId) {
                 return {
                     ...r,
@@ -361,7 +492,7 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
         const { data: insertado, error: errInsert } = await supabase
           .from('recibos_detalles')
           .insert(nuevoDetalle)
-          .select()
+          .select(SELECT_RECIBO_DETALLE_COLUMNAS)
           .single();
 
         if (errInsert || !insertado) {
@@ -392,7 +523,7 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
           };
         });
 
-        setRecibos(oldRecibos => oldRecibos.map(r => {
+        setRecibosRaw(oldRecibos => oldRecibos.map(r => {
           if (r.id === reciboId) {
             return {
               ...r,
@@ -435,42 +566,60 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
                   recibos_detalles: prev.recibos_detalles.map(dd => dd.id === detalleId ? { ...dd, indice_concepto_plan: null as any } : dd)
               };
           });
-          if (onDataRefresh) onDataRefresh();
+          setRecibosRaw(prev => prev.map(r =>
+            r.id === reciboSeleccionado.id
+              ? { ...r, recibos_detalles: r.recibos_detalles.map(dd => dd.id === detalleId ? { ...dd, indice_concepto_plan: null as any } : dd) }
+              : r
+          ));
+          if (onDataRefresh && reciboSeleccionado.alumno_id) {
+            void onDataRefresh({ alumnoId: reciboSeleccionado.alumno_id, actualizarPlanesAlumno: true });
+          }
         }
       });
   };
 
-  const handleExportCSV = () => {
-    const rows: string[][] = recibosFiltrados.map(r => {
-      const cols = [
-        r.nombre_alumno || '',
-        r.folio?.toString() || '',
-        r.fecha_recibo || '',
-        (r.total - (r.uso_saldo_a_favor || 0)).toString() || '0',
-        r.fecha_pago || '',
-        r.estatus || '',
-        r.requiere_factura ? 'SÍ' : 'NO',
-        r.estatus_factura || 'NO APLICA',
-        r.folio_fiscal || ''
-      ];
-      const dets = r.recibos_detalles || [];
-      for (let i = 0; i < 5; i++) {
-        const d = dets[i];
-        if (d) {
-           cols.push(d.cantidad?.toString() || '');
-           cols.push(d.concepto || '');
-           cols.push(d.costo_unitario?.toString() || '');
-           cols.push(d.subtotal?.toString() || '');
-           cols.push(r.forma_pago || '');
-           cols.push(r.banco || '');
-        } else {
-           cols.push('', '', '', '', '', '');
+  const handleExportCSV = async () => {
+    if (exportandoCsv) return;
+    setExportandoCsv(true);
+    try {
+      const recibosExport: (Recibo & { recibos_detalles: ReciboDetalle[] })[] = (
+        await consultarRecibosParaExportar(filtrosActuales, alumnosRef.current)
+      ).map(r => enriquecerRecibo(r));
+      const rows: string[][] = recibosExport.map(r => {
+        const cols = [
+          r.nombre_alumno || '',
+          r.folio?.toString() || '',
+          r.fecha_recibo || '',
+          (r.total - (r.uso_saldo_a_favor || 0)).toString() || '0',
+          r.fecha_pago || '',
+          r.estatus || '',
+          r.requiere_factura ? 'SÍ' : 'NO',
+          r.estatus_factura || 'NO APLICA',
+          r.folio_fiscal || ''
+        ];
+        const dets = r.recibos_detalles || [];
+        for (let i = 0; i < 5; i++) {
+          const d = dets[i];
+          if (d) {
+             cols.push(d.cantidad?.toString() || '');
+             cols.push(d.concepto || '');
+             cols.push(d.costo_unitario?.toString() || '');
+             cols.push(d.subtotal?.toString() || '');
+             cols.push(r.forma_pago || '');
+             cols.push(r.banco || '');
+          } else {
+             cols.push('', '', '', '', '', '');
+          }
         }
-      }
-      return cols;
-    });
-    const csvContent = generateCSV(CSV_HEADERS_RECIBOS, rows);
-    downloadCSV(csvContent, `recibos_historial.csv`);
+        return cols;
+      });
+      const csvContent = generateCSV(CSV_HEADERS_RECIBOS, rows);
+      downloadCSV(csvContent, `recibos_historial.csv`);
+    } catch (err: any) {
+      toast.error('No se pudo exportar el historial CSV: ' + (err?.message || 'Error'));
+    } finally {
+      setExportandoCsv(false);
+    }
   };
 
   useEffect(() => {
@@ -484,7 +633,7 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
   };
 
   const actualizarReciboEnVista = (id: string, cambios: Partial<Recibo>) => {
-    setRecibos(prev => prev.map(recibo => recibo.id === id ? { ...recibo, ...cambios } : recibo));
+    setRecibosRaw(prev => prev.map(recibo => recibo.id === id ? { ...recibo, ...cambios } : recibo));
     setReciboSeleccionado(prev => prev?.id === id ? { ...prev, ...cambios } : prev);
   };
 
@@ -502,56 +651,43 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
     }
   };
 
-  const cargarRecibos = async () => {
-    setLoading(true);
-    try {
-      // Descargar recibos sin JOIN para evitar timeout por tablas grandes
-      const { data: recData, error: recError } = await fetchAllSupabase(() => supabase
-        .from('recibos')
-        .select('*')
-        .order('folio', { ascending: false }));
-
-      if (recError) throw recError;
-
-      // Descargar detalles por separado
-      const { data: detData, error: detError } = await fetchAllSupabase(() => supabase
-        .from('recibos_detalles')
-        .select('*')
-        .order('id'));
-
-      if (detError) throw detError;
-
-      // Unir en memoria
-      const detallesMap: Record<string, any[]> = {};
-      (detData || []).forEach(d => {
-        if (!detallesMap[d.recibo_id]) detallesMap[d.recibo_id] = [];
-        detallesMap[d.recibo_id].push(d);
-      });
-
-      // Mapear nombre del alumno y ciclo
-      const mapeados = (recData || []).map(r => {
-        const al = alumnos.find(a => a.id === r.alumno_id);
-        const ci = ciclos.find(c => c.id === r.ciclo_id);
-        return {
-          ...r,
-          nombre_alumno: al ? al.nombre_completo : 'Desconocido',
-          licenciatura: al ? al.licenciatura : '',
-          ciclo_escolar: ci ? ci.nombre : '',
-          recibos_detalles: detallesMap[r.id] || []
-        };
-      });
-
-      setRecibos(mapeados);
-    } catch (err) {
-      console.error('Error al cargar recibos', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const cargarRecibos = React.useCallback(() => {
+    setReloadTick(v => v + 1);
+  }, []);
 
   useEffect(() => {
-    cargarRecibos();
-  }, [alumnos]);
+    let vigente = true;
+    const controller = new AbortController();
+    setLoading(true);
+
+    consultarRecibosPaginados(
+      filtrosActuales,
+      currentPage,
+      itemsPerPage,
+      alumnosRef.current,
+      controller.signal,
+    )
+      .then(({ recibos: filas, total }) => {
+        if (!vigente) return;
+        setRecibosRaw(filas);
+        setTotalRecibos(total);
+        if (currentPage > 1 && total > 0 && (currentPage - 1) * itemsPerPage >= total) {
+          setCurrentPage(Math.max(1, Math.ceil(total / itemsPerPage)));
+        }
+      })
+      .catch((err: any) => {
+        if (!vigente || err?.name === 'AbortError') return;
+        console.error('Error al cargar recibos', err);
+      })
+      .finally(() => {
+        if (vigente) setLoading(false);
+      });
+
+    return () => {
+      vigente = false;
+      controller.abort();
+    };
+  }, [filtrosActuales, currentPage, itemsPerPage, reloadTick, alumnosCargados]);
 
   const handleCancelar = (id: string) => {
     setSystemConfirmModal({
@@ -627,7 +763,7 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
         return { ...prev, ...updatePayload };
       });
 
-      setRecibos(oldRecibos => oldRecibos.map(r => {
+      setRecibosRaw(oldRecibos => oldRecibos.map(r => {
         if (r.id === id) {
           return { ...r, ...updatePayload };
         }
@@ -654,62 +790,9 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
     await executeToggle();
   };
 
-  const parseDateToMs = (dStr: string) => {
-    if (!dStr) return 0;
-    if (/^\d{4}-\d{2}-\d{2}$/.test(dStr)) return new Date(dStr + "T00:00:00").getTime() || 0;
-    if (/^\d{2}\/\d{2}\/\d{4}$/.test(dStr)) {
-        const [d, m, y] = dStr.split('/');
-        return new Date(Number(y), Number(m)-1, Number(d)).getTime() || 0;
-    }
-    return new Date(dStr).getTime() || 0;
-  };
-
-  const recibosFiltrados = recibos.filter(r => {
-    if (cicloConsultaId && r.ciclo_id !== cicloConsultaId) return false;
-    if (filterFactura && (!r.requiere_factura || r.estatus_factura === 'FACTURADO')) {
-       return false;
-    }
-
-    const matchesSearch = 
-      r.folio?.toString().includes(searchTerm) ||
-      r.nombre_alumno?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      r.fecha_recibo.includes(searchTerm);
-      
-    if (!matchesSearch) return false;
-
-    if (filterStartDate || filterEndDate) {
-       const rTime = parseDateToMs(r.fecha_recibo);
-       if (filterStartDate && rTime < parseDateToMs(filterStartDate)) return false;
-       if (filterEndDate && rTime > parseDateToMs(filterEndDate)) return false;
-    }
-    
-    if (filterMetodoPago && r.forma_pago !== filterMetodoPago) return false;
-    
-    const fv = Number(r.folio);
-    if (filterStartFolio && fv < Number(filterStartFolio)) return false;
-    if (filterEndFolio && fv > Number(filterEndFolio)) return false;
-
-    return true;
-  });
-
-  const exportTargetList = React.useMemo(() => {
-     if (selectedReceiptIds.size > 0) {
-        return recibosFiltrados.filter(r => selectedReceiptIds.has(r.id));
-     }
-     return recibosFiltrados.slice(0, 100);
-  }, [selectedReceiptIds, recibosFiltrados]);
-
-  const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage, setItemsPerPage] = useState(20);
-
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [searchTerm, itemsPerPage, cicloConsultaId]);
-
-  const totalPages = Math.ceil(recibosFiltrados.length / itemsPerPage);
+  const totalPages = Math.ceil(totalRecibos / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
-  const endIndex = Math.min(startIndex + itemsPerPage, recibosFiltrados.length);
-  const paginatedRecibos = recibosFiltrados.slice(startIndex, endIndex);
+  const endIndex = Math.min(startIndex + paginatedRecibos.length, totalRecibos);
 
   return (
     <div className="relative flex h-[min(48rem,85dvh)] min-w-0 overflow-hidden text-[var(--ui-texto)]">
@@ -732,7 +815,10 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
                 <span className="text-xs">Filtros</span>
               </button>
               <button
-                onClick={() => setFilterFactura(!filterFactura)}
+                onClick={() => {
+                  setFilterFactura(v => !v);
+                  setCurrentPage(1);
+                }}
                 className="ui-boton ui-boton-secundario recibos-accion-historial !text-amber-800 dark:!text-amber-300"
                 aria-pressed={filterFactura} aria-label="Solo facturas pendientes"
               >
@@ -751,12 +837,13 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
                     <span className="text-xs">Importar</span>
                   </button>
                   <button
-                    onClick={handleExportCSV}
+                    onClick={() => void handleExportCSV()}
+                    disabled={exportandoCsv}
                     className="ui-boton ui-boton-secundario recibos-accion-historial !border-emerald-300 !text-emerald-700 dark:!border-emerald-800 dark:!text-emerald-400"
                     aria-label="Exportar CSV"
                     title="Exportar CSV"
                   >
-                    <Download size={13} className="shrink-0" />
+                    {exportandoCsv ? <Loader2 size={13} className="shrink-0 animate-spin" /> : <Download size={13} className="shrink-0" />}
                     <span className="text-xs">Exportar</span>
                   </button>
                 </>
@@ -773,6 +860,7 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
           <select id="ciclo-consulta-recibos" value={cicloConsultaId}
             onChange={event => {
               setCicloConsultaId(event.target.value);
+              setCurrentPage(1);
               setSelectedReceiptIds(new Set());
               setReciboSeleccionado(null);
             }}
@@ -783,33 +871,33 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
               <option key={ciclo.id} value={ciclo.id}>{ciclo.nombre} · {ciclo.tipo_periodo}</option>)}
           </select>
           <Buscador etiqueta="Buscar recibo" placeholder="Buscar por folio, nombre o fecha…"
-            valor={searchTerm} onChange={setSearchTerm} className="recibos-busqueda [&>label]:sr-only"/>
+            valor={searchTerm} onChange={valor => { setSearchTerm(valor); setCurrentPage(1); }} className="recibos-busqueda [&>label]:sr-only"/>
           
           {showFilters && (
             <div id="filtros-historial-recibos" className="mt-2 p-3 bg-[#f2f3f5] dark:bg-[#1c2228] rounded-[8px] border border-[#e5e7eb] dark:border-[rgba(255,255,255,0.08)] text-sm flex flex-col gap-2">
               <div className="flex gap-2">
                  <div className="flex-1 min-w-0">
                    <label className="mb-1 block text-sm font-semibold" htmlFor="recibos-desde">Fecha de inicio</label>
-                   <input type="date" id="recibos-desde" value={filterStartDate} onChange={e => setFilterStartDate(e.target.value)} className="ui-campo w-full" />
+                   <input type="date" id="recibos-desde" value={filterStartDate} onChange={e => { setFilterStartDate(e.target.value); setCurrentPage(1); }} className="ui-campo w-full" />
                  </div>
                  <div className="flex-1">
                    <label className="mb-1 block text-sm font-semibold" htmlFor="recibos-hasta">Fecha de término</label>
-                   <input type="date" id="recibos-hasta" value={filterEndDate} onChange={e => setFilterEndDate(e.target.value)} className="ui-campo w-full" />
+                   <input type="date" id="recibos-hasta" value={filterEndDate} onChange={e => { setFilterEndDate(e.target.value); setCurrentPage(1); }} className="ui-campo w-full" />
                  </div>
               </div>
               <div className="flex gap-2">
                  <div className="flex-1 min-w-0">
                    <label className="mb-1 block text-sm font-semibold" htmlFor="recibos-folio-desde">Folio inicial</label>
-                   <input type="number" id="recibos-folio-desde" value={filterStartFolio} onChange={e => setFilterStartFolio(e.target.value)} className="ui-campo w-full" min="1" />
+                   <input type="number" id="recibos-folio-desde" value={filterStartFolio} onChange={e => { setFilterStartFolio(e.target.value); setCurrentPage(1); }} className="ui-campo w-full" min="1" />
                  </div>
                  <div className="flex-1">
                    <label className="mb-1 block text-sm font-semibold" htmlFor="recibos-folio-hasta">Folio final</label>
-                   <input type="number" id="recibos-folio-hasta" value={filterEndFolio} onChange={e => setFilterEndFolio(e.target.value)} className="ui-campo w-full" min="1" />
+                   <input type="number" id="recibos-folio-hasta" value={filterEndFolio} onChange={e => { setFilterEndFolio(e.target.value); setCurrentPage(1); }} className="ui-campo w-full" min="1" />
                  </div>
               </div>
               <div>
                  <label className="mb-1 block text-sm font-semibold" htmlFor="recibos-metodo">Forma de pago</label>
-                 <select id="recibos-metodo" value={filterMetodoPago} onChange={e => setFilterMetodoPago(e.target.value)} className="ui-campo w-full">
+                 <select id="recibos-metodo" value={filterMetodoPago} onChange={e => { setFilterMetodoPago(e.target.value); setCurrentPage(1); }} className="ui-campo w-full">
                    <option value="">Cualquiera</option>
                    <option value="Depósito Bancario">Depósito Bancario</option>
                    <option value="Transferencia bancaria">Transferencia bancaria</option>
@@ -820,7 +908,7 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
               </div>
               <div className="flex justify-end mt-1">
                  <button onClick={() => {
-                   setFilterStartDate(''); setFilterEndDate(''); setFilterMetodoPago(''); setFilterStartFolio(''); setFilterEndFolio('');
+                   setFilterStartDate(''); setFilterEndDate(''); setFilterMetodoPago(''); setFilterStartFolio(''); setFilterEndFolio(''); setCurrentPage(1);
                  }} className="text-xs text-blue-600 dark:text-blue-400 hover:text-blue-800 font-bold underline">Limpiar filtros</button>
               </div>
             </div>
@@ -845,10 +933,13 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
                        }
                      }} /> Esta página</label>
               <div className="flex items-center gap-1">
-                 <button type="button" onClick={() => handleSelectAllFilters(recibosFiltrados.map(r => r.id))} disabled={!recibosFiltrados.length}
+                 <button type="button" onClick={() => void handleSelectAllFilters()} disabled={!totalRecibos || seleccionandoTodos}
                    className="ui-boton ui-boton-discreto !min-h-7 !p-1 !text-xs">
-                    {selectedReceiptIds.size === recibosFiltrados.length && recibosFiltrados.length > 0 && recibosFiltrados.every(r => selectedReceiptIds.has(r.id))
-                      ? 'Quitar selección' : 'Todos los resultados'} ({recibosFiltrados.length})
+                    {seleccionandoTodos
+                      ? 'Seleccionando…'
+                      : selectedReceiptIds.size === totalRecibos && totalRecibos > 0
+                        ? 'Quitar selección'
+                        : 'Todos los resultados'} ({totalRecibos})
                  </button>
               </div>
            </div>
@@ -872,7 +963,7 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
         <div className="min-h-0 flex-1 overflow-y-auto p-2">
           {loading ? (
             <LoadingSkeleton type="list" text="Cargando recibos..." />
-          ) : recibosFiltrados.length === 0 ? (
+          ) : paginatedRecibos.length === 0 ? (
             <div className="text-center p-4 ui-texto-tenue text-sm">No se encontraron recibos.</div>
           ) : (
             paginatedRecibos.map(r => (
@@ -932,14 +1023,14 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
           )}
         </div>
 
-        {recibosFiltrados.length > 0 && (
+        {totalRecibos > 0 && (
           <div className="p-3 border-t border-[#e5e7eb] dark:border-gray-800 bg-white dark:bg-gray-900 flex flex-col gap-2">
             <div className="flex justify-between items-center text-xs ui-texto-tenue font-medium">
-              <span className="text-xs ui-texto-tenue font-medium">{startIndex + 1}-{endIndex} de {recibosFiltrados.length}</span>
+              <span className="text-xs ui-texto-tenue font-medium">{startIndex + 1}-{endIndex} de {totalRecibos}</span>
               <select 
                 aria-label="Recibos por página" className="ui-campo !min-h-8 !px-2 !text-xs"
                 value={itemsPerPage}
-                onChange={(e) => setItemsPerPage(Number(e.target.value))}
+                onChange={(e) => { setItemsPerPage(Number(e.target.value)); setCurrentPage(1); }}
               >
                 <option value={10}>10/pág</option>
                 <option value={20}>20/pág</option>
@@ -1320,13 +1411,13 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
            />
          )}
          
-         {/* Rendering invisible nodes para exportación masiva */}
-         {exportTargetList.map((r) => (
+         {/* Rendering invisible nodes solo durante exportación masiva ZIP */}
+         {zipExportRecibos.map((r) => (
             <div key={`export-${r.id}`} ref={(el) => { exportRefs.current[r.id] = el; }}>
                <ReciboPlantillaPDF 
                  recibo={r}
                  detalles={r.recibos_detalles || []}
-                 alumno={alumnos.find(a => a.id === r.alumno_id)}
+                 alumno={r.alumno_id ? alumnosMap.get(r.alumno_id) : undefined}
                  logoUrl={appConfig?.logoUrl}
                  licenciaturasMetadata={catalogos?.licenciaturasMetadata}
                />
@@ -1375,12 +1466,16 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
         onClose={() => setVincularDetalle(null)}
         onVerPlan={onNavigateToPlan ? planId => onNavigateToPlan(reciboSeleccionado.alumno_id, String(reciboSeleccionado.folio), planId) : undefined}
         onApplied={async id => {
-          const { data, error } = await supabase.from('recibos').select('*, recibos_detalles(*)').eq('id', id).single();
+          const { data, error } = await supabase.from('recibos').select(SELECT_RECIBO_CON_DETALLES).eq('id', id).single();
           if (error) throw new Error(error.message);
-          const actualizado = { ...reciboSeleccionado, ...data };
+          const crudo = {
+            ...(data as any),
+            recibos_detalles: Array.isArray((data as any)?.recibos_detalles) ? (data as any).recibos_detalles : [],
+          } as ReciboPaginadoRaw;
+          const actualizado = enriquecerRecibo(crudo);
           setReciboSeleccionado(actualizado);
           setRevisionDestinos(v => v+1);
-          setRecibos(prev => prev.map(r => r.id === id ? actualizado : r));
+          setRecibosRaw(prev => prev.map(r => r.id === id ? crudo : r));
         }} />}
 
       <ModalConfirmacion isOpen={confirmModal.isOpen} title={confirmModal.title}
@@ -1405,9 +1500,12 @@ export default function ConsultarRegistros({ initialSearchTerm, onNavigateToPlan
           const error = await updateReciboFactura(facturarRecibo.id, folio);
           if (error) throw new Error('No se pudo guardar la factura. ' + error);
           actualizarReciboEnVista(facturarRecibo.id, { estatus_factura: 'FACTURADO', folio_fiscal: folio });
+          const alumnoAfectadoId = facturarRecibo.alumno_id;
           setFacturarRecibo(null);
           setFolioFiscalInput('');
-          if (onDataRefresh) onDataRefresh();
+          if (onDataRefresh && alumnoAfectadoId) {
+            void onDataRefresh({ alumnoId: alumnoAfectadoId, actualizarPlanesAlumno: true });
+          }
         }} />}
 
       {editingFormaPago && <ModalConfirmacion isOpen title="Modificar forma de pago" type="info"

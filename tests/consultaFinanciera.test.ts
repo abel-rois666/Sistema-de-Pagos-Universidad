@@ -18,7 +18,7 @@ test('consulta agrupa homónimos conservando ambos IDs y orden descendente', () 
 test('no reconstruye filas residuales cuando existen detalles normalizados', () => {
   const p = { concepto_1:'RESIDUAL',cantidad_1:900,detalles:[{indice_concepto:2,concepto:'USADO',cantidad:100,estatus:'PENDIENTE'}] } as PaymentPlan;
   assert.deepEqual(conceptosFinancieros(p).map(c=>c.indice),[2]);
-  assert.equal(conceptosFinancieros({concepto_18:'Último',cantidad_18:5} as PaymentPlan)[0].indice,18);
+  assert.equal(conceptosFinancieros({concepto_18:'Último',cantidad_18:5} as unknown as PaymentPlan)[0].indice,18);
 });
 test('NO PAGADO no liquida, pagos anteriores con resta siguen parciales y texto ambiguo requiere revisión', () => {
   assert.deepEqual(saldoConcepto(1000,'NO PAGADO'),{pendiente:1000,estado:'pendiente'});

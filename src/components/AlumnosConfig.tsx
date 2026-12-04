@@ -100,9 +100,9 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
         ciclos.find(ciclo => ciclo.id === plan.ciclo_id), plan.tipo_plan, programa.tipoPeriodo);
       if (errorAsociacion) { toast.error(errorAsociacion); return false; }
     } catch (error) { toast.error(error instanceof Error ? error.message : 'No se pudo validar el plan académico.'); return false; }
-    const { data, error } = await supabase.from('planes_pago').insert([toDBPlan(plan)]).select();
-    if (!error && data) {
-      // Re-fetch all or just add to store. We assume setPlans can take a function.
+    const { error } = await supabase.from('planes_pago').insert([toDBPlan(plan)]);
+    if (!error) {
+      // Añadir al store local sin solicitar las 90+ columnas de vuelta en la escritura.
       setPlans(prev => [...prev, plan]);
       return true;
     } else {

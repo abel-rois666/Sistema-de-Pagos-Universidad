@@ -24,7 +24,7 @@ import DocenciaPorCiclo from '../docencia/DocenciaPorCiclo';
 import ReportesDocentePorCiclo from '../reportesAcademicos/ReportesDocentePorCiclo';
 import './personal.css';
 
-interface Props {origen:OrigenPersonal;docente?:Docente|null;empleado?:Empleado|null;onClose:()=>void;onSaved?:()=>void|Promise<void>;lecturaInicial?:boolean;seccionInicial?:string;alternativa?:ReactNode;configuracionInstitucional?:()=>void}
+interface Props {key?:string;origen:OrigenPersonal;docente?:Docente|null;empleado?:Empleado|null;onClose:()=>void;onSaved?:()=>void|Promise<void>;lecturaInicial?:boolean;seccionInicial?:string;alternativa?:ReactNode;configuracionInstitucional?:()=>void}
 export default function FichaPersonal({origen,docente,empleado,onClose,onSaved,lecturaInicial=true,seccionInicial='generales',alternativa,configuracionInstitucional}:Props){
  const f=useFichaPersonal(origen,docente,empleado,onSaved),{currentUser,activeCicloId}=useAppStore();
  const admin=currentUser?.rol==='ADMINISTRADOR',puedeDocencia=['ADMINISTRADOR','COORDINADOR ACADEMICO'].includes(currentUser?.rol||'');

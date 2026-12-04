@@ -4,6 +4,7 @@ import { X, CheckCircle, AlertCircle, XCircle, Loader2, AlertTriangle } from 'lu
 import toast from 'react-hot-toast';
 import { supabase } from '../../lib/supabase';
 import { mapToLegacyCode } from '../../utils/geoUtils';
+import { SELECT_ALUMNO_GES } from '../../alumnos/proyeccionesAlumno';
 import ModalConfirmacion, { ModalConfirmacionProps } from '../ui/ModalConfirmacion';
 import { Alumno } from '../../types';
 
@@ -193,7 +194,7 @@ export default function ModalSincronizacionGES({ isOpen, onClose }: Props) {
       while (fetchMore) {
         const { data, error } = await supabase
           .from('alumnos')
-          .select('*')
+          .select(SELECT_ALUMNO_GES)
           .range(from, from + step);
 
         if (error) {

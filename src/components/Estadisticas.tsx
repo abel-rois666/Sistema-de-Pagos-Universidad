@@ -26,6 +26,9 @@ interface LibreRow {
   uso_saldo_a_favor?: number;
 }
 
+const CACHE_LIBRES_TTL_MS = 60_000;
+const cacheLibresPorCiclo = new Map<string, { filas: LibreRow[]; ts: number }>();
+
 export default function Estadisticas({ onBack }: EstadisticasProps) {
   const { plans, alumnos, ciclos, activeCicloId: cicloGlobalId, currentUser } = useAppStore();
   const [activeCicloId, setCicloModuloId] = useCicloModulo('estadisticas', ciclos, cicloGlobalId, currentUser?.id);
@@ -40,18 +43,26 @@ export default function Estadisticas({ onBack }: EstadisticasProps) {
   const [errorLibres, setErrorLibres] = useState('');
   const [reintentoLibres, setReintentoLibres] = useState(0);
 
-  // ── Fetch pagos libres from DB ──────────────────────────────────────────────
+  // ── Fetch pagos libres from DB (con caché breve por ciclo para evitar re-lecturas al cambiar de vista) ──
   useEffect(() => {
     let vigente = true;
     const consulta = new AbortController();
     setErrorLibres('');
     if (!activeCiclo?.id) { setLibres([]); setLoadingLibres(false); return; }
+
+    const cacheado = reintentoLibres === 0 ? cacheLibresPorCiclo.get(activeCiclo.id) : undefined;
+    if (cacheado && Date.now() - cacheado.ts < CACHE_LIBRES_TTL_MS) {
+      setLibres(cacheado.filas);
+      setLoadingLibres(false);
+      return;
+    }
+
     setLoadingLibres(true);
     setLibres([]);
 
     fetchAllSupabase(() => supabase
       .from('recibos_detalles')
-      .select('concepto, cantidad, costo_unitario, subtotal, recibos!inner(id, fecha_recibo, ciclo_id, total, alumno_id, estatus, uso_saldo_a_favor)')
+      .select('concepto, cantidad, costo_unitario, subtotal, recibos!inner(id, fecha_recibo, total, alumno_id, uso_saldo_a_favor)')
       .is('indice_concepto_plan', null)
       .eq('recibos.ciclo_id', activeCiclo.id)
       .neq('recibos.estatus', 'CANCELADO').order('id').abortSignal(consulta.signal))
@@ -59,7 +70,7 @@ export default function Estadisticas({ onBack }: EstadisticasProps) {
         if (!vigente) return;
         if (error) throw error;
         if (data) {
-          setLibres(data.map((d: any) => ({
+          const filas: LibreRow[] = data.map((d: any) => ({
             concepto: d.concepto,
             cantidad: d.cantidad,
             costo_unitario: d.costo_unitario,
@@ -69,7 +80,9 @@ export default function Estadisticas({ onBack }: EstadisticasProps) {
             recibo_id: d.recibos?.id,
             recibo_total: Math.max(Number(d.recibos?.total) || 1, 0.01),
             uso_saldo_a_favor: d.recibos?.uso_saldo_a_favor || 0,
-          })));
+          }));
+          cacheLibresPorCiclo.set(activeCiclo.id, { filas, ts: Date.now() });
+          setLibres(filas);
         }
         setLoadingLibres(false);
       }).catch(() => {
