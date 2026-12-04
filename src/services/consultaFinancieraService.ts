@@ -2,6 +2,7 @@ import { supabase, fetchAllSupabase } from '../lib/supabase';
 import type { PaymentPlan, Recibo, ReciboDetalle } from '../types';
 import { useAppStore } from '../store/useAppStore';
 import { validarRespaldoConciliacion, type RespaldoConciliacion } from '../finanzas/conciliacionEntrePeriodos';
+import { SELECT_VISTA_PLAN_CON_DETALLES } from '../finanzas/vinculosPlan';
 
 export type ReciboConDetalles = Recibo & { recibos_detalles: ReciboDetalle[] };
 export interface DestinoVinculado { plan_id: string; indice_concepto: number; importe: number; plan: { no_plan_pagos: string; ciclo_id: string; tipo_plan: string } }
@@ -13,8 +14,11 @@ export async function consultarDestinosDetalle(detalleId: string, signal?: Abort
   if (error) throw new Error(error.message);
   return (data || []) as unknown as DestinoVinculado[];
 }
+const SELECT_RECIBO_ALUMNO =
+  'id, folio, fecha_recibo, fecha_pago, alumno_id, ciclo_id, total, forma_pago, banco, estatus, uso_saldo_a_favor, requiere_factura, estatus_factura, folio_fiscal, recibos_detalles(id, recibo_id, cantidad, concepto, costo_unitario, subtotal, indice_concepto_plan, observaciones)';
+
 export async function consultarPlanFinanciero(id: string): Promise<PaymentPlan | null> {
-  const { data, error } = await supabase.from('vista_planes_pago').select('*, detalles:planes_pago_detalles(*)').eq('id', id).maybeSingle();
+  const { data, error } = await supabase.from('vista_planes_pago').select(SELECT_VISTA_PLAN_CON_DETALLES).eq('id', id).maybeSingle();
   if (error) throw new Error(error.message);
   return data as PaymentPlan | null;
 }
@@ -34,14 +38,21 @@ export function refrescarPlanFinanciero(id: string, forzar = false): Promise<voi
 }
 export async function consultarPlanesAlumno(alumnoId: string, signal?: AbortSignal): Promise<PaymentPlan[]> {
   const { data, error } = await fetchAllSupabase(() => {
-    const q = supabase.from('vista_planes_pago').select('*, detalles:planes_pago_detalles(*)').eq('alumno_id', alumnoId).order('id');
+    const q = supabase.from('vista_planes_pago').select(SELECT_VISTA_PLAN_CON_DETALLES).eq('alumno_id', alumnoId).order('id');
     return signal ? q.abortSignal(signal) : q;
   });
   if (error) throw new Error(error.message);
   return data as PaymentPlan[];
 }
+export async function refrescarPlanesAlumno(alumnoId: string): Promise<void> {
+  const planesAlumno = await consultarPlanesAlumno(alumnoId);
+  useAppStore.getState().setPlans(prev => [
+    ...prev.filter(p => p.alumno_id !== alumnoId),
+    ...planesAlumno,
+  ]);
+}
 export async function consultarRecibosAlumno(alumnoId: string, pagina: number, cicloIds: string[] | null, signal?: AbortSignal, folio = '') {
-  let q = supabase.from('recibos').select('*, recibos_detalles(*)', { count: 'exact' }).eq('alumno_id', alumnoId)
+  let q = supabase.from('recibos').select(SELECT_RECIBO_ALUMNO, { count: 'exact' }).eq('alumno_id', alumnoId)
     .order('folio', { ascending: false }).order('id').range(pagina*20, pagina*20+19);
   if (cicloIds) q = q.in('ciclo_id', cicloIds.length ? cicloIds : ['00000000-0000-0000-0000-000000000000']);
   if (folio) q = q.eq('folio', Number(folio));

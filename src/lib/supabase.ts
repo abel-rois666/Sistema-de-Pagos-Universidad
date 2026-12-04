@@ -398,7 +398,7 @@ export const updateReciboFactura = async (reciboId: string, folioFiscal: string)
   try {
     const { data: recibo } = await supabase
         .from('recibos')
-        .select('*, recibos_detalles(*)')
+        .select('id, folio, alumno_id, ciclo_id, recibos_detalles(indice_concepto_plan)')
         .eq('id', reciboId)
         .single();
 
@@ -412,15 +412,18 @@ export const updateReciboFactura = async (reciboId: string, folioFiscal: string)
     if (recibo && recibo.alumno_id && recibo.ciclo_id) {
         const detallesConPlan = (recibo.recibos_detalles || []).filter((d: any) => d.indice_concepto_plan != null);
         if (detallesConPlan.length > 0) {
-           const { data: planes } = await supabase.from('planes_pago').select('*, detalles:planes_pago_detalles(*)')
+           const { data: planes } = await supabase
+               .from('planes_pago')
+               .select('id, estatus_1, estatus_2, estatus_3, estatus_4, estatus_5, estatus_6, estatus_7, estatus_8, estatus_9, estatus_10, estatus_11, estatus_12, estatus_13, estatus_14, estatus_15, estatus_16, estatus_17, estatus_18')
                .eq('alumno_id', recibo.alumno_id)
-               .eq('ciclo_id', recibo.ciclo_id);
+               .eq('ciclo_id', recibo.ciclo_id)
+               .limit(1);
            if (planes && planes.length > 0) {
                const planId = planes[0].id;
                const updates: Record<string, string> = {};
                for (const d of detallesConPlan) {
                    const idx = d.indice_concepto_plan;
-                   const txt = planes[0][`estatus_${idx}`] as string || '';
+                   const txt = (planes[0] as any)[`estatus_${idx}`] as string || '';
                    // Reemplaza de forma segura (ej. no afecta R-120 si el folio es R-12)
                    const regex = new RegExp(`R-${recibo.folio}\\b`, 'g');
                    if (regex.test(txt)) {
@@ -448,7 +451,7 @@ export const cancelarRecibo = async (reciboId: string): Promise<string | null> =
      // 1. Obtener el recibo y sus detalles
      const { data: recibo, error: rErr } = await supabase
        .from('recibos')
-       .select('*, recibos_detalles(*)')
+       .select('id, alumno_id, ciclo_id, recibos_detalles(indice_concepto_plan)')
        .eq('id', reciboId)
        .single();
      if (rErr || !recibo) throw new Error(rErr?.message || 'Recibo no encontrado');

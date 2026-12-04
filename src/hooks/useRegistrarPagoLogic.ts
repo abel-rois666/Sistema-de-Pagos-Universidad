@@ -440,7 +440,11 @@ export function useRegistrarPagoLogic(
         indice_concepto_plan: d.indice_concepto_plan ?? null,
         observaciones: d.observaciones ?? null,
       }));
-      refreshAfterPayment();
+      void refreshAfterPayment({
+        alumnoId: alumnoSeleccionado || null,
+        planId: planUpdates?.planId || null,
+        actualizarSaldo: Boolean(saldoAfavorUpdate && saldoAfavorUpdate.delta !== 0),
+      });
       setReciboGuardado({ recibo: reciboCompleto, detalles: detallesCompletos, alumno: alumnoData });
     }
   };

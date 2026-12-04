@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import toast from 'react-hot-toast';
 import { alumnosService } from '../services/alumnosService';
 import { academicosService } from '../services/academicosService';
@@ -24,7 +24,7 @@ export function useFichaAlumnoLogic(initialAlumnoId?: string | null, allTabs: Ta
     catalogoItems,
     appConfig,
     activeCicloId: cicloGlobalId,
-    refreshAfterPayment,
+    refreshAlumnoById,
     carreras,
     ciclos,
   } = useAppStore();
@@ -32,10 +32,13 @@ export function useFichaAlumnoLogic(initialAlumnoId?: string | null, allTabs: Ta
   const [cicloFichaId, setCicloFichaId] = useCicloModulo('ficha-alumno', ciclos, cicloGlobalId, currentUser?.id);
   const activeCicloId = cicloFichaId;
   const plans = allPlans.filter(p => p.ciclo_id === activeCicloId);
-  const onRefreshAlumnos = refreshAfterPayment;
 
   // Búsqueda
   const [selectedAlumnoId, setSelectedAlumnoId] = useState<string | null>(initialAlumnoId || null);
+  const onRefreshAlumnos = useCallback(async () => {
+    if (!selectedAlumnoId) return;
+    await refreshAlumnoById(selectedAlumnoId);
+  }, [selectedAlumnoId, refreshAlumnoById]);
   const [searchTerm, setSearchTerm] = useState('');
   const [showSuggestions, setShowSuggestions] = useState(false);
 

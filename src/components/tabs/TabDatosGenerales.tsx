@@ -387,8 +387,36 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
 
   const [isValidatingCURP, setIsValidatingCURP] = useState(false);
 
-  const { carreras, currentUser, catalogos } = useAppStore();
+  const { carreras, currentUser, catalogos, alumnosDetalleCargadoIds, ensureAlumnoDetalle } = useAppStore();
   const hideSensibleData = currentUser?.rol === 'COORDINADOR FINANCIERO';
+  const detalleAlumnoCargado = Boolean(alumnosDetalleCargadoIds[alumno.id]);
+  const [cargandoDetalle, setCargandoDetalle] = useState(!detalleAlumnoCargado);
+  const [errorDetalle, setErrorDetalle] = useState('');
+  const [reintentoDetalle, setReintentoDetalle] = useState(0);
+
+  useEffect(() => {
+    let vigente = true;
+    if (detalleAlumnoCargado) {
+      setCargandoDetalle(false);
+      setErrorDetalle('');
+      return;
+    }
+    setCargandoDetalle(true);
+    setErrorDetalle('');
+    void ensureAlumnoDetalle(alumno.id)
+      .then(() => {
+        if (vigente) setCargandoDetalle(false);
+      })
+      .catch(() => {
+        if (vigente) {
+          setCargandoDetalle(false);
+          setErrorDetalle('No se pudieron cargar los datos personales completos del alumno. Reintenta antes de editar.');
+        }
+      });
+    return () => {
+      vigente = false;
+    };
+  }, [alumno.id, detalleAlumnoCargado, ensureAlumnoDetalle, reintentoDetalle]);
 
   const [form, setForm] = useState<FormData>(buildForm(alumno));
   const fechaTerminacionOriginal = useRef(form.fecha_terminacion_procedencia);
@@ -959,15 +987,32 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
             ) : (
               <button
                 onClick={() => setEditing(true)}
-                className="ui-boton ui-boton-primario"
+                disabled={cargandoDetalle || Boolean(errorDetalle)}
+                title={cargandoDetalle ? 'Cargando datos completos…' : errorDetalle || ''}
+                className="ui-boton ui-boton-primario disabled:opacity-60 disabled:cursor-not-allowed"
                 style={{ fontFamily: 'var(--font-ui)' }}
               >
-                <Edit2 size={14} /> Editar
+                {cargandoDetalle ? <Loader2 size={14} className="animate-spin" /> : <Edit2 size={14} />}
+                {cargandoDetalle ? 'Cargando…' : 'Editar'}
               </button>
             )}
           </div>
         )}
       </div>
+
+      {cargandoDetalle && (
+        <p role="status" className="mb-4 text-xs ui-texto-secundario flex items-center gap-2">
+          <Loader2 size={13} className="animate-spin" /> Cargando datos personales completos del expediente…
+        </p>
+      )}
+      {errorDetalle && (
+        <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 dark:border-red-900/40 dark:bg-red-950/30 px-4 py-3 text-xs text-red-700 dark:text-red-300 flex flex-wrap items-center justify-between gap-2">
+          <span>{errorDetalle}</span>
+          <button type="button" className="underline font-semibold" onClick={() => setReintentoDetalle(v => v + 1)}>
+            Reintentar
+          </button>
+        </div>
+      )}
 
       <ResumenProgramaAlumno programas={programas} cargando={loadingProgramas} error={errorProgramas} onVerTrayectoria={onVerTrayectoria}/>
 
