@@ -1,3 +1,5 @@
+import type { MedioConocimientoEscuela } from './utils/medioConocimientoEscuela';
+
 export interface CicloEscolar {
   id: string;
   nombre: string;
@@ -76,6 +78,7 @@ export interface Alumno {
   // Datos nuevos
   discapacidad?: string | null;
   lengua_indigena?: string | null;
+  medio_conocimiento_escuela?: MedioConocimientoEscuela[] | MedioConocimientoEscuela | null;
 
   // Integración CRM
   crm_lead_id?: string | null;

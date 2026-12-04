@@ -1,7 +1,8 @@
 import type { Alumno } from '../types';
 import { STATE_MAPPING } from '../utils/geoUtils';
+import { MEDIOS_CONOCIMIENTO_ESCUELA } from '../utils/medioConocimientoEscuela';
 
-export type ColumnaListadoId='nombre'|'licenciatura'|'turno'|'estatus'|'telefonos'|'email'|'grado'|'edad'|'sexo'|'nacimiento'|'procedencia'|'residencia'|'pagoTitulacion'|'pagoCertificado'|'certificacion';
+export type ColumnaListadoId='nombre'|'licenciatura'|'turno'|'estatus'|'telefonos'|'email'|'grado'|'edad'|'sexo'|'nacimiento'|'procedencia'|'escuelaProcedencia'|'residencia'|'domicilio'|'medioConocimiento'|'pagoTitulacion'|'pagoCertificado'|'certificacion';
 export interface ColumnaListado {id:ColumnaListadoId;nombre:string;ayuda?:string;opcional?:boolean;ancho:number;valor:(a:Alumno,fecha:string)=>string}
 export function fechaActualListado(){return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Mexico_City',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
 export function fechaCivilValida(iso:string){
@@ -30,6 +31,24 @@ export function entidadListado(valor:string|null|undefined):string{
 export function gradoListado(valor:string|null|undefined){const v=valor?.trim();if(!v)return 'Sin dato';const m=v.toUpperCase().match(/^(\d+)(?:ER|RO|DO|TO|VO|MO|NO|º|°)?$/);return m&&Number(m[1])>0?String(Number(m[1])):`Por revisar (${v})`;}
 export function sexoListado(a:Alumno){const v=a.sexo?.trim().toUpperCase();if(v==='H')return 'Hombre';if(v==='M')return 'Mujer';if(v)return `Por revisar (${v})`;return a.id_sexo===251?'Hombre':a.id_sexo===250?'Mujer':'Sin dato';}
 const dato=(v?:string|null)=>v?.trim()||'Sin dato';
+
+export function domicilioListado(alumno: Alumno): string {
+ const cp = alumno.cp?.trim();
+ return [
+  alumno.domicilio?.trim(),
+  alumno.municipio?.trim(),
+  alumno.estado?.trim() && entidadListado(alumno.estado),
+  cp && `C.P. ${cp}`,
+ ].filter(Boolean).join(', ') || 'Sin dato';
+}
+
+export function mediosConocimientoListado(valor: Alumno['medio_conocimiento_escuela']): string[] {
+ const seleccion = typeof valor === 'string' ? [valor] : valor ?? [];
+ if (!seleccion.length) return ['Sin dato'];
+ const etiquetas = MEDIOS_CONOCIMIENTO_ESCUELA.filter(medio => seleccion.includes(medio.value)).map(medio => medio.label);
+ return etiquetas.length === new Set(seleccion).size ? etiquetas : [...etiquetas, 'Por revisar'];
+}
+
 export const COLUMNAS_LISTADO:readonly ColumnaListado[]=[
  {id:'nombre',nombre:'Nombre completo',ancho:48,valor:a=>dato(a.nombre_completo)},
  {id:'licenciatura',nombre:'Licenciatura',ancho:36,valor:a=>dato(a.licenciatura)},
@@ -42,7 +61,10 @@ export const COLUMNAS_LISTADO:readonly ColumnaListado[]=[
  {id:'sexo',nombre:'Sexo',opcional:true,ancho:22,valor:sexoListado},
  {id:'nacimiento',nombre:'Entidad de nacimiento',opcional:true,ancho:38,valor:a=>entidadListado(a.estado_nacimiento)},
  {id:'procedencia',nombre:'Entidad de escolaridad de procedencia',opcional:true,ancho:40,ayuda:'Estado de escolaridad registrado. En licenciatura suele corresponder al bachillerato; en posgrado puede representar otro antecedente. No se reclasifica automáticamente.',valor:a=>entidadListado(a.estado_escolaridad)},
+ {id:'escuelaProcedencia',nombre:'Escuela de procedencia',opcional:true,ancho:52,valor:a=>dato(a.escuela_procedencia)},
  {id:'residencia',nombre:'Entidad de residencia',opcional:true,ancho:38,valor:a=>entidadListado(a.estado)},
+ {id:'domicilio',nombre:'Domicilio completo',opcional:true,ancho:68,ayuda:'Reúne el domicilio, municipio o alcaldía, entidad y código postal registrados en la ficha.',valor:domicilioListado},
+ {id:'medioConocimiento',nombre:'¿Cómo se enteró de la escuela?',opcional:true,ancho:55,valor:a=>mediosConocimientoListado(a.medio_conocimiento_escuela).join(', ')},
  {id:'pagoTitulacion',nombre:'Pago de titulación',opcional:true,ancho:48,ayuda:'Planes de pago de Titulación del alumno, identificados por ID. Con varios planes se muestra cada ciclo y folio; el ciclo del padrón no cambia esta consulta.',valor:()=> 'Sin consultar'},
  {id:'pagoCertificado',nombre:'Pago del certificado',opcional:true,ancho:52,ayuda:'Pago declarado en la ficha de cada programa. No se comprueban automáticamente los recibos. Las fichas anteriores sin asociación se identifican por separado.',valor:()=> 'Sin consultar'},
  {id:'certificacion',nombre:'Trámite de certificación',opcional:true,ancho:52,ayuda:'Sin registro, En preparación, En trámite o Completado por programa; no se confunde con el pago.',valor:()=> 'Sin consultar'},

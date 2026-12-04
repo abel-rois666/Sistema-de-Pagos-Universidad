@@ -212,6 +212,24 @@ CREATE TABLE IF NOT EXISTS public.planes_estudio (
 CREATE INDEX IF NOT EXISTS idx_planes_estudio_carrera ON public.planes_estudio(carrera_id);
 
 -- Expediente general del alumno
+create function public.alumno_medios_conocimiento_validos(p_medios text[])
+returns boolean
+language sql
+immutable
+strict
+set search_path = pg_catalog
+as $$
+  select array_ndims(p_medios) = 1
+    and cardinality(p_medios) > 0
+    and p_medios <@ array[
+      'CERCANIA_DOMICILIO', 'DESAYUNO_INFORMATIVO', 'FACEBOOK', 'FERIA_PROFESIOGRAFICA',
+      'INSTAGRAM', 'PAGINA_WEB', 'PLATICA_INFORMATIVA_BACHILLERATO', 'RECOMENDACION', 'TIKTOK', 'YOUTUBE',
+      'NO_ESPECIFICO'
+    ]::text[]
+    and cardinality(p_medios) = (select count(distinct medio) from unnest(p_medios) as opciones(medio))
+    and (not ('NO_ESPECIFICO' = any(p_medios)) or cardinality(p_medios) = 1);
+$$;
+
 CREATE TABLE IF NOT EXISTS public.alumnos (
   id uuid NOT NULL DEFAULT gen_random_uuid(),
   matricula text UNIQUE,
@@ -250,6 +268,9 @@ CREATE TABLE IF NOT EXISTS public.alumnos (
   fecha_terminacion_procedencia date,
   discapacidad text,
   lengua_indigena text,
+  medio_conocimiento_escuela text[] CONSTRAINT alumnos_medio_conocimiento_escuela_check CHECK (
+    public.alumno_medios_conocimiento_validos(medio_conocimiento_escuela)
+  ),
   -- Sincronización y CRM
   crm_lead_id uuid,
   observaciones_rechazo text,
@@ -1253,6 +1274,7 @@ CREATE POLICY "personal: acceso completo control_pagos" ON public.control_pagos 
 -- Vistas privadas del Listado General y retiro seguro de asociaciones académicas,
 -- preparados el 09/11/2026:
 -- 20261109200000_vistas_privadas_listado_alumnos.sql: preferencias por Auth mediante RPC.
+-- 20261203130000_vistas_listado_columnas_procedencia_domicilio_medios.sql: amplía el catálogo del validador de vistas.
 -- 20261109210000_retirar_asociacion_academica_segura.sql: revisión, auditoría y DELETE protegido.
 -- 20261109220000_retirar_asociaciones_de_prueba.sql: depuración auditada de materias vacías
 --   (incluyendo estatus SIN_EVALUAR y observación automática 'Carga inicial'/'Carga de reinscripción')

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { configuracionInicialListado, fechaVista, firmaVista, leerConfiguracionVista } from '../src/reportes/vistasListado';
-import { fechaActualListado } from '../src/reportes/listadoGeneral';
+import { COLUMNAS_LISTADO, fechaActualListado } from '../src/reportes/listadoGeneral';
 
 test('una vista conserva columnas, filtros múltiples y orden sin persistir filas de alumnos',()=>{
   const config=configuracionInicialListado();config.columnas=['email','grado','certificacion'];
@@ -36,4 +37,21 @@ test('la marca de cambios ignora el orden de selección, pero detecta cambios de
   const a=configuracionInicialListado(),b=configuracionInicialListado();
   a.columnas=['grado','email'];b.columnas=['email','grado'];a.filtros.estatus=['ACTIVO','BAJA'];b.filtros.estatus=['BAJA','ACTIVO'];
   assert.equal(firmaVista(a),firmaVista(b));b.filtros.estatus=['ACTIVO'];assert.notEqual(firmaVista(a),firmaVista(b));
+});
+
+test('las vistas restauran las columnas nuevas con filtros y orden', () => {
+  const config = configuracionInicialListado();
+  config.columnas.push('escuelaProcedencia', 'domicilio', 'medioConocimiento');
+  config.filtrosColumnas = { escuelaProcedencia: ['Bachillerato de prueba'], domicilio: ['Con datos de domicilio'], medioConocimiento: ['Facebook', 'No especificó'] };
+  config.orden = { columna: 'medioConocimiento', descendente: true };
+  assert.deepEqual(leerConfiguracionVista(JSON.parse(JSON.stringify(config))), config);
+});
+
+test('el validador de Supabase admite las mismas columnas opcionales que el listado', () => {
+  const sql = readFileSync('supabase/migrations/20261203130000_vistas_listado_columnas_procedencia_domicilio_medios.sql', 'utf8');
+  const declaracion = sql.match(/opcionales text\[\]\s*=\s*array\[([^\]]+)\]/);
+  assert.ok(declaracion);
+  const permitidas = [...declaracion[1].matchAll(/'([^']+)'/g)].map(([, id]) => id);
+  assert.deepEqual(permitidas, COLUMNAS_LISTADO.filter(columna => columna.opcional).map(columna => columna.id));
+  assert.match(sql, /jsonb_array_length\(c->'columnas'\)>cardinality\(opcionales\)/);
 });
