@@ -16,6 +16,7 @@ import OpcionesCertificacion from '../certificacion/OpcionesCertificacion';
 import { useProteccionCaptura } from '../../app/ProteccionCaptura';
 
 interface Props {
+  key?: string;
   alumnoId: string; esEspecialidad: boolean; programaInicialId?: string; soloLectura?: boolean;
   onEstatusChange?: (e: 'SIN_INICIAR' | 'EN_CURSO' | 'COMPLETADO') => void;
   onUpdate?: () => void; onCapturaChange?: (abierta: boolean) => void;

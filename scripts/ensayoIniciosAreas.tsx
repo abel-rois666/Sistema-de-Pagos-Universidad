@@ -36,7 +36,9 @@ function App(){
   <Route path="/ficha-alumno" element={<h1>Ficha de ensayo: {loc.state?.alumnoId}</h1>}/>
   <Route path="/reportes-escolares" element={<ReportesControlEscolar/>}/>
   <Route path="/financiero" element={<Dashboard/>}/>
-  {(['personal','resultados','planes'] as const).map(d=><Route key={d} path={`/rh/${d}`} element={<RecursosHumanosConfig seccion={d==='personal'?'directorio':d} onSeccionChange={s=>nav(`/rh/${s==='directorio'?'personal':s}`)} onBack={()=>nav('/rh')} onNavigateToEvaluacion={()=>nav('/rh/evaluacion')}/>}/>)}
+  <Route path="/rh/personal" element={<RecursosHumanosConfig seccion="directorio" onSeccionChange={s=>nav(`/rh/${s==='directorio'?'personal':s}`)} onBack={()=>nav('/rh')} onNavigateToEvaluacion={()=>nav('/rh/evaluacion')}/>}/>
+  <Route path="/rh/resultados" element={<RecursosHumanosConfig seccion="resultados" onSeccionChange={s=>nav(`/rh/${s==='directorio'?'personal':s}`)} onBack={()=>nav('/rh')} onNavigateToEvaluacion={()=>nav('/rh/evaluacion')}/>}/>
+  <Route path="/rh/planes" element={<RecursosHumanosConfig seccion="planes" onSeccionChange={s=>nav(`/rh/${s==='directorio'?'personal':s}`)} onBack={()=>nav('/rh')} onNavigateToEvaluacion={()=>nav('/rh/evaluacion')}/>}/>
   <Route path="*" element={<h1>Pantalla ficticia: {loc.pathname}</h1>}/>
  </Routes></AccesoRuta></AppLayout>;
 }

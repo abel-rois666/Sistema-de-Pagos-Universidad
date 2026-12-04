@@ -57,7 +57,7 @@ test('vista y exportación admiten varios grupos seleccionados', async () => {
   assert.ok(!xml?.includes('Derecho Civil'));
   const combinado = crearPdfHorario(datos, horarios, '2027-1', { tipo: 'grupos' });
   assert.equal(combinado.getNumberOfPages(), 2);
-  const hojas = combinado.internal.pages.slice(1).map(comandos => comandos.join('\n'));
+  const hojas = combinado.internal.pages.slice(1).map(comandos => (Array.isArray(comandos) ? comandos.join('\n') : String(comandos)));
   assert.ok(hojas.every(hoja => hoja.includes('Ciclo escolar 2027-1') && hoja.includes('Materias y docentes')));
   assert.match(hojas[0], /Derecho Civil/);
   assert.doesNotMatch(hojas[0], /Historia del Derecho/);
@@ -358,7 +358,7 @@ test('tres materias simultáneas de una licenciatura necesitan tres vacantes', (
   datos.cargas.push({ ...datos.cargas[0], id: 'c3', grupoId: 'g3', asignaturaId: 'a3',
     asignatura: 'Derecho Penal', asignaturaClave: 'DER103' });
   datos.cargas.forEach(carga => { carga.docenteId = idVacante(carga.id); });
-  const horarios = datos.cargas.map(carga => ({ cargaId: carga.id, grupoId: carga.grupoId,
+  const horarios: Array<{ cargaId: string; grupoId: string; asignaturaId: string; docenteId: string; dia: 1 | 2 | 3 | 4 | 5 | 6; inicio: number; fin: number; medio?: any; aula?: string | null; sede?: string | null }> = datos.cargas.map(carga => ({ cargaId: carga.id, grupoId: carga.grupoId,
     asignaturaId: carga.asignaturaId, docenteId: idVacante(carga.id), dia: 1 as const, inicio: 7, fin: 8 }));
   const agrupadas = agruparVacantes(datos, horarios);
   Object.assign(datos, agrupadas.entrada);
