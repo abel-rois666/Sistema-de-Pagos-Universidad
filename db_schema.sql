@@ -1274,6 +1274,7 @@ CREATE POLICY "personal: acceso completo control_pagos" ON public.control_pagos 
 -- Vistas privadas del Listado General y retiro seguro de asociaciones académicas,
 -- preparados el 09/11/2026:
 -- 20261109200000_vistas_privadas_listado_alumnos.sql: preferencias por Auth mediante RPC.
+-- 20261203130000_vistas_listado_columnas_procedencia_domicilio_medios.sql: amplía el catálogo del validador de vistas.
 -- 20261109210000_retirar_asociacion_academica_segura.sql: revisión, auditoría y DELETE protegido.
 -- 20261109220000_retirar_asociaciones_de_prueba.sql: depuración auditada de materias vacías
 --   (incluyendo estatus SIN_EVALUAR y observación automática 'Carga inicial'/'Carga de reinscripción')

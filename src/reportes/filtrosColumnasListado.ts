@@ -1,5 +1,5 @@
 import type { Alumno, PaymentPlan } from '../types';
-import { COLUMNAS_LISTADO, type ColumnaListadoId } from './listadoGeneral';
+import { COLUMNAS_LISTADO, domicilioListado, mediosConocimientoListado, type ColumnaListadoId } from './listadoGeneral';
 import { estadoPagoCertificado, estadoTramiteCertificado, type ResumenCertificacion } from '../certificacion/seguimiento';
 import { resumirPagoTitulacion } from './estadoPagoTitulacion';
 
@@ -35,6 +35,8 @@ export function crearFiltrosColumnasListado(
     const valores = new Map(alumnos.map(a => {
       let propios: string[];
       if (c.id === 'email') propios = [a.email?.trim() ? 'Con correo' : 'Sin dato'];
+      else if (c.id === 'domicilio') propios = [domicilioListado(a) === 'Sin dato' ? 'Sin dato' : 'Con datos de domicilio'];
+      else if (c.id === 'medioConocimiento') propios = mediosConocimientoListado(a.medio_conocimiento_escuela);
       else if (c.id === 'pagoTitulacion') {
         const planesAlumno = planesPorAlumno.get(a.id) || [];
         propios = planesAlumno.length ? planesAlumno.map(resumirPagoTitulacion) : ['Sin plan'];
