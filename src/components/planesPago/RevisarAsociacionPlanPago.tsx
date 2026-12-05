@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AlertTriangle, ArrowRight, CheckCircle2, Loader2, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import type { CicloEscolar, PaymentPlan } from '../../types';
 import { revisarReasociacionEspecialidadPago, revisarReasociacionPlanPago, revisarReasociacionSoloPlanPago, revisarReasociacionConRecibos, type RevisionReasociacionPlanPago } from '../../services/asociacionPlanPagoService';
 import {tipoPeriodoPlanPago} from '../../utils/cicloPlanPago';
+import { useDialogoPersonal } from '../../hooks/useDialogoPersonal';
 import ModalConfirmacion from '../ui/ModalConfirmacion';
 
 interface Props {
@@ -22,6 +24,9 @@ export default function RevisarAsociacionPlanPago({ plan, ciclos, cicloDestinoId
   const [aplicando, setAplicando] = useState(false);
   const [confirmar, setConfirmar] = useState(false);
   const [modo, setModo] = useState<'junto' | 'solo' | 'con_recibos'>('junto');
+  const tituloId = useId();
+  const cerrar = () => { if (!aplicando) onClose(); };
+  const { dialogo, teclado } = useDialogoPersonal(true, cerrar);
   const esEspecialidad=(plan.tipo_plan||'').trim().toLocaleLowerCase('es')==='especialidad cuatrimestral';
   const origen = ciclos.find(ciclo => ciclo.id === plan.ciclo_id);
   const destino = ciclos.find(ciclo => ciclo.id === cicloDestinoId);
@@ -94,10 +99,14 @@ export default function RevisarAsociacionPlanPago({ plan, ciclos, cicloDestinoId
         : modo === 'con_recibos'
           ? await revisarReasociacionConRecibos(plan.id, cicloDestinoId, true)
           : await revisarReasociacionPlanPago(plan.id, cicloDestinoId, true);
-      if (!resultado.aplicado) throw new Error('El servidor no confirmó la corrección.');
-      await onApplied();
+      if (!resultado.aplicado) throw new Error(resultado.motivo || 'El servidor no confirmó la corrección.');
       toast.success(modo === 'junto' ? 'Asociación corregida y registrada en auditoría.'
         : 'Plan reasociado; los recibos se conservaron en su ciclo anterior.');
+      try {
+        await onApplied();
+      } catch {
+        toast.error('La asociación se corrigió. Vuelve a abrir Planes de Pago para actualizar la consulta.');
+      }
       onClose();
     } catch (fallo) {
       const mensaje = fallo instanceof Error ? fallo.message : 'No se pudo corregir la asociación.';
@@ -108,25 +117,27 @@ export default function RevisarAsociacionPlanPago({ plan, ciclos, cicloDestinoId
     }
   };
 
-  return <>
-    <div className="fixed inset-0 z-[8000] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="revision-plan-titulo">
-      <div className="w-full max-w-xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-[#1c2228]">
-        <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-4 dark:border-slate-700">
+  return createPortal(<>
+    <div className="fixed inset-0 z-[8000] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm">
+      <div ref={dialogo} onKeyDown={teclado} role="dialog" aria-modal="true" aria-labelledby={tituloId}
+        aria-busy={cargando || aplicando}
+        className="flex max-h-[calc(100dvh-2rem)] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-[var(--ui-borde)] bg-[var(--ui-elevado)] text-[var(--ui-texto)] shadow-2xl">
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[var(--ui-borde)] px-4 py-4 sm:px-5">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-600 dark:text-blue-300">Revisión financiera</p>
-            <h2 id="revision-plan-titulo" className="mt-1 text-lg font-bold text-slate-900 dark:text-white">Asociación del plan de pagos</h2>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{plan.nombre_alumno} · {plan.no_plan_pagos}</p>
+            <h2 id={tituloId} className="ui-seccion mt-1">Asociación del plan de pagos</h2>
+            <p className="ui-texto-secundario mt-1 break-words text-sm">{plan.nombre_alumno} · {plan.no_plan_pagos}</p>
           </div>
-          <button type="button" onClick={onClose} disabled={aplicando} aria-label="Cerrar revisión" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700"><X size={19} /></button>
+          <button type="button" onClick={cerrar} disabled={aplicando} aria-label="Cerrar revisión" className="ui-boton ui-boton-discreto shrink-0"><X size={19} aria-hidden="true" /></button>
         </div>
-        <div className="space-y-4 p-5">
+        <div className="min-h-0 space-y-4 overflow-y-auto p-4 sm:p-5">
           <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 rounded-xl bg-slate-50 p-4 dark:bg-slate-800/60">
-            <div><p className="text-[11px] font-bold uppercase text-slate-500">Registrado</p><p className="mt-1 font-semibold text-slate-900 dark:text-white">{origen?.nombre || 'Ciclo desconocido'}</p><p className="text-xs text-slate-500">{origen?.tipo_periodo || 'Sin tipo'} · {plan.tipo_plan}</p></div>
-            <ArrowRight size={19} className="text-blue-600" />
-            <div><p className="text-[11px] font-bold uppercase text-slate-500">Propuesto</p><p className="mt-1 font-semibold text-slate-900 dark:text-white">{destino?.nombre || 'Ciclo desconocido'}</p><p className="text-xs text-slate-500">{destino?.tipo_periodo || 'Sin tipo'}</p>{plan.tipo_plan==='Especialidad Cuatrimestral'&&tipoPeriodoPlanPago(plan.tipo_plan)==='cuatrimestral'&&<p className="mt-1 text-xs text-slate-600 dark:text-slate-300">Conservar categoría Especialidad</p>}</div>
+            <div><p className="ui-texto-secundario text-xs font-semibold">Registrado</p><p className="mt-1 font-semibold">{origen?.nombre || 'Ciclo desconocido'}</p><p className="ui-texto-secundario text-xs">{origen?.tipo_periodo || 'Sin tipo'} · {plan.tipo_plan}</p></div>
+            <ArrowRight size={19} className="ui-texto-secundario" aria-hidden="true" />
+            <div><p className="ui-texto-secundario text-xs font-semibold">Propuesto</p><p className="mt-1 font-semibold">{destino?.nombre || 'Ciclo desconocido'}</p><p className="ui-texto-secundario text-xs">{destino?.tipo_periodo || 'Sin tipo'}</p>{plan.tipo_plan==='Especialidad Cuatrimestral'&&tipoPeriodoPlanPago(plan.tipo_plan)==='cuatrimestral'&&<p className="ui-texto-secundario mt-1 text-xs">Conservar categoría Especialidad</p>}</div>
           </div>
           {cargando ? <p className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300"><Loader2 size={16} className="animate-spin" /> Comprobando plan académico, grupo y recibos…</p>
-            : error ? <p className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/20 dark:text-red-300">{error}</p>
+            : error ? <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/20 dark:text-red-300">{error}</p>
               : revision?.aplicable ? <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 dark:border-emerald-900 dark:bg-emerald-950/20">
                 <p className="flex items-center gap-2 font-semibold text-emerald-900 dark:text-emerald-200"><CheckCircle2 size={18} /> Asociación comprobada</p>
                 {revision.criterio_asociacion === 'PROGRAMA_VIGENTE' &&
@@ -168,9 +179,9 @@ export default function RevisarAsociacionPlanPago({ plan, ciclos, cicloDestinoId
               </div>}
           <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">Esta revisión no modifica importes, conceptos, folios, estados de pago ni detalles. Los recibos históricos de otros ciclos se conservan.</p>
         </div>
-        <div className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-4 dark:border-slate-700 dark:bg-slate-800/40">
-          <button type="button" onClick={onClose} disabled={aplicando} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 dark:border-slate-600 dark:text-slate-200">Cerrar</button>
-          <button type="button" onClick={() => setConfirmar(true)} disabled={!revision?.aplicable || cargando || aplicando} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">{aplicando ? 'Corrigiendo…' : modo === 'junto' ? 'Corregir asociación' : 'Mover solo el plan'}</button>
+        <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-[var(--ui-borde)] bg-[var(--ui-suave)] px-4 py-3 sm:px-5">
+          <button type="button" onClick={cerrar} disabled={aplicando} className="ui-boton ui-boton-secundario">Cerrar</button>
+          <button type="button" onClick={() => setConfirmar(true)} disabled={!revision?.aplicable || Boolean(error) || cargando || aplicando} className="ui-boton ui-boton-primario">{aplicando ? 'Corrigiendo…' : modo === 'junto' ? 'Corregir asociación' : 'Mover solo el plan'}</button>
         </div>
       </div>
     </div>
@@ -181,5 +192,5 @@ export default function RevisarAsociacionPlanPago({ plan, ciclos, cicloDestinoId
           ? `Se moverá solo el plan al ciclo ${destino?.nombre} · ${destino?.tipo_periodo}. Los recibos, la facturación y los estados de pago no cambiarán. Los vínculos legados requerirán conciliación explícita después. La función volverá a validar antes de aplicar.`
         : `Se registrará el cambio del plan al ciclo ${destino?.nombre} · ${destino?.tipo_periodo}${revision?.recibos_en_origen ? ` y de ${revision.recibos_en_origen} recibo(s) comprobados` : ''}. La función volverá a validar todos los datos antes de aplicar.`}
       confirmText="Confirmar corrección" onCancel={() => setConfirmar(false)} onConfirm={() => void aplicar()} />
-  </>;
+  </>, document.body);
 }
