@@ -257,7 +257,7 @@ interface PlanPagosProps {
 
 export default function PlanPagos({ initialAlumnoId, initialPlanId, origenComunicados = false, onBack, onSavePlan, onDeletePlan, onGoToPagos, onViewReceipt, onBackToFicha, onBackToReceipt }: PlanPagosProps) {
   const {
-    currentUser, plans: allPlans, alumnos, ciclos, activeCicloId: cicloGlobalId, catalogos, plantillas, setPlans, refreshPlans, carreras, appConfig
+    currentUser, plans: allPlans, alumnos, ciclos, activeCicloId: cicloGlobalId, catalogos, plantillas, setPlans, carreras, appConfig
   } = useAppStore();
 
   const [activeCicloId, setCicloAltaId] = useCicloModulo('planes-pago-alta', ciclos, cicloGlobalId, currentUser?.id);
@@ -372,7 +372,7 @@ export default function PlanPagos({ initialAlumnoId, initialPlanId, origenComuni
   const canManagePlans = currentUser.rol === 'ADMINISTRADOR' || currentUser.rol === 'CAJERO' || isCoord;
   const canEditPlan    = currentUser.rol === 'ADMINISTRADOR' || currentUser.rol === 'CAJERO' || isCoord;
   const canDeletePlan  = currentUser.rol === 'ADMINISTRADOR';
-  const canConciliarHistoricos = currentUser.rol === 'ADMINISTRADOR'
+  const puedeRevisarAsociacion = currentUser.rol === 'ADMINISTRADOR'
     || currentUser.rol === 'COORDINADOR FINANCIERO';
 
   // Modal States
@@ -382,8 +382,7 @@ export default function PlanPagos({ initialAlumnoId, initialPlanId, origenComuni
   const guardandoPlan = useRef(false);
   const [isEditPlanModalOpen, setIsEditPlanModalOpen] = useState(false);
   const [isNewPlanModalOpen, setIsNewPlanModalOpen] = useState(false);
-  const [revisandoAsociacion, setRevisandoAsociacion] = useState(false);
-  const [cicloDestinoRevisionId, setCicloDestinoRevisionId] = useState('');
+  const [revisionAsociacion, setRevisionAsociacion] = useState<{ plan: PaymentPlan; cicloDestinoId: string } | null>(null);
   const [eliminandoPlan, setEliminandoPlan] = useState(false);
   const [deleteConfirmPlanId, setDeleteConfirmPlanId] = useState<string | null>(null);
   const [selectedPaymentIndex, setSelectedPaymentIndex] = useState<number>(1);
@@ -793,8 +792,6 @@ export default function PlanPagos({ initialAlumnoId, initialPlanId, origenComuni
   const cicloSugeridoAsociacion = resolverCicloPlanPagoImportado(ciclos,
     selectedPlan.ciclo_escolar || ciclos.find(ciclo => ciclo.id === selectedPlan.ciclo_id)?.nombre || '',
     selectedPlan.tipo_plan || '');
-  const requiereRevisionAsociacion = !!cicloSugeridoAsociacion
-    && cicloSugeridoAsociacion.id !== selectedPlan.ciclo_id;
 
   const getAlumnoName = (p: PaymentPlan) => {
     const baseName = p.nombre_alumno || alumnos.find(al => al.id === p.alumno_id)?.nombre_completo || '';
@@ -1085,11 +1082,11 @@ export default function PlanPagos({ initialAlumnoId, initialPlanId, origenComuni
           nombreAlumno={selectedPlan.nombre_alumno || alumnos.find(a => a.id === selectedPlan.alumno_id)?.nombre_completo || 'Alumno sin nombre'}
           indice={safeCurrentIndex} total={sortedActivePlans.length} anterior={prevPlan} siguiente={nextPlan} onSeleccion={jumpToPlan}/>
         <div className="planes-calendario-documento custom-scrollbar">
-        {requiereRevisionAsociacion && (
+        {cicloSugeridoAsociacion && cicloSugeridoAsociacion.id !== selectedPlan.ciclo_id && (
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900 print:hidden">
             <p>Asociación por revisar: este plan {selectedPlan.tipo_plan} está registrado en un ciclo {ciclos.find(c => c.id === selectedPlan.ciclo_id)?.tipo_periodo || 'de tipo desconocido'}.</p>
-            {(currentUser.rol === 'ADMINISTRADOR' || currentUser.rol === 'COORDINADOR FINANCIERO')
-              && <button type="button" onClick={() => { setCicloDestinoRevisionId(cicloSugeridoAsociacion!.id); setRevisandoAsociacion(true); }}
+            {puedeRevisarAsociacion
+              && <button type="button" onClick={() => setRevisionAsociacion({ plan: selectedPlan, cicloDestinoId: cicloSugeridoAsociacion.id })}
                 className="rounded-lg bg-amber-900 px-3 py-2 text-xs font-bold text-white hover:bg-amber-800">
                 Revisar asociación
               </button>}
@@ -1246,7 +1243,7 @@ export default function PlanPagos({ initialAlumnoId, initialPlanId, origenComuni
           <PagosProgramadosPlan plan={editForm} conceptos={CONCEPTOS_CATALOGO} filas={customMaxPayments}
             onCambio={cambio => setEditForm(prev => ({ ...prev, ...cambio }))}
             onAgregar={() => setCustomMaxPayments(prev => Math.min(MAX_PAGOS_EDITABLES, prev + 1))} />
-          {(currentUser.rol === 'ADMINISTRADOR' || currentUser.rol === 'COORDINADOR FINANCIERO') &&
+          {puedeRevisarAsociacion &&
             <section className="plan-pago-seccion bg-[var(--ui-suave)]" aria-labelledby="asociacion-ciclo-edicion">
               <h3 id="asociacion-ciclo-edicion" className="ui-seccion">Asociación con el ciclo escolar</h3>
               <p className="ui-texto-secundario text-sm">
@@ -1263,9 +1260,8 @@ export default function PlanPagos({ initialAlumnoId, initialPlanId, origenComuni
                 </div>
                 <button type="button" disabled={!cicloPropuestoEdicionId || cicloPropuestoEdicionId === selectedPlan.ciclo_id}
                   onClick={() => solicitarSalida(() => {
-                    setCicloDestinoRevisionId(cicloPropuestoEdicionId);
                     setIsEditPlanModalOpen(false);
-                    setRevisandoAsociacion(true);
+                    setRevisionAsociacion({ plan: selectedPlan, cicloDestinoId: cicloPropuestoEdicionId });
                   })} className="ui-boton ui-boton-secundario">
                   Revisar cambio de asociación
                 </button>
@@ -1310,6 +1306,14 @@ export default function PlanPagos({ initialAlumnoId, initialPlanId, origenComuni
                     } finally { setEliminandoPlan(false); }
         }} />
 
+      {puedeRevisarAsociacion && revisionAsociacion && (
+        <RevisarAsociacionPlanPago {...revisionAsociacion} ciclos={ciclos}
+          onClose={() => setRevisionAsociacion(null)} onViewReceipt={onViewReceipt}
+          onApplied={async () => {
+            await refrescarPlanFinanciero(revisionAsociacion.plan.id, true);
+            setRevisionVinculos(version => version + 1);
+          }} />
+      )}
       {dialogoAlta}
 
       {/* --- HIDDEN COTIZACIÓN PARA IMPRESIÓN PDF --- */}
