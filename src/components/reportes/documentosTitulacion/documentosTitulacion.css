@@ -120,6 +120,7 @@
 .documentos-tit-marco {
   position: relative;
   overflow: hidden;
+  box-sizing: content-box;
   border: 1px solid var(--ui-borde);
   border-radius: 50%;
   background: var(--ui-suave);

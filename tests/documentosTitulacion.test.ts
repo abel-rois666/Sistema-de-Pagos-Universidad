@@ -139,12 +139,25 @@ test('la foto solo es obligatoria en la versión digital de cada documento', () 
     ['XML autenticado']);
 });
 
-test('el recorte mantiene las proporciones del título y del acta dentro de la foto', () => {
+test('el recorte cubre todo el marco al girar, desplazar o ampliar la foto', () => {
   for (const marco of [MARCO_TITULO, MARCO_ACTA]) for (const [ancho, alto] of [[900, 500], [630, 906], [1000, 1000]]) {
-    const r = encuadrarFoto(ancho, alto, marco, { ...ENCUADRE_INICIAL, aumento: 2.75, horizontal: 100, vertical: 100 });
-    assert.ok(Math.abs(r.ancho / r.alto - marco.ancho / marco.alto) < 1e-8);
-    assert.ok(r.x >= 0 && r.y >= 0 && r.x + r.ancho <= ancho && r.y + r.alto <= alto);
+    for (const rotacion of [0, 12, -31, 45, -90, 90, 135, -180, 180]) for (const aumento of [1, 2.75]) {
+      for (const [horizontal, vertical] of [[0, 100], [50, 50], [100, 0], [100, 100]]) {
+        const r = encuadrarFoto(ancho, alto, marco, { aumento, horizontal, vertical, rotacion });
+        const cos = Math.cos(r.angulo), sen = Math.sin(r.angulo);
+        for (const [x, y] of [[0, 0], [marco.ancho, 0], [0, marco.alto], [marco.ancho, marco.alto]]) {
+          const dx = x - r.centroX, dy = y - r.centroY;
+          assert.ok(Math.abs((cos * dx + sen * dy) / r.escala) <= ancho / 2 + 1e-8);
+          assert.ok(Math.abs((-sen * dx + cos * dy) / r.escala) <= alto / 2 + 1e-8);
+        }
+      }
+    }
   }
+  const ajustado = encuadrarFoto(900, 500, MARCO_TITULO, { ...ENCUADRE_INICIAL, horizontal: 100 });
+  assert.ok(Math.abs(ajustado.centroX + (900 * ajustado.escala) / 2 - MARCO_TITULO.ancho) < 1e-8);
+  const girado = encuadrarFoto(900, 500, MARCO_TITULO, { ...ENCUADRE_INICIAL, rotacion: 90 });
+  assert.ok(Math.abs(girado.escala - 60 / 500) < 1e-8);
+  assert.equal(girado.angulo, Math.PI / 2);
   assert.equal(esFechaDocumento('2026-02-29'), false);
   assert.equal(esFechaDocumento('2024-02-29'), true);
 });

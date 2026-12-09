@@ -1,6 +1,7 @@
 import { jsPDF } from 'jspdf';
 import autoTable, { type RowInput } from 'jspdf-autotable';
 import type { AppConfig } from '../../types';
+import type { FirmanteEscolar } from '../../services/firmantesEscolaresService';
 import escudoCuom from '../../titulacion/documentos/assets/escudo-cuom.jpg';
 import { formatearCreditos } from '../../utils/presentacionHistorial';
 import { dibujarQrPdf } from '../../lib/pdfQr';
@@ -12,7 +13,7 @@ import { crearPdfHistorialDgp } from './pdfDgp';
 import { referenciaExpedicion, type VerificacionPdf } from './verificacion';
 
 export type VarianteHistorial = 'alumno' | 'dgp';
-export interface DatosEmision { fecha: string; folio: string; ciudad: string; verificacion?: VerificacionPdf }
+export interface DatosEmision { fecha: string; folio: string; ciudad: string; verificacion?: VerificacionPdf; firmante?: FirmanteEscolar }
 type Par = [string, string];
 const MARGEN = 15;
 const AZUL = '#182c53';
@@ -78,8 +79,13 @@ function pie(pdf: jsPDF) {
   }
 }
 
-function firma(pdf: jsPDF, config: AppConfig, y: number, verificacion?: VerificacionPdf) {
-  if (y + 44 > pdf.internal.pageSize.getHeight() - 16) {
+function firma(pdf: jsPDF, firmante: FirmanteEscolar | undefined, y: number, verificacion?: VerificacionPdf) {
+  if (!firmante) throw new Error('Selecciona un firmante autorizado.');
+  const nombre = pdf.setFont('times', 'bold').setFontSize(11).splitTextToSize(firmante.nombre, 79) as string[];
+  const yCargo = 30.5 + (nombre.length - 1) * pdf.getLineHeight() / pdf.internal.scaleFactor;
+  const cargo = pdf.setFont('helvetica', 'normal').setFontSize(8).splitTextToSize(firmante.cargo, 79) as string[];
+  const alto = Math.max(44, yCargo + cargo.length * pdf.getLineHeight() / pdf.internal.scaleFactor);
+  if (y + alto > pdf.internal.pageSize.getHeight() - 16) {
     pdf.addPage();
     y = 21;
   }
@@ -87,11 +93,9 @@ function firma(pdf: jsPDF, config: AppConfig, y: number, verificacion?: Verifica
   pdf.setFont('times', 'bold').setFontSize(11).setTextColor(AZUL);
   pdf.text('ATENTAMENTE', centro, y, { align: 'center' });
   pdf.setDrawColor(REGLA).setLineWidth(0.25).line(centro - 38, y + 19, centro + 38, y + 19);
-  const nombre = pdf.splitTextToSize(config.directorNombre?.trim() || '', 79);
   pdf.text(nombre, centro, y + 24, { align: 'center' });
   pdf.setFont('helvetica', 'normal').setFontSize(8);
-  pdf.text(pdf.splitTextToSize(config.directorCargo?.trim() || 'Control Escolar', 79),
-    centro, y + 27 + nombre.length * 3.5, { align: 'center' });
+  pdf.text(cargo, centro, y + yCargo, { align: 'center' });
   pdf.setDrawColor(REGLA).roundedRect(centro + 52, y + 1, 28, 28, 1, 1);
   pdf.setFontSize(6.5).setTextColor(GRIS);
   pdf.text('SELLO INSTITUCIONAL', centro + 66, y + 33, { align: 'center' });
@@ -226,7 +230,7 @@ export async function crearPdfHistorial(expediente: ExpedienteDocumento, variant
     pdf.setFont('helvetica', 'normal').setFontSize(8.6).setTextColor(GRIS);
     const nota = pdf.splitTextToSize(`El presente historial ampara ${filas.length} asignaturas cursadas y tiene carácter informativo. Se expide a petición de la persona interesada.\n* Las asignaturas extraoficiales, como Inglés, se excluyen del promedio.`, ancho - 2 * MARGEN);
     pdf.text(nota, MARGEN, y);
-    firma(pdf, config, y + 5 + nota.length * 3.5, emision.verificacion);
+    firma(pdf, emision.firmante, y + 5 + nota.length * 3.5, emision.verificacion);
   pie(pdf);
   return pdf;
 }
@@ -265,7 +269,7 @@ export async function crearPdfConstancia(titulo: string, parrafos: string[], con
     y = encabezado(pdf, config, titulo, escudo) + 5;
   }
   parrafo(despedida);
-  firma(pdf, config, y + 3, emision.verificacion);
+  firma(pdf, emision.firmante, y + 3, emision.verificacion);
   pie(pdf);
   return pdf;
 }

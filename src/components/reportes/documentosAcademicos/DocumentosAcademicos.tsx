@@ -2,7 +2,9 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, BookOpen, Download, ExternalLink, FilePenLine, FileText, QrCode } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { useAppStore } from '../../../store/useAppStore';
+import { useFirmanteEscolar } from '../../../hooks/useFirmanteEscolar';
 import SelectorBusqueda from '../../ui/SelectorBusqueda';
+import SelectorFirmanteEscolar from '../../ui/SelectorFirmanteEscolar';
 import ModalConfirmacion from '../../ui/ModalConfirmacion';
 import ExpedicionesAcademicas from './ExpedicionesAcademicas';
 import { formatCicloEscolar } from '../../../utils/formatUtils';
@@ -138,6 +140,9 @@ const CONTEXTO_VACIO: ContextoConstancia = { calendario: null, eventos: [], ambi
 
 function PreparacionDocumento({ expediente, documento }: { expediente: ExpedienteDocumento; documento: Documento; key?: string }) {
   const config = useAppStore(s => s.appConfig);
+  const necesitaFirma = documento !== 'dgp';
+  const controlFirmante = useFirmanteEscolar(necesitaFirma);
+  const { firmante } = controlFirmante;
   const [fecha, setFecha] = useState(fechaEmisionDocumento);
   const [folio, setFolio] = useState('');
   const [vista, setVista] = useState<{ url: string; archivo: string; codigo?: string } | null>(null);
@@ -203,9 +208,7 @@ function PreparacionDocumento({ expediente, documento }: { expediente: Expedient
   const faltantesHistorial = documento === 'dgp'
     ? [!expediente.alumno.curp && 'CURP', !expediente.programa.plan.rvoe && 'RVOE',
       !expediente.programa.plan.fecha_rvoe && 'Fecha del RVOE'].filter(Boolean) : [];
-  const necesitaFirma = documento !== 'dgp';
-  const firmaPendiente = necesitaFirma && (!config?.directorNombre?.trim() || !config?.directorCargo?.trim());
-  const habilitado = Boolean(config && !firmaPendiente && !pendientes.length && !faltantesHistorial.length &&
+  const habilitado = Boolean(config && (!necesitaFirma || firmante) && !pendientes.length && !faltantesHistorial.length &&
     (resultado || historial?.filas.length) && (!consultaContexto || (!cargando && !falloContexto)));
 
   function limpiarVista() {
@@ -223,7 +226,7 @@ function PreparacionDocumento({ expediente, documento }: { expediente: Expedient
       const borrador = emitir ? borradorArchivo.current : null;
       const codigo = borrador?.codigo;
       const verificacion = codigo ? { codigo, url: direccionVerificacion(window.location.href, codigo) } : undefined;
-      const emision = { fecha, folio: folio.trim(), ciudad: config.nombreEntidadUniversidad || 'Ciudad de México', verificacion };
+      const emision = { fecha, folio: folio.trim(), ciudad: config.nombreEntidadUniversidad || 'Ciudad de México', verificacion, firmante };
       let blob = borrador?.pdf;
       if (!blob) {
         const { crearPdfConstancia, crearPdfHistorial } = await import('../../../reportes/documentosAcademicos/pdf');
@@ -288,6 +291,9 @@ function PreparacionDocumento({ expediente, documento }: { expediente: Expedient
               placeholder="Captura el folio asignado" />
           </label>}
         </div>
+        {necesitaFirma && <div className="mt-4 max-w-lg">
+          <SelectorFirmanteEscolar control={controlFirmante} disabled={generando} onChange={limpiarVista} />
+        </div>}
         {documento !== 'dgp' && <label className="da-opcion-qr">
           <input type="checkbox" checked={conQr} onChange={evento => { setConQr(evento.currentTarget.checked); limpiarVista(); }} />
           <span><strong>Incluir QR de verificación</strong>
@@ -325,7 +331,6 @@ function PreparacionDocumento({ expediente, documento }: { expediente: Expedient
         <div className="da-aviso"><strong>Revisa los datos pendientes</strong>
           <p>{[...pendientes, ...faltantesHistorial].join(' · ')}</p></div>}
       {(!consultaContexto || (!cargando && !falloContexto)) && resultado?.avisos.map(aviso => <p className="da-nota" key={aviso}>{aviso}</p>)}
-      {firmaPendiente && <p className="da-aviso">Completa el nombre y el cargo del firmante en la configuración institucional.</p>}
       {vista && conQr && !vista.codigo && <p className="da-nota">Revisa la vista previa. El QR se incorpora al confirmar la expedición.</p>}
       <div className="da-acciones" aria-live="polite">
         {vista ? <>

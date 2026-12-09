@@ -631,7 +631,7 @@ export default function ModalEmpleado({ empleado, onClose, onSaved }: ModalEmple
                           onChange={e => setForm({ ...form, firmante_boletas: e.target.checked })}
                           className="w-5 h-5 rounded border-gray-300 text-[#1456f0] focus:ring-[#1456f0]"
                         />
-                        <span className="text-sm font-semibold ui-texto-secundario">Firmante de Boletas y Constancias</span>
+                        <span className="text-sm font-semibold ui-texto-secundario">Boletas, constancias, historiales y Servicio Social</span>
                       </label>
                     </div>
 

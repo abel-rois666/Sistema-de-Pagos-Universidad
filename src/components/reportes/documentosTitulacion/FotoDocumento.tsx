@@ -1,4 +1,4 @@
-import { RotateCcw, Upload } from 'lucide-react';
+import { RotateCcw, RotateCw, Upload } from 'lucide-react';
 import { encuadrarFoto, ENCUADRE_INICIAL, MARCO_TITULO, type Encuadre, type FotoCargada } from '../../../titulacion/documentos/fotografia';
 
 const CONTROLES: { campo: keyof Encuadre; etiqueta: string; min: number; max: number; paso: number }[] = [
@@ -18,6 +18,7 @@ export default function FotoDocumento({ foto, marco, encuadre, onFoto, onQuitar,
   cargando: boolean;
 }) {
   const recorte = foto && encuadrarFoto(foto.imagen.naturalWidth, foto.imagen.naturalHeight, marco, encuadre);
+  const girar = (grados: number) => onEncuadre({ ...encuadre, rotacion: (encuadre.rotacion + grados + 540) % 360 - 180 });
   return <section id="documentos-tit-foto" tabIndex={-1} className="documentos-tit-panel documentos-tit-destino">
     <h2 className="ui-seccion">Fotografía</h2>
     <p className="ui-texto-secundario text-sm">{marco === MARCO_TITULO
@@ -40,8 +41,10 @@ export default function FotoDocumento({ foto, marco, encuadre, onFoto, onQuitar,
     {foto && recorte && <div className="documentos-tit-recorte">
       <div className="documentos-tit-marco" style={{ aspectRatio: marco.ancho + ' / ' + marco.alto }}>
         <img src={foto.url} alt="Encuadre de la fotografía del documento" className="absolute max-w-none"
-          style={{ width: foto.imagen.naturalWidth / recorte.ancho * 100 + '%', height: foto.imagen.naturalHeight / recorte.alto * 100 + '%',
-            left: -recorte.x / recorte.ancho * 100 + '%', top: -recorte.y / recorte.alto * 100 + '%' }} />
+          style={{ width: foto.imagen.naturalWidth * recorte.escala / marco.ancho * 100 + '%',
+            height: foto.imagen.naturalHeight * recorte.escala / marco.alto * 100 + '%',
+            left: recorte.centroX / marco.ancho * 100 + '%', top: recorte.centroY / marco.alto * 100 + '%',
+            transform: `translate(-50%, -50%) rotate(${recorte.angulo}rad)` }} />
       </div>
       <div className="min-w-0 space-y-2">
         <p className="ui-texto-secundario break-all text-xs">{foto.nombre}</p>
@@ -50,6 +53,24 @@ export default function FotoDocumento({ foto, marco, encuadre, onFoto, onQuitar,
           <input className="block min-h-8 w-full accent-[var(--ui-accion)]" type="range" min={min} max={max} step={paso} value={encuadre[campo]}
             onChange={evento => onEncuadre({ ...encuadre, [campo]: Number(evento.currentTarget.value) })} />
         </label>)}
+        {marco === MARCO_TITULO && <div className="space-y-1">
+          <label className="block text-sm font-semibold">
+            <span className="flex flex-wrap items-baseline justify-between gap-x-2">
+              Rotación <span className="ui-texto-secundario tabular-nums" aria-hidden="true">{encuadre.rotacion}°</span>
+            </span>
+            <input className="block min-h-8 w-full accent-[var(--ui-accion)]" type="range" min={-180} max={180}
+              step={1} value={encuadre.rotacion} aria-valuetext={`${encuadre.rotacion} grados`}
+              onChange={evento => onEncuadre({ ...encuadre, rotacion: Number(evento.currentTarget.value) })} />
+          </label>
+          <div className="flex flex-wrap gap-1.5">
+            <button type="button" className="ui-boton ui-boton-secundario" onClick={() => girar(-90)}>
+              <RotateCcw size={15} aria-hidden="true" /> 90° a la izquierda
+            </button>
+            <button type="button" className="ui-boton ui-boton-secundario" onClick={() => girar(90)}>
+              <RotateCw size={15} aria-hidden="true" /> 90° a la derecha
+            </button>
+          </div>
+        </div>}
         <button type="button" className="ui-boton ui-boton-discreto" onClick={() => onEncuadre(ENCUADRE_INICIAL)}>
           <RotateCcw size={15} aria-hidden="true" /> Restablecer encuadre
         </button>
