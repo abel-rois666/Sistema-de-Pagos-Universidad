@@ -1,16 +1,28 @@
 export const MARCO_TITULO = { ancho: 60, alto: 90 };
 export const MARCO_ACTA = { ancho: 37.1, alto: 59.9 };
-export const ENCUADRE_INICIAL = { aumento: 1, horizontal: 50, vertical: 50 };
+export const ENCUADRE_INICIAL = { aumento: 1, horizontal: 50, vertical: 50, rotacion: 0 };
 export type Encuadre = typeof ENCUADRE_INICIAL;
 
 export function encuadrarFoto(ancho: number, alto: number, marco: { ancho: number; alto: number }, encuadre: Encuadre) {
-  const escala = Math.max(marco.ancho / ancho, marco.alto / alto) * encuadre.aumento;
-  const visibleAncho = marco.ancho / escala, visibleAlto = marco.alto / escala;
+  const angulo = (encuadre.rotacion ?? 0) * Math.PI / 180;
+  const cos = Math.cos(angulo), sen = Math.sin(angulo);
+  const c = Math.abs(cos), s = Math.abs(sen);
+  // El marco completo debe quedar dentro de la foto, incluso al inclinarla.
+  const anchoNecesario = marco.ancho * c + marco.alto * s;
+  const altoNecesario = marco.ancho * s + marco.alto * c;
+  const escala = Math.max(anchoNecesario / ancho, altoNecesario / alto) * encuadre.aumento;
+  const margenX = Math.max(0, (ancho * escala - anchoNecesario) / 2);
+  const margenY = Math.max(0, (alto * escala - altoNecesario) / 2);
+
+  const x = (1 - encuadre.horizontal / 50) * (c * margenX + s * margenY);
+  const y = (1 - encuadre.vertical / 50) * (s * margenX + c * margenY);
+  // Limita el desplazamiento sobre los ejes de la fotografía rotada.
+  const localX = Math.max(-margenX, Math.min(margenX, cos * x + sen * y));
+  const localY = Math.max(-margenY, Math.min(margenY, -sen * x + cos * y));
   return {
-    x: Math.max(0, ancho - visibleAncho) * encuadre.horizontal / 100,
-    y: Math.max(0, alto - visibleAlto) * encuadre.vertical / 100,
-    ancho: visibleAncho,
-    alto: visibleAlto,
+    escala, angulo,
+    centroX: marco.ancho / 2 + cos * localX - sen * localY,
+    centroY: marco.alto / 2 + sen * localX + cos * localY,
   };
 }
 
@@ -24,7 +36,11 @@ export function recortarFoto(foto: HTMLImageElement, marco: typeof MARCO_TITULO,
   contexto.fillStyle = '#fff';
   contexto.fillRect(0, 0, canvas.width, canvas.height);
   contexto.imageSmoothingQuality = 'high';
-  contexto.drawImage(foto, recorte.x, recorte.y, recorte.ancho, recorte.alto, 0, 0, canvas.width, canvas.height);
+  contexto.scale(canvas.width / marco.ancho, canvas.height / marco.alto);
+  contexto.translate(recorte.centroX, recorte.centroY);
+  contexto.rotate(recorte.angulo);
+  contexto.scale(recorte.escala, recorte.escala);
+  contexto.drawImage(foto, -foto.naturalWidth / 2, -foto.naturalHeight / 2);
   return canvas.toDataURL('image/jpeg', 0.94);
 }
 
