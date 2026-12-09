@@ -33,6 +33,18 @@
 }
 .lote-titulos-secundario { display: block; margin-top: .125rem; font-size: .8125rem; color: var(--ui-secundario); }
 .lote-titulos-estado { display: inline-block; padding: .125rem .5rem; border-radius: .5rem; font-size: .75rem; font-weight: 600; }
+.lote-titulos-versiones {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16.5rem), 1fr));
+  gap: .5rem;
+  max-width: 38rem;
+}
+.lote-titulos-versiones .lote-titulos-version { justify-content: space-between; padding-block: .5rem; height: auto; text-align: start; }
+.lote-titulos-versiones .lote-titulos-version[aria-pressed='true'] {
+  background: var(--ui-seleccion);
+  border-color: var(--ui-enlace);
+  color: var(--ui-enlace);
+}
 .lote-titulos-progreso { margin-block: .75rem; }
 .lote-titulos-progreso[role='status'] { position: sticky; z-index: 1; bottom: .75rem; box-shadow: var(--shadow-subtle); }
 

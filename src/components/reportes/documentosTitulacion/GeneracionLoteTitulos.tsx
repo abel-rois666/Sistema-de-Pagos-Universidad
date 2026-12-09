@@ -42,6 +42,11 @@ export default function GeneracionLoteTitulos({ onModalidades, focoTitulo }: { o
   const bloquear = Boolean(lote.progreso);
   const salir = useProteccionCaptura(Boolean(lote.filas.length || lote.fotos.length), bloquear);
   const totalListas = lote.piezasListas.length;
+  const resumenVersiones = versiones.map(version => {
+    const cantidad = lote.piezasListas.filter(pieza => pieza.version === version).length;
+    return `${VERSIONES_TITULO[version]} ${cantidad}`;
+  }).join(' · ');
+  const zipParcial = lote.pendientes > 0;
   const fotosAsignadas = new Set(lote.filas.map(fila => fila.foto?.archivo));
   const fotosSinAsignar = lote.fotos.filter(foto => !fotosAsignadas.has(foto)).length;
   const filtradas = lote.filas.filter(fila => filtro === 'todas' || versiones.some(version => {
@@ -220,10 +225,13 @@ export default function GeneracionLoteTitulos({ onModalidades, focoTitulo }: { o
 
         <section className="documentos-tit-panel" aria-labelledby="lote-titulos-descarga">
           <h2 id="lote-titulos-descarga" className="ui-seccion">Generar y descargar</h2>
-          <p className="ui-texto-secundario text-sm" aria-live="polite">{totalListas} PDF listos para generar · {lote.pendientes} versiones pendientes de revisión o corrección</p>
+          <div className="text-sm" aria-live="polite">
+            <p className="font-semibold">{totalListas} PDF {totalListas === 1 ? 'listo' : 'listos'} para generar</p>
+            <p className="ui-texto-secundario">{resumenVersiones}{zipParcial && ` · Pendientes: ${lote.pendientes}`}</p>
+          </div>
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" className="ui-boton ui-boton-primario" disabled={!totalListas} onClick={() => setConfirmar(true)}>
-              <Layers size={17} aria-hidden="true" /> Generar {totalListas || ''} PDF
+              <Layers size={17} aria-hidden="true" /> {totalListas && zipParcial ? 'Generar ZIP parcial' : 'Generar ZIP'}
             </button>
             {lote.paquete && <a ref={enlaceZip} className="ui-boton ui-boton-secundario" download={lote.paquete.nombre} href={lote.paquete.url}>
               <Download size={17} aria-hidden="true" /> Descargar último ZIP ({lote.paquete.total} PDF)
@@ -235,9 +243,19 @@ export default function GeneracionLoteTitulos({ onModalidades, focoTitulo }: { o
 
     {lote.progreso && <p className="documentos-tit-siguiente ui-estado-info text-sm lote-titulos-progreso" role="status">{lote.progreso}</p>}
     {lote.error && <p className="documentos-tit-siguiente ui-estado-aviso text-sm lote-titulos-progreso" role="alert">{lote.error}</p>}
-    <ModalConfirmacion isOpen={confirmar} type="info" title="Generar PDF del lote" confirmText="Generar ZIP"
-      message={<p>Se prepararán hasta {totalListas} PDF revisados. Las versiones pendientes quedan en el lote para que puedas resolverlas después.</p>}
-      onCancel={() => setConfirmar(false)} onConfirm={() => { setConfirmar(false); void lote.generarZip(); }} />
+    <ModalConfirmacion isOpen={confirmar} type={zipParcial ? 'warning' : 'info'} title={zipParcial ? 'Generar ZIP parcial' : 'Generar ZIP del lote'}
+      confirmText={zipParcial ? 'Generar ZIP parcial' : 'Generar ZIP'} cancelText={zipParcial ? 'Continuar revisión' : 'Cancelar'}
+      message={<div className="space-y-2">
+        <p>{totalListas === 1 ? 'Se preparará 1 PDF.' : `Se prepararán ${totalListas} PDF.`} {resumenVersiones}.</p>
+        {zipParcial && <p>{lote.pendientes === 1 ? 'Una versión queda pendiente fuera del ZIP.'
+          : `${lote.pendientes} versiones quedan pendientes fuera del ZIP.`} Puedes seguir revisando el lote antes de descargarlo.</p>}
+      </div>}
+      onCancel={() => {
+        setConfirmar(false);
+        if (zipParcial) requestAnimationFrame(() => {
+          (document.getElementById('detalle-lote-titulo-encabezado') ?? focoResumen.current)?.focus();
+        });
+      }} onConfirm={() => { setConfirmar(false); void lote.generarZip(); }} />
     <ModalConfirmacion isOpen={quitar !== null} title="Quitar documento del lote" confirmText="Quitar documento"
       message={<p>Se quitarán el XML, la foto asignada y la revisión de {quitar?.archivo} en este lote.</p>}
       onCancel={() => setQuitar(null)} onConfirm={() => { if (quitar) lote.quitarFila(quitar.id); setQuitar(null); }} />
