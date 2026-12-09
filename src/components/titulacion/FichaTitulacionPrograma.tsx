@@ -1,6 +1,6 @@
 import OpcionesCertificacion from '../certificacion/OpcionesCertificacion';
 import ConfirmarOperacionTitulacion,{type AccionTitulacion} from './ConfirmarOperacionTitulacion';
-import {guardarTitulacion,archivarTitulacion} from '../../services/titulacionService';
+import {guardarTitulacion,archivarTitulacion,consultarFichaTitulacion} from '../../services/titulacionService';
 import {useProteccionCaptura} from '../../app/ProteccionCaptura';
 import {useRequisitosTitulacion} from '../../hooks/useRequisitosTitulacion';
 import {aplicarRequisitos} from '../../titulacion/requisitos';
@@ -13,7 +13,6 @@ import {
   GraduationCap, Loader2, Save, CheckCircle2, Clock, Ban,
   AlertCircle, ChevronDown, FileCheck, X, Edit3, Award,
 } from 'lucide-react';
-import { supabase } from '../../lib/supabase';
 import type { Carrera, FichaTitulacion } from '../../types';
 import { generateFolioControl, esModalidadExamen } from '../../utils/titulacionExportUtils';
 import DrivePicker from '../DrivePicker';
@@ -245,6 +244,12 @@ const BLANK: Omit<FichaTitulacion, 'id' | 'alumno_id' | 'created_at' | 'updated_
   alumno_programa_id: null,
 };
 
+function borradorDeFicha(ficha: FichaTitulacion | null, programaId: string) {
+  if (!ficha) return { ...BLANK, alumno_programa_id: programaId };
+  const { id, alumno_id, created_at, updated_at, ...datos } = ficha;
+  return datos;
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 export default function FichaTitulacionPrograma({
   onArchivada, programaId, alumnoId, carreraPrograma, modalidadesCatalogo, onUpdate,
@@ -271,40 +276,37 @@ export default function FichaTitulacionPrograma({
   const [saved, setSaved]         = useState(false);
   const [warnNoModal, setWarnNoModal] = useState(false);
 
-  // Reset total de la ficha
-  const [resetting, setResetting]           = useState(false);
-
-  const solicitarSalida=useProteccionCaptura(editing||Boolean(accionOperacion),saving||resetting);
+  const solicitarSalida=useProteccionCaptura(editing||Boolean(accionOperacion),saving);
+  const consultaActual = useRef(0);
 
   // ── Carga inicial ──────────────────────────────────────────────────────────
   const loadFicha = useCallback(async () => {
-    setLoading(true);setErrorCarga('');
-    try{
-    const { data,error } = await supabase
-      .from('ficha_titulacion')
-      .select('*')
-      .eq('alumno_id', alumnoId)
-      .eq('alumno_programa_id', programaId)
-      .is('archivado_en', null)
-      .maybeSingle();
-
-    if(error)throw error;
-    if (data) {
-      setFicha(data as FichaTitulacion);
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      const { id, alumno_id, created_at, updated_at, ...rest } = data as FichaTitulacion;
-      setDraft({
-        ...rest,
-        alumno_programa_id: programaId,
-      });
-    } else {
-      setFicha(null);
-      setDraft({ ...BLANK, alumno_programa_id: programaId });
+    const consulta = ++consultaActual.current;
+    setLoading(true);
+    setErrorCarga('');
+    try {
+      const registro = await consultarFichaTitulacion(alumnoId, programaId);
+      if (consulta !== consultaActual.current) return;
+      setFicha(registro);
+      setDraft(borradorDeFicha(registro, programaId));
+    } catch (error) {
+      if (consulta === consultaActual.current)
+        setErrorCarga(error instanceof Error ? error.message : 'No se pudo consultar el trámite.');
+    } finally {
+      if (consulta === consultaActual.current) setLoading(false);
     }
-    }catch(e){setErrorCarga((e as Error).message||'No se pudo consultar el trámite.');}finally{setLoading(false);}
   }, [alumnoId, programaId]);
 
-  useEffect(() => { loadFicha(); }, [loadFicha]);
+  useEffect(() => {
+    void loadFicha();
+    return () => { consultaActual.current++; };
+  }, [loadFicha]);
+
+  useEffect(() => {
+    if (!saved) return;
+    const aviso = setTimeout(() => setSaved(false), 3000);
+    return () => clearTimeout(aviso);
+  }, [saved]);
 
   const [revisionRequisitos,setRevisionRequisitos]=useState(0);
   const requisitos=useRequisitosTitulacion(alumnoId,programaId,draft.plan_pago_requisito_id||null,draft.servicio_social_requisito_id||null,revisionRequisitos);
@@ -352,41 +354,10 @@ export default function FichaTitulacionPrograma({
     setDraft(prev => ({ ...prev, [campo]: Number.isNaN(numero) ? null : numero }));
   };
 
-  // ── Guardar ────────────────────────────────────────────────────────────────
-  const ejecutarGuardar = async () => {
-    if (requisitos.loading || requisitos.error || !requisitos.datos) { toast.error(requisitos.error || 'Espera a que termine la comprobación de requisitos.'); return; }
-    if (!draft.modalidad) { setWarnNoModal(true); return; }
-    setWarnNoModal(false);
-    setSaving(true);
-
-    const payloadDraft = {
-      ...draft,
-      libro: draft.libro !== null && draft.libro !== undefined ? Number(draft.libro) : null,
-      foja: draft.foja !== null && draft.foja !== undefined ? Number(draft.foja) : null,
-      folio_control: folioParaGuardar,
-      fecha_examen: requiereExamen ? (draft.fecha_examen || null) : null,
-      fecha_exencion: !requiereExamen ? (draft.fecha_exencion || null) : null,
-    };
-
-    try{setFicha(await guardarTitulacion(alumnoId,programaId,ficha,payloadDraft,'GUARDAR',motivoOperacion));onUpdate?.();}
-    catch(e){setSaving(false);toast.error((e as Error).message);return;}
-    setSaving(false);
-    setEditing(false);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 3000);
-    loadFicha();return true;
-  };
-
   const ejecutarCancelar = () => {
     setEditing(false);
     setWarnNoModal(false);
-    if (ficha) {
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      const { id, alumno_id, created_at, updated_at, ...r } = ficha;
-      setDraft(r);
-    } else {
-      setDraft({ ...BLANK });
-    }
+    setDraft(borradorDeFicha(ficha, programaId));
   };
 
   const handleChange = (field: keyof FichaTitulacion, value: string) =>
@@ -411,54 +382,63 @@ export default function FichaTitulacionPrograma({
     });
   };
 
-  // Marcar trámite como completado, asentar Acta oficial y cambiar estatus del alumno
-  const ejecutarCompletar = async () => {
-    if (requisitos.loading || requisitos.error || !requisitos.datos) { toast.error(requisitos.error || 'Espera la comprobación de requisitos.'); return; }
-    if (!ficha || ficha.tramite_completado || saving) return;
-    if (!requisitosMet) {
-      toast.error('Cubre los requisitos de la modalidad antes de asentar el acta.');
-      return;
-    }
-    if (pendienteActa) {
-      toast.error(pendienteActa);
-      return;
-    }
-    setSaving(true);
-    try {
-      const datosActa = {
-        ...draft,
-        folio_control: folioParaGuardar,
-        fecha_examen: requiereExamen ? fechaActa : null,
-        fecha_exencion: requiereExamen ? null : fechaActa,
-      };
-      setFicha(await guardarTitulacion(alumnoId, programaId, ficha, datosActa, 'COMPLETAR', motivoOperacion));
-      onUpdate?.();
-      setEditing(false);
-      toast.success('Trámite completado para este programa.');
-      await loadFicha();
-      return true;
-    }
-    catch(e){toast.error((e as Error).message);}finally{setSaving(false);}
-  };
-  const ejecutarReabrir=async()=>{
-   if(!ficha||saving)return;setSaving(true);
-   try{await guardarTitulacion(alumnoId,programaId,ficha,{},'REABRIR',motivoOperacion);onUpdate?.();await loadFicha();return true;}catch(e){toast.error((e as Error).message);}finally{setSaving(false);}
-  };
-  const ejecutarArchivar=async()=>{
-   if(!ficha||resetting)return;setResetting(true);
-   try{await archivarTitulacion(ficha,motivoOperacion);setEditing(false);onUpdate?.();onArchivada?.();await loadFicha();return true;}catch(e){toast.error((e as Error).message);}finally{setResetting(false);}
-  };
-
-  const pedirMotivo=(accion:AccionTitulacion)=>{if(saving||resetting)return;setMotivoOperacion('');setAccionOperacion(accion);};
+  const pedirMotivo=(accion:AccionTitulacion)=>{if(saving)return;setSaved(false);setMotivoOperacion('');setAccionOperacion(accion);};
   const handleSave=()=>{if(!draft.modalidad){setWarnNoModal(true);return;}pedirMotivo('GUARDAR');};
   const handleCancel=()=>solicitarSalida(ejecutarCancelar);
   const handleCompletarTramite = () => {
     if (requisitosMet && !pendienteActa) pedirMotivo('COMPLETAR');
   };
   const handleRevertirTramite=()=>pedirMotivo('REABRIR');
-  const confirmarOperacion=async()=>{
-    const ejecutar=accionOperacion==='GUARDAR'?ejecutarGuardar:accionOperacion==='COMPLETAR'?ejecutarCompletar:accionOperacion==='REABRIR'?ejecutarReabrir:ejecutarArchivar;
-    if(await ejecutar()){setAccionOperacion(null);setMotivoOperacion('');}
+  const confirmarOperacion = async () => {
+    const accion = accionOperacion;
+    if (!accion || saving) return;
+    if (accion === 'GUARDAR' || accion === 'COMPLETAR') {
+      if (requisitos.loading || requisitos.error || !requisitos.datos)
+        throw new Error(requisitos.error || 'Espera a que termine la comprobación de requisitos.');
+      if (!draft.modalidad) throw new Error('Selecciona una modalidad de titulación.');
+    }
+    if (accion === 'COMPLETAR') {
+      if (!ficha || ficha.tramite_completado) throw new Error('Consulta el estado actual del trámite antes de completarlo.');
+      if (!requisitosMet) throw new Error('Cubre los requisitos de la modalidad antes de asentar el acta.');
+      if (pendienteActa) throw new Error(pendienteActa);
+    }
+    if (accion === 'REABRIR' && !ficha?.tramite_completado) throw new Error('Consulta el estado actual del trámite antes de reabrirlo.');
+
+    setSaving(true);
+    try {
+      let registro: FichaTitulacion | null = null;
+      if (accion === 'ARCHIVAR') {
+        if (!ficha) throw new Error('Consulta el trámite antes de archivarlo.');
+        await archivarTitulacion(ficha, motivoOperacion);
+      } else {
+        const datos = accion === 'REABRIR' ? {} : {
+          ...draft,
+          libro: draft.libro != null ? Number(draft.libro) : null,
+          foja: draft.foja != null ? Number(draft.foja) : null,
+          folio_control: folioParaGuardar,
+          fecha_examen: requiereExamen ? fechaActa || null : null,
+          fecha_exencion: requiereExamen ? null : fechaActa || null,
+        };
+        registro = await guardarTitulacion(alumnoId, programaId, ficha, datos, accion, motivoOperacion);
+      }
+      setFicha(registro);
+      setDraft(borradorDeFicha(registro, programaId));
+      setWarnNoModal(false);
+      if (accion !== 'REABRIR') setEditing(false);
+      setAccionOperacion(null);
+      setMotivoOperacion('');
+      if (accion === 'GUARDAR') setSaved(true);
+      if (accion === 'COMPLETAR') toast.success('Trámite completado para este programa.');
+      if (accion === 'REABRIR') toast.success('Trámite reabierto para este programa.');
+      // La ficha ya muestra la respuesta oficial. Actualizar el encabezado del alumno es independiente.
+      void Promise.resolve().then(() => {
+        if (accion === 'ARCHIVAR') onArchivada?.();
+        return onUpdate?.();
+      }).catch(() =>
+        toast.error('El cambio se confirmó. Actualiza la consulta del alumno para ver su estatus.'));
+    } finally {
+      setSaving(false);
+    }
   };
 
   // ── Derivados ──────────────────────────────────────────────────────────────
@@ -502,7 +482,7 @@ export default function FichaTitulacionPrograma({
 
   return (
     <div className="titulacion-ficha min-w-0 p-0 sm:p-2">
-      <ConfirmarOperacionTitulacion accion={accionOperacion} motivo={motivoOperacion} busy={saving||resetting}
+      <ConfirmarOperacionTitulacion accion={accionOperacion} motivo={motivoOperacion} busy={saving}
         onMotivo={setMotivoOperacion} onCancelar={()=>setAccionOperacion(null)} onConfirmar={confirmarOperacion}
         resumen={accionOperacion === 'COMPLETAR' && <dl className="grid grid-cols-2 gap-3 rounded-lg bg-gray-100 p-3 text-sm text-gray-800 dark:bg-gray-900/50 dark:text-gray-100">
           <div><dt className="font-semibold">Libro</dt><dd>{draft.libro}</dd></div>
@@ -535,7 +515,7 @@ export default function FichaTitulacionPrograma({
         {/* Acciones */}
         <div className="flex flex-wrap items-center gap-2">
           {saved && (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-700 rounded-[8px]">
+            <span role="status" className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-700 rounded-[8px]">
               <CheckCircle2 size={13} /> Guardado
             </span>
           )}
@@ -566,7 +546,7 @@ export default function FichaTitulacionPrograma({
             </div>
           ) : (
             <div className="flex flex-wrap items-center gap-2">
-              {ficha&&<OpcionesCertificacion descripcion="la titulación de este programa" disabled={saving||resetting} onArchivar={()=>pedirMotivo('ARCHIVAR')}/>}
+              {ficha&&<OpcionesCertificacion descripcion="la titulación de este programa" disabled={saving} onArchivar={()=>pedirMotivo('ARCHIVAR')}/>}
               <button
                 onClick={() => setEditing(true)}
                 className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-[8px] shadow-sm transition-colors active:scale-95"
@@ -727,7 +707,7 @@ export default function FichaTitulacionPrograma({
             )}
 
             {requisitosMet && <DatosActaTitulacion
-              id={folioId} datos={draft} editing={editing} ocupado={saving || resetting}
+              id={folioId} datos={draft} editing={editing} ocupado={saving}
               diasRestantes={diasRestantes}
               fechaActa={fechaActa} etiquetaFecha={etiquetaFechaActa} folioPropuesto={folioPropuesto}
               folioVisible={draft.folio_control ?? (editing ? folioPropuesto : null) ?? ''}

@@ -1,0 +1,51 @@
+.lote-titulos-archivos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: .75rem;
+}
+
+.lote-titulos-entrada {
+  display: grid;
+  align-content: start;
+  gap: .5rem;
+  padding: 1rem;
+  background: var(--ui-suave);
+  border: 1px solid var(--ui-borde);
+  border-radius: .75rem;
+}
+
+.lote-titulos-tabla { overflow-x: auto; border: 1px solid var(--ui-borde); border-radius: .75rem; }
+.lote-titulos-tabla table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+.lote-titulos-tabla :is(th, td) { padding: .625rem .75rem; text-align: start; vertical-align: middle; }
+.lote-titulos-tabla tbody th { font-weight: 500; }
+.lote-titulos-tabla tbody tr { border-top: 1px solid var(--ui-borde); }
+.lote-titulos-tabla tbody tr:nth-child(even) { background: var(--ui-suave); }
+.lote-titulos-tabla tbody tr[data-activa] { background: var(--ui-seleccion); }
+.lote-titulos-tabla tbody .lote-titulos-detalle { background: var(--ui-elevado); }
+.lote-titulos-tabla .lote-titulos-detalle > td { padding: 0; }
+.lote-titulos-revision {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .75rem;
+  padding: clamp(.75rem, 2vw, 1.25rem);
+  border-inline-start: .2rem solid var(--ui-enlace);
+  overflow-wrap: anywhere;
+}
+.lote-titulos-secundario { display: block; margin-top: .125rem; font-size: .8125rem; color: var(--ui-secundario); }
+.lote-titulos-estado { display: inline-block; padding: .125rem .5rem; border-radius: .5rem; font-size: .75rem; font-weight: 600; }
+.lote-titulos-progreso { margin-block: .75rem; }
+.lote-titulos-progreso[role='status'] { position: sticky; z-index: 1; bottom: .75rem; box-shadow: var(--shadow-subtle); }
+
+@media (min-width: 1050px) {
+  .lote-titulos-tabla thead th:nth-child(2) { width: 9rem; }
+  .lote-titulos-tabla thead th:last-child { width: 12.5rem; }
+}
+
+@media (max-width: 640px) {
+  .lote-titulos-tabla thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .lote-titulos-tabla :is(table, tbody, tr, th, td) { display: block; }
+  .lote-titulos-tabla tbody tr:first-child { border-top: 0; }
+  .lote-titulos-tabla tbody tr { padding: .5rem .625rem; }
+  .lote-titulos-tabla tbody :is(th, td) { padding: .25rem; }
+  .lote-titulos-tabla tbody .lote-titulos-detalle { padding: 0; }
+}

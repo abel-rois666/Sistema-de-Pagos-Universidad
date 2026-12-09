@@ -290,6 +290,7 @@ export default function FichaAlumno({
           {activeTab === 'titulacion' && isAdmin && (
             <TabTitulacion
               alumnoId={selectedAlumno.id}
+              programaInicialId={initialTab === 'titulacion' ? initialProgramaId : undefined}
               modalidadesCatalogo={catalogos?.modalidades_titulacion ?? []}
               onUpdate={() => onRefreshAlumnos?.()}
             />

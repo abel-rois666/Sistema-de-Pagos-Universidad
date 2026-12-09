@@ -1,14 +1,19 @@
-import {StrictMode} from 'react';
+import {lazy, StrictMode, Suspense} from 'react';
 import {createRoot} from 'react-dom/client';
 import { createHashRouter, RouterProvider } from 'react-router-dom';
 import { ProteccionCapturaProvider } from './app/ProteccionCaptura';
 import { Toaster } from 'react-hot-toast';
-import App from './App.tsx';
 import LimiteError from './app/LimiteError';
 import './index.css';
 
-const router = createHashRouter([{ path: '*', element: <ProteccionCapturaProvider>
-      <LimiteError><App /></LimiteError>
+const App = lazy(() => import('./App.tsx'));
+const ValidarDocumentoAcademico = lazy(() => import('./components/reportes/documentosAcademicos/ValidarDocumentoAcademico'));
+const carga = <p className="p-6" role="status">Cargando…</p>;
+const verificacion = <LimiteError><Suspense fallback={carga}><ValidarDocumentoAcademico /></Suspense></LimiteError>;
+const router = createHashRouter([
+  { path: '/validar-documento/:codigo?', element: verificacion },
+  { path: '*', element: <ProteccionCapturaProvider>
+      <LimiteError><Suspense fallback={carga}><App /></Suspense></LimiteError>
       <Toaster
         position="top-right"
         toastOptions={{
@@ -26,6 +31,7 @@ const router = createHashRouter([{ path: '*', element: <ProteccionCapturaProvide
           error: { iconTheme: { primary: 'var(--ui-error-texto)', secondary: 'var(--ui-elevado)' } },
         }}
       />
-</ProteccionCapturaProvider> }]);
+</ProteccionCapturaProvider> },
+]);
 
 createRoot(document.getElementById('root')!).render(<StrictMode><RouterProvider router={router} /></StrictMode>);

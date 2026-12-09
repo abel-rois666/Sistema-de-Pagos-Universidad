@@ -1,0 +1,141 @@
+.documentos-academicos {
+  display: grid;
+  gap: 1.4rem;
+  width: min(100%, 76rem);
+  margin-inline: auto;
+  padding: clamp(0.85rem, 2.25vw, 1.65rem);
+  color: var(--ui-texto);
+  background: var(--ui-pagina);
+  border-radius: 0.85rem;
+}
+
+.da-encabezado { display: grid; gap: 0.55rem; justify-items: start; }
+.da-encabezado .ui-boton { margin-inline-start: -0.45rem; }
+.da-tipos legend, .da-panel h2 { margin-bottom: 0.65rem; font-size: 1.05rem; font-weight: 700; }
+.da-tarjetas, .da-controles, .da-checks { display: grid; gap: 0.75rem; }
+.da-tarjetas { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.da-tarjeta, .da-panel {
+  border: 1px solid var(--ui-borde);
+  border-radius: 0.85rem;
+  background: var(--ui-superficie);
+}
+.da-tarjeta {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.95rem 0.8rem;
+  cursor: pointer;
+}
+.da-tarjeta:has(input:checked) {
+  border-color: var(--ui-foco);
+  background: var(--ui-seleccion);
+  box-shadow: inset 0 0 0 1px var(--ui-foco);
+}
+.da-tarjeta:has(input:focus-visible), .da-campos summary:focus-visible {
+  outline: 2px solid var(--ui-foco);
+  outline-offset: 3px;
+}
+.da-tarjeta strong, .da-tarjeta small { display: block; }
+.da-tarjeta small, .da-nota, .da-campos summary span { color: var(--ui-secundario); font-size: 0.875rem; }
+.da-tarjeta small { margin-top: 0.2rem; }
+.da-icono {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid var(--ui-borde);
+  border-radius: 0.6rem;
+  color: var(--ui-enlace);
+}
+.da-panel { padding: clamp(0.8rem, 2.1vw, 1.35rem); min-width: 0; }
+.da-panel p, .da-panel .da-aviso { margin-top: 0.65rem; }
+.da-controles { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); align-items: end; }
+.da-campo { display: grid; gap: 0.4rem; min-width: 0; font-size: 0.9rem; font-weight: 600; }
+.da-campo :is(select, input, button) { width: 100%; min-width: 0; font-weight: 400; }
+.da-campos {
+  margin-top: 1rem;
+  border: 1px solid var(--ui-borde);
+  border-radius: 0.7rem;
+}
+.da-campos summary { padding: 0.8rem 0.9rem; cursor: pointer; font-weight: 650; }
+.da-campos summary span { display: inline-block; margin-inline-start: 0.6rem; font-weight: 400; }
+.da-campos-cuerpo { border-top: 1px solid var(--ui-borde); padding: 0.85rem; }
+.da-checks { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); margin-bottom: 0.85rem; }
+.da-checks label { display: flex; align-items: start; gap: 0.5rem; padding-block: 0.18rem; font-size: 0.9rem; }
+.da-tarjeta input, .da-checks input { accent-color: var(--ui-accion); }
+.da-checks input { margin-top: 0.18rem; }
+.da-aviso {
+  border-inline-start: 3px solid var(--ui-foco);
+  background: var(--ui-suave);
+  padding: 0.65rem 0.8rem;
+  border-radius: 0.25rem;
+}
+.da-panel .da-aviso p { margin-top: 0.25rem; font-size: 0.9rem; }
+.da-aviso .ui-boton { margin-inline-start: 0.25rem; }
+.da-acciones { display: flex; justify-content: end; flex-wrap: wrap; gap: 0.55rem; margin-top: 1.15rem; }
+.da-pdf { width: 100%; min-height: min(72vh, 48rem); margin-top: 0.9rem; border: 1px solid var(--ui-borde); border-radius: 0.65rem; }
+.da-opcion-qr {
+  display: flex;
+  gap: 0.55rem;
+  align-items: start;
+  margin-top: 0.85rem;
+  font-size: 0.9rem;
+}
+.da-opcion-qr input { margin-top: 0.25rem; accent-color: var(--ui-accion); }
+.da-opcion-qr small { display: block; color: var(--ui-secundario); font-size: 0.825rem; }
+.da-expediciones { display: grid; gap: 0; }
+.da-expediciones li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.75rem;
+  padding: 0.65rem 0;
+  border-bottom: 1px solid var(--ui-borde);
+}
+.da-expediciones li:first-child { padding-top: 0; }
+.da-panel .da-expediciones p { margin-top: 0.2rem; }
+.da-enlaces-expedicion, .da-navegacion-expedicion { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+.da-navegacion-expedicion { justify-content: space-between; margin-top: 0.75rem; }
+.da-dialogo { display: grid; gap: 0.8rem; }
+.da-reimpresion-pdf { width: 100%; height: min(57vh, 36rem); border: 1px solid var(--ui-borde); border-radius: 0.6rem; }
+.da-verificacion {
+  min-height: 100dvh;
+  display: grid;
+  place-items: start center;
+  padding: max(1rem, 7vh) 1rem;
+  color: var(--ui-texto);
+  background: var(--ui-pagina);
+}
+.da-ficha-publica { width: min(100%, 35rem); padding: clamp(1.1rem, 4vw, 2rem); }
+.da-panel.da-ficha-publica .da-nota:first-child { margin-top: 0; }
+.da-ficha-publica h1 { margin-block: 0.25rem 1.25rem; }
+.da-ficha-publica .ui-boton { margin-top: 0.75rem; }
+.da-desafio > div { margin-top: 0.65rem; }
+.da-estado-publico {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 0.55rem;
+  font-weight: 700;
+  color: var(--ui-error-texto);
+  background: var(--ui-error-fondo);
+}
+.da-estado-publico[data-vigente="true"] { color: var(--ui-exito-texto); background: var(--ui-exito-fondo); }
+.da-datos-publicos { display: grid; gap: 0.65rem; margin-block: 0.95rem; }
+.da-datos-publicos div { border-bottom: 1px solid var(--ui-borde); padding-bottom: 0.6rem; }
+.da-datos-publicos dt { color: var(--ui-secundario); font-size: 0.875rem; }
+.da-datos-publicos dd { margin: 0.12rem 0 0; overflow-wrap: anywhere; font-weight: 650; }
+
+@media (max-width: 850px) {
+  .da-tarjetas { grid-template-columns: 1fr; }
+  .da-tarjeta small { margin-top: 0; }
+}
+
+@media (max-width: 375px) {
+  .da-acciones .ui-boton { width: 100%; }
+  .da-campos summary span { display: block; margin-inline-start: 0; }
+}

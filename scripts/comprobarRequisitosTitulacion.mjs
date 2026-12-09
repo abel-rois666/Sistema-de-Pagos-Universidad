@@ -175,5 +175,31 @@ try{for(const ancho of [390,820,1440])for(const oscuro of [false,true]){
  const cierre=await p.evaluate(()=>window.ensayo.guardados[0]);
  assert.equal(cierre.p_accion,'COMPLETAR');assert.equal(cierre.p_programa,'pr');
  assert.equal(cierre.p_datos.fecha_exencion,'2026-11-19');assert.equal(cierre.p_datos.fecha_examen,null);
+ await p.goto(`https://ensayo.invalid/scripts/ensayoRequisitosTitulacion.html?acta&actualizacion-pendiente&${oscuro?'oscuro':''}`);
+ await p.getByRole('button',{name:'Editar',exact:true}).click();
+ await folio.fill('LD-001-0051');
+ await p.getByRole('button',{name:'Guardar',exact:true}).click();
+ const guardado=p.getByRole('dialog',{name:'Guardar cambios de titulación'});
+ const motivo=guardado.getByLabel('Motivo de este cambio');
+ const boton=guardado.getByRole('button',{name:'Guardar cambios',exact:true});
+ await motivo.fill('Actualizar folio de ensayo');
+ await p.evaluate(()=>window.ensayo.modoGuardado='rechazado');
+ await boton.click();
+ await guardado.getByRole('alert').filter({hasText:'Rechazo ficticio del guardado'}).waitFor();
+ assert.equal(await motivo.inputValue(),'Actualizar folio de ensayo');
+ await p.clock.install();
+ await p.evaluate(()=>window.ensayo.modoGuardado='sin-respuesta');
+ await boton.click();
+ await p.waitForFunction(()=>window.ensayo.guardados.length===2);
+ await p.clock.fastForward(25001);
+ await guardado.getByRole('alert').filter({hasText:'No se pudo confirmar el cambio'}).waitFor();
+ assert.equal(await guardado.getByRole('button',{name:'Cancelar'}).isEnabled(),true);
+ assert.equal(await motivo.inputValue(),'Actualizar folio de ensayo');
+ await p.evaluate(()=>window.ensayo.modoGuardado='normal');
+ await boton.click();
+ await guardado.waitFor({state:'hidden'});
+ await p.getByText('LD-001-0051',{exact:true}).waitFor();
+ assert.deepEqual(await p.evaluate(()=>[window.ensayo.consultasFicha,window.ensayo.actualizacionesAlumno]),[1,1]);
+ assert.equal(await p.evaluate(()=>window.ensayo.guardados[2].p_revision),1);
  await p.close();
-}assert.deepEqual(errores,[]);console.log('Titulación: cabeceras uniformes, contraste y cuadrícula adaptable, revisión documental, foco, folios por programa y confirmación auditada. 390/820/1440 y ambos temas, sin red real.');}finally{await browser.close();}
+}assert.deepEqual(errores,[]);console.log('Titulación: folios por programa, confirmación auditada, actualización inmediata, rechazo y espera vencida con captura conservada. 390/820/1440 y ambos temas, sin red real.');}finally{await browser.close();}

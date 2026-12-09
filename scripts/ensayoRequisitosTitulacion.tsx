@@ -4,7 +4,8 @@ import {createRoot} from 'react-dom/client';
 import {MemoryRouter} from 'react-router-dom';
 import '../src/index.css';
 document.documentElement.classList.toggle('dark',new URLSearchParams(location.search).has('oscuro'));
-const ensayo={promedio:9.50,error:false,guardados:[] as Record<string,unknown>[],ficha:null as Record<string,unknown>|null};
+const ensayo={promedio:9.50,error:false,guardados:[] as Record<string,unknown>[],ficha:null as Record<string,unknown>|null,
+ modoGuardado:'normal',consultasFicha:0,actualizacionesAlumno:0};
 const parametros=new URLSearchParams(location.search);
 const ensayarFolios=parametros.has('folios');
 const programasFolios=[
@@ -46,12 +47,18 @@ window.fetch=async(input,init)=>{
    planes_pago:[{id:'p1',folio:'FICTICIO-001',licenciatura:'LICENCIATURA CON NOMBRE EXTENSO PARA COMPROBAR EL SELECTOR',ciclo:'2027-1',tipo_periodo:'Semestral'}],servicios_sociales:[{id:'s1',empresa:'INSTITUCIÓN FICTICIA DE SERVICIO SOCIAL',estado:'LIBERADO',fecha:'2026-01-01'}]};
  }else if(u.pathname.endsWith('/rpc/titulacion_guardar_v1')){
   const p=JSON.parse(String(init?.body));ensayo.guardados.push(p);
-  datos=ensayo.ficha={...p.p_datos,id:'ficha',alumno_id:'a',alumno_programa_id:'pr',revision:1,created_at:'2026-11-18',updated_at:'2026-11-18',tramite_completado:p.p_accion==='COMPLETAR'};
+  if(ensayo.modoGuardado==='sin-respuesta')return new Promise<Response>(()=>{});
+  if(ensayo.modoGuardado==='rechazado')return new Response(JSON.stringify({message:'Rechazo ficticio del guardado',code:'P0001'}),{status:400,headers:{'Content-Type':'application/json'}});
+  const anterior=ensayarFolios?fichasFolios.find(f=>f.alumno_programa_id===p.p_programa):ensayo.ficha;
+  datos=ensayo.ficha={...anterior,...p.p_datos,id:p.p_id||'ficha',alumno_id:p.p_alumno,alumno_programa_id:p.p_programa,
+   revision:p.p_revision+1,created_at:'2026-11-18',updated_at:'2026-11-18',tramite_completado:p.p_accion==='COMPLETAR'};
+  if(ensayarFolios&&anterior)Object.assign(anterior,datos);
  }else{
   if(init?.method&&init.method!=='GET')throw new Error('Escritura no prevista');
-  if(u.pathname.endsWith('/ficha_titulacion'))datos=ensayarFolios
-   ? fichasFolios.find(f=>`eq.${f.alumno_programa_id}`===u.searchParams.get('alumno_programa_id'))||null
-   : ensayo.ficha;
+  if(u.pathname.endsWith('/ficha_titulacion')){
+   ensayo.consultasFicha++;
+   datos=ensayarFolios?fichasFolios.find(f=>'eq.'+f.alumno_programa_id===u.searchParams.get('alumno_programa_id'))||null:ensayo.ficha;
+  }
   else throw new Error('Petición no prevista: '+u.pathname);
  }
  return new Response(JSON.stringify(datos),{status:200,headers:{'Content-Type':'application/json'}});
@@ -62,6 +69,11 @@ const {useAppStore}=await import('../src/store/useAppStore');
 if(ensayarFolios)useAppStore.getState().setCurrentUser({id:'admin',rol:'ADMINISTRADOR',username:'ensayo',activo:true});
 const modalidades=['TESIS','TESINA','ALTO RENDIMIENTO ACADÉMICO'];
 const carrera={nombre:'Derecho',nivel_educativo:parametros.has('especialidad')?'Especialidad':'Licenciatura'};
+const actualizarAlumno = () => {
+ ensayo.actualizacionesAlumno++;
+ return new Promise<void>(()=>{});
+};
 createRoot(document.getElementById('root')!).render(<MemoryRouter><main className="mx-auto min-h-screen max-w-6xl bg-gray-50 p-4 text-gray-900 dark:bg-[#080e18] dark:text-gray-100">{ensayarFolios
  ? <TabTitulacion alumnoId="a" modalidadesCatalogo={modalidades}/>
- : <Ficha alumnoId="a" programaId="pr" carreraPrograma={carrera} modalidadesCatalogo={modalidades}/>}</main></MemoryRouter>);
+ : <Ficha alumnoId="a" programaId="pr" carreraPrograma={carrera} modalidadesCatalogo={modalidades}
+   onUpdate={parametros.has('actualizacion-pendiente')?actualizarAlumno:undefined}/>}</main></MemoryRouter>);
