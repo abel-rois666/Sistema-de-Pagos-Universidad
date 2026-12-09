@@ -79,6 +79,60 @@ function bloque(pdf: jsPDF, texto: string, x: number, y: number, ancho: number, 
   throw new Error('El texto rebasa el espacio de la plantilla. Revisa su longitud.');
 }
 
+type TramoTitulo = { texto: string; negrita?: boolean };
+
+function bloqueTituloConNegritas(pdf: jsPDF, tramos: TramoTitulo[], x: number, y: number, ancho: number, alto: number,
+  alinear: 'left' | 'center') {
+  const palabras: { separador: string; tramos: TramoTitulo[] }[] = [];
+  let separador = '';
+  for (const tramo of tramos) {
+    for (const texto of tramo.texto.match(/\s+|\S+/g) ?? []) {
+      if (/^\s/.test(texto)) { separador += texto; continue; }
+      if (!palabras.length || separador) palabras.push({ separador, tramos: [] });
+      palabras[palabras.length - 1].tramos.push({ texto, negrita: tramo.negrita });
+      separador = '';
+    }
+  }
+  const fuente = (negrita?: boolean) => pdf.setFont(negrita ? FUENTE_NEGRITA_TITULO : FUENTE_TEXTO_TITULO, negrita ? 'bold' : 'normal');
+  pdf.setTextColor(TINTA);
+  for (let puntos = 14; puntos >= 11; puntos -= .5) {
+    pdf.setFontSize(puntos);
+    const paso = puntos * MEDIDA_PUNTO * 1.2;
+    const lineas: { ancho: number; tramos: (TramoTitulo & { ancho: number })[] }[] = [];
+    let linea = { ancho: 0, tramos: [] } as (typeof lineas)[number];
+    for (const palabra of palabras) {
+      const piezas = palabra.tramos.map(tramo => ({ ...tramo, ancho: fuente(tramo.negrita).getTextWidth(tramo.texto) }));
+      const anchoPalabra = piezas.reduce((total, pieza) => total + pieza.ancho, 0);
+      const espacio = fuente().getTextWidth(palabra.separador);
+      if (linea.tramos.length && linea.ancho + espacio + anchoPalabra > ancho) {
+        lineas.push(linea);
+        linea = { ancho: 0, tramos: [] };
+      }
+      if (linea.tramos.length && espacio) linea.tramos.push({ texto: '', ancho: espacio });
+      linea.ancho += anchoPalabra + (linea.tramos.length ? espacio : 0);
+      linea.tramos.push(...piezas);
+    }
+    if (linea.tramos.length) lineas.push(linea);
+    if (lineas.length * paso > alto || lineas.some(linea => linea.ancho > ancho)) continue;
+    lineas.forEach((linea, i) => {
+      let izquierda = alinear === 'center' ? x - linea.ancho / 2 : x;
+      for (const tramo of linea.tramos) {
+        if (tramo.texto) fuente(tramo.negrita).text(tramo.texto, izquierda, y + i * paso, { baseline: 'top' });
+        izquierda += tramo.ancho;
+      }
+    });
+    return;
+  }
+  throw new Error('El texto rebasa el espacio de la plantilla. Revisa su longitud.');
+}
+
+function nombreEntidadExpedicion(entidad: string) {
+  const conectores = ['de', 'del', 'el', 'la', 'los', 'las', 'y'];
+  return entidad.toLocaleLowerCase('es-MX').trim().split(/\s+/).map((palabra, i) =>
+    i > 0 && conectores.includes(palabra) ? palabra : palabra.replace(/^\p{L}/u, inicial => inicial.toLocaleUpperCase('es-MX')),
+  ).join(' ');
+}
+
 function grafico(pdf: jsPDF, datos: string, x: number, y: number, ancho: number, alto: number) {
   const { width, height } = pdf.getImageProperties(datos);
   const escala = Math.min(ancho / width, alto / height);
@@ -145,21 +199,23 @@ function dibujarTitulo(pdf: jsPDF, e: EntradaPdf, imagenes: ImagenesInstituciona
     { ...encabezado, tamaño: 34, minimo: 25, color: '#002060', interlineado: 1.17 });
 
   if (marcoFoto(pdf, e.version, e.foto, 10.5, 98, MARCO_TITULO))
-    grafico(pdf, imagenes.sello, 18.5, 163, 49.5, 49.5);
+    grafico(pdf, imagenes.sello, 16.75, 161.5, 53, 53);
   bloque(pdf, 'Otorga a', centroDatos, 104, 105, 12, { ...cuerpo, tamaño: 24, minimo: 17 });
   bloque(pdf, [xml.nombres, xml.apellidos].filter(Boolean).join('\n').toUpperCase() || xml.nombre.toUpperCase(), centroDatos, 120, 119, 25,
     { ...encabezado, tamaño: 24, minimo: 13, interlineado: 1.18 });
   bloque(pdf, especialidad ? 'El Diploma de' : 'El Título de', centroDatos, 149, 116, 13, { ...cuerpo, tamaño: 24 });
   bloque(pdf, xml.carrera.toUpperCase(), centroDatos, 166, 121, 36,
     { ...encabezado, tamaño: 22, minimo: 14, interlineado: 1.18 });
-  bloque(pdf, 'Con Reconocimiento de Validez Oficial de Estudios de la Secretaría de Educación Pública, según Acuerdo No. ' +
-    xml.rvoe + ', en virtud de que demostró cumplir con los estudios correspondientes y aprobó conforme a la modalidad',
-    centro, 215, 173, 22, { ...cuerpo, tamaño: 14, minimo: 11, interlineado: 1.2 });
+  bloqueTituloConNegritas(pdf, [
+    { texto: 'Con Reconocimiento de Validez Oficial de Estudios de la Secretaría de Educación Pública, según Acuerdo No. ' },
+    { texto: xml.rvoe, negrita: true },
+    { texto: ', en virtud de que demostró cumplir con los estudios correspondientes y aprobó conforme a la modalidad' },
+  ], centro, 215, 173, 22, 'center');
   bloque(pdf, (e.ficha.modalidad || xml.modalidad).toUpperCase(), centro, 237.5, 172, 11,
     { ...cuerpo, fuente: FUENTE_NEGRITA_TITULO, modo: 'bold', tamaño: 14, subrayar: true });
   bloque(pdf, 'el día ' + fechaEnTexto(registro.esExamen ? xml.fechaExamen : xml.fechaExencion) + '.',
     centro, 248, 165, 10, { ...cuerpo, tamaño: 14 });
-  const expedicion = xml.entidadExpedicion + ', a ' + fechaEnTexto(xml.fechaExpedicion);
+  const expedicion = nombreEntidadExpedicion(xml.entidadExpedicion) + ', a ' + fechaEnTexto(xml.fechaExpedicion);
   bloque(pdf, expedicion, centro, 262, 176, 11, { ...cuerpo, tamaño: 14, subrayar: true });
   if (!e.borrador) qrSiged(pdf, xml.folioDigital, centro - 25, 274.5, 50);
   bloque(pdf, 'Folio digital: ' + xml.folioDigital, centro, 326, 170, 10, { ...cuerpo, tamaño: 8, minimo: 7 });
@@ -169,8 +225,10 @@ function dibujarTitulo(pdf: jsPDF, e: EntradaPdf, imagenes: ImagenesInstituciona
   grafico(pdf, imagenes.marcaTitulo, 5, 224, 208, 211);
   bloque(pdf, 'El presente ' + (especialidad ? 'diploma' : 'título') + ' quedó registrado en el', 13.5, 10.5, 184, 8,
     { fuente: FUENTE_TEXTO_TITULO, tamaño: 14 });
-  bloque(pdf, 'Libro No. ' + (registro.libro || VACIO) + '     Foja No. ' + (registro.foja || VACIO), 13.5, 17.5, 184, 8,
-    { fuente: FUENTE_TEXTO_TITULO, tamaño: 14 });
+  bloqueTituloConNegritas(pdf, [
+    { texto: 'Libro No. ' }, { texto: registro.libro || VACIO, negrita: Boolean(registro.libro) },
+    { texto: '     Foja No. ' }, { texto: registro.foja || VACIO, negrita: Boolean(registro.foja) },
+  ], 13.5, 17.5, 184, 8, 'left');
   bloque(pdf, expedicion, 13.5, 24.5, 184, 8, { fuente: FUENTE_TEXTO_TITULO, tamaño: 14 });
   try {
     bloque(pdf, texto.trim().replace(/\r\n?/g, '\n'), 11.5, 35.5, 193, 300,
