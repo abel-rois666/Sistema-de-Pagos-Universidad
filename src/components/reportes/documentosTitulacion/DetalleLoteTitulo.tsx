@@ -1,14 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
-import { ExternalLink, Eye, RefreshCw, Upload } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ExternalLink, RefreshCw, Upload } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { VersionDocumentoTitulacion } from '../../../titulacion/documentos/dominio';
 import { cargarFotoDocumento, ENCUADRE_INICIAL, MARCO_TITULO, type FotoCargada } from '../../../titulacion/documentos/fotografia';
-import { puedePrepararVersion, type FilaLoteTitulo } from '../../../titulacion/documentos/loteTitulos';
+import type { FilaLoteTitulo } from '../../../titulacion/documentos/loteTitulos';
 import { rutaRevisionCatalogo, rutaRevisionDocumento } from '../../../titulacion/documentos/navegacion';
 import { mensajeLoteTitulo } from '../../../titulacion/documentos/operacionesLoteTitulos';
-import { urlConsultaTituloSiged } from '../../../titulacion/documentos/xmlTitulo';
 import SelectorBusqueda from '../../ui/SelectorBusqueda';
 import FotoDocumento from './FotoDocumento';
+import RevisionVersionesTitulo from './RevisionVersionesTitulo';
 
 export function motivoFilaTitulo(fila: FilaLoteTitulo, duplicado: boolean) {
   if (duplicado) return 'El folio de control o el folio digital se repite en el lote. Conserva solo el XML que corresponda.';
@@ -28,48 +28,25 @@ export default function DetalleLoteTitulo({ fila, duplicado, versiones, fotos, a
   onCerrar: () => void;
   generarPdf: (fila: FilaLoteTitulo, version: VersionDocumentoTitulacion) => Promise<Blob>;
 }) {
-  const [foto, setFoto] = useState<FotoCargada | null>(null);
+  const [fotoCargada, setFotoCargada] = useState<{ archivo: File; foto: FotoCargada } | null>(null);
   const [errorFoto, setErrorFoto] = useState('');
   const [cargandoFoto, setCargandoFoto] = useState(false);
-  const [vista, setVista] = useState<{ url: string; version: VersionDocumentoTitulacion; fila: FilaLoteTitulo } | null>(null);
-  const [generando, setGenerando] = useState<VersionDocumentoTitulacion | null>(null);
-  const [errorPdf, setErrorPdf] = useState('');
-  const activa = useRef(false);
-  const enlacePdf = useRef<HTMLAnchorElement>(null);
   const archivoFoto = fila.foto?.archivo;
+  const foto = fotoCargada?.archivo === archivoFoto ? fotoCargada?.foto ?? null : null;
   const expediente = fila.cotejo?.expediente;
   const motivo = motivoFilaTitulo(fila, duplicado);
   const observaciones = fila.cotejo?.observaciones ?? [];
-  const vistaVigente = vista && vista.fila.xml === fila.xml && vista.fila.cotejo?.huella === fila.cotejo?.huella
-    && (vista.version === 'impresion' || vista.fila.foto === fila.foto)
-    && versiones.includes(vista.version) && puedePrepararVersion(fila, vista.version, duplicado) ? vista : null;
-
-  useEffect(() => { activa.current = true; return () => { activa.current = false; }; }, []);
   useEffect(() => {
     let vigente = true;
     let url: string | undefined;
-    setFoto(null); setErrorFoto(''); setCargandoFoto(Boolean(archivoFoto));
+    setFotoCargada(null); setErrorFoto(''); setCargandoFoto(Boolean(archivoFoto));
     if (archivoFoto) void cargarFotoDocumento(archivoFoto).then(cargada => {
-      if (vigente) { url = cargada.url; setFoto(cargada); }
+      if (vigente) { url = cargada.url; setFotoCargada({ archivo: archivoFoto, foto: cargada }); }
       else URL.revokeObjectURL(cargada.url);
     }).catch(error => { if (vigente) setErrorFoto(mensajeLoteTitulo(error)); })
       .finally(() => { if (vigente) setCargandoFoto(false); });
     return () => { vigente = false; if (url) URL.revokeObjectURL(url); };
   }, [archivoFoto]);
-  useEffect(() => {
-    if (vista) enlacePdf.current?.focus();
-    return () => { if (vista) URL.revokeObjectURL(vista.url); };
-  }, [vista]);
-
-  async function verPdf(version: VersionDocumentoTitulacion) {
-    setVista(null); setErrorPdf(''); setGenerando(version);
-    try {
-      const blob = await generarPdf(fila, version);
-      if (activa.current) setVista({ url: URL.createObjectURL(blob), version, fila });
-    } catch (error) { if (activa.current) setErrorPdf(mensajeLoteTitulo(error)); }
-    finally { if (activa.current) setGenerando(null); }
-  }
-
   return <section id="detalle-lote-titulo" className="lote-titulos-revision" aria-labelledby="detalle-lote-titulo-encabezado">
     <div className="flex flex-wrap justify-between items-start gap-2">
       <h3 id="detalle-lote-titulo-encabezado" className="ui-seccion documentos-tit-destino" tabIndex={-1}>Revisar {fila.xml?.datos.nombre || fila.archivo}</h3>
@@ -107,9 +84,6 @@ export default function DetalleLoteTitulo({ fila, duplicado, versiones, fotos, a
         to={rutaRevisionCatalogo('/planes-estudio')}>Abrir planes de estudio</Link>}
       {admin && observaciones.some(o => o.origen === 'configuracion') && <Link className="ui-boton ui-boton-discreto" target="_blank" rel="noopener"
         to={rutaRevisionCatalogo('/configuracion-app')}>Abrir configuración general</Link>}
-      {fila.xml && <a className="ui-boton ui-boton-discreto" href={urlConsultaTituloSiged(fila.xml.datos.folioDigital)} target="_blank" rel="noreferrer">
-        <ExternalLink size={16} aria-hidden="true" /> Consultar folio en SIGED
-      </a>}
     </div>
     {fila.xml && versiones.includes('digital') && <div className="space-y-2">
       {!archivoFoto && <p className="documentos-tit-siguiente ui-estado-aviso text-sm">Asigna una fotografía para preparar la versión digital.</p>}
@@ -127,25 +101,7 @@ export default function DetalleLoteTitulo({ fila, duplicado, versiones, fotos, a
         onEncuadre={encuadre => { if (archivoFoto) onFoto({ archivo: archivoFoto, encuadre }); }} />
       {errorFoto && <button className="ui-boton ui-boton-discreto" type="button" onClick={() => onFoto()}>Quitar archivo de foto</button>}
     </div>}
-    {versiones.some(version => puedePrepararVersion(fila, version, duplicado)) && <div className="flex flex-wrap gap-2">
-      {versiones.filter(version => puedePrepararVersion(fila, version, duplicado)).map(version => <button key={version} type="button"
-        className="ui-boton ui-boton-secundario" disabled={Boolean(generando) || (version === 'digital' && !foto)} onClick={() => void verPdf(version)}>
-        <Eye size={16} aria-hidden="true" /> {generando === version ? 'Generando vista previa…'
-          : version === 'digital' ? 'Ver PDF digital' : 'Ver PDF para impresión'}
-      </button>)}
-    </div>}
-    {!!errorPdf && <p role="alert" className="text-sm text-[var(--ui-error-texto)]">{errorPdf}</p>}
-    {vistaVigente && <div className="space-y-3">
-      <a ref={enlacePdf} className="ui-boton ui-boton-discreto" href={vistaVigente.url} target="_blank" rel="noreferrer">
-        <ExternalLink size={16} aria-hidden="true" /> Abrir vista previa en otra pestaña
-      </a>
-      <object className="documentos-tit-pdf" data={vistaVigente.url} type="application/pdf" aria-label="Vista previa del PDF del lote" />
-      <label className="flex items-start gap-2 text-sm font-semibold">
-        <input type="checkbox" className="mt-1" checked={fila.revisadas.includes(vistaVigente.version)} disabled={fila.exportadas.includes(vistaVigente.version)}
-          onChange={evento => onRevisar(vistaVigente.version, evento.currentTarget.checked)} />
-        {vistaVigente.version === 'digital' ? 'Revisé el PDF digital y la foto, y verifiqué el folio en SIGED.'
-          : 'Revisé el PDF para impresión y verifiqué el folio en SIGED.'}
-      </label>
-    </div>}
+    {fila.xml && <RevisionVersionesTitulo fila={fila} versiones={versiones} duplicado={duplicado} fotoLista={Boolean(foto)}
+      generarPdf={generarPdf} onRevisar={onRevisar} />}
   </section>;
 }
