@@ -5,6 +5,8 @@ import { downloadElementAsPDF, printElement } from '../../lib/printUtils';
 import { supabase, saveConstanciaParams, uploadConstanciaLogo, deleteConstanciaLogo } from '../../lib/supabase';
 import { useAppStore } from '../../store/useAppStore';
 import { normalizeDateToInput } from '../../utils/formatUtils';
+import { useFirmanteEscolar } from '../../hooks/useFirmanteEscolar';
+import SelectorFirmanteEscolar from '../ui/SelectorFirmanteEscolar';
 
 interface Props {
   registro: ServicioSocial;
@@ -171,10 +173,9 @@ export default function ModalConstanciaServicioSocial({
   const variante     = registro.variante_legal ?? 'ART_55';
   const logoUrl      = appConfig.logoUrl;
 
-  // Firma del documento (editables)
+  const controlFirmante = useFirmanteEscolar();
+  const { firmante } = controlFirmante;
   const [firmaTitulo, setFirmaTitulo] = useState('ATENTAMENTE');
-  const [firmaNombre, setFirmaNombre] = useState(appConfig.directorNombre || 'LIC. ARTURO RODRIGUEZ ISLAS');
-  const [firmaCargo,  setFirmaCargo]  = useState(appConfig.directorCargo  || 'DIRECTOR DE CONTROL ESCOLAR');
 
   const set = (k: keyof ConstanciaParams, v: number | boolean | string) =>
     setParams(prev => ({ ...prev, [k]: v }));
@@ -237,7 +238,7 @@ export default function ModalConstanciaServicioSocial({
   };
 
   const handleDownload = async () => {
-    if (!docRef.current) return;
+    if (!docRef.current || !firmante || generating) return;
     setGenerating(true);
     try {
       const nombre = nombreAlumno.replace(/\s+/g, '_').slice(0, 30);
@@ -245,7 +246,7 @@ export default function ModalConstanciaServicioSocial({
     } finally { setGenerating(false); }
   };
 
-  const handlePrint = () => { if (docRef.current) printElement(docRef.current); };
+  const handlePrint = () => { if (docRef.current && firmante && !generating) printElement(docRef.current); };
 
   // Cuerpo del documento según variante
   const renderCuerpo = () => {
@@ -394,6 +395,9 @@ export default function ModalConstanciaServicioSocial({
                 {el}
               </div>
             ))}
+          </div>
+          <div className="mt-4 max-w-lg">
+            <SelectorFirmanteEscolar control={controlFirmante} disabled={generating} />
           </div>
           {/* Nombre del Programa: casilla para incluir/excluir de la constancia */}
           {programaTexto && (
@@ -545,14 +549,8 @@ export default function ModalConstanciaServicioSocial({
                 </div>
               </div>
 
-              {/* Textos de la firma */}
               <div className="mt-4 pt-3 border-t border-gray-200 dark:border-gray-700">
-                <p className="text-[10px] font-bold text-[#8e8e93] uppercase tracking-widest mb-2">Datos de la Firma</p>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <TextRow label="Título (Ej. ATENTAMENTE)" value={firmaTitulo} onChange={setFirmaTitulo} />
-                  <TextRow label="Nombre del firmante" value={firmaNombre} onChange={setFirmaNombre} />
-                  <TextRow label="Cargo del firmante" value={firmaCargo} onChange={setFirmaCargo} />
-                </div>
+                <TextRow label="Despedida del documento" value={firmaTitulo} onChange={setFirmaTitulo} />
               </div>
 
               {/* Acciones del editor */}
@@ -577,11 +575,11 @@ export default function ModalConstanciaServicioSocial({
 
         {/* Botones de acción */}
         <div className="flex justify-end gap-3 px-6 py-3 border-b border-gray-200 dark:border-gray-700 bg-[#f8f9ff] dark:bg-[#181e25]">
-          <button onClick={handlePrint}
-            className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-[#45515e] dark:text-gray-300 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 rounded-[8px] transition-colors">
+          <button onClick={handlePrint} disabled={!firmante || generating}
+            className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-[#45515e] dark:text-gray-300 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-60 rounded-[8px] transition-colors">
             <Printer size={15} /> Imprimir
           </button>
-          <button onClick={handleDownload} disabled={generating}
+          <button onClick={handleDownload} disabled={!firmante || generating}
             className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 rounded-[8px] shadow-sm transition-colors active:scale-95">
             <Download size={15} /> {generating ? 'Generando...' : 'Descargar PDF'}
           </button>
@@ -664,8 +662,10 @@ export default function ModalConstanciaServicioSocial({
             {/* Firma */}
             <div style={{ textAlign: 'center', paddingBottom: '60px', paddingTop: '20px', fontSize: `${p.fontSize}px` }}>
               <p style={{ fontWeight: 'bold', marginBottom: '6px' }}>{firmaTitulo}</p>
-              <p style={{ fontWeight: 'bold', marginBottom: '2px' }}>{firmaNombre}</p>
-              <p style={{ fontWeight: 'bold' }}>{firmaCargo}</p>
+              {firmante && <>
+                <p style={{ fontWeight: 'bold', marginBottom: '2px' }}>{firmante.nombre}</p>
+                <p style={{ fontWeight: 'bold' }}>{firmante.cargo}</p>
+              </>}
             </div>
           </div>
         </div>
