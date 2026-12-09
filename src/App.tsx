@@ -3,7 +3,7 @@ import { rutaInicialUsuario,usaInicioFinanciero } from './app/inicioUsuario';
 import InicioArea from './app/InicioArea';
 import HerramientasEscolares from './components/certificacion/HerramientasEscolares';
 import AccesoRuta from './app/AccesoRuta';
-import { ROL_COORDINACION_ACADEMICA } from './app/capacidades';
+import { puedeAccederRuta, ROL_COORDINACION_ACADEMICA } from './app/capacidades';
 import PaginaNoEncontrada from './app/PaginaNoEncontrada';
 import notificar from 'react-hot-toast';
 import LimiteError from './app/LimiteError';
@@ -15,6 +15,7 @@ import { supabase, savePlan } from './lib/supabase';
 import { PaymentPlan, CatalogoItem, Catalogos } from './types';
 
 import { useAppStore } from './store/useAppStore';
+import { esRutaRevisionDocumento, leerRevisionDocumento } from './titulacion/documentos/navegacion';
 const PlanPagos = lazy(() => import('./components/PlanPagos'));
 const FichaAlumno = lazy(() => import('./components/FichaAlumno'));
 const Estadisticas = lazy(() => import('./components/Estadisticas'));
@@ -118,6 +119,8 @@ export default function App() {
   const navigate = useNavigate();
   const location = useLocation();
   const navState = (location.state || {}) as any;
+  const revisionDocumento = location.pathname === '/ficha-alumno' && currentUser?.rol === 'ADMINISTRADOR'
+    ? leerRevisionDocumento(location.search) : null;
   const [selectedAlumnoId, setSelectedAlumnoId] = useState<string | null>(navState.alumnoId || null);
 
   // ── Toast global ─────────────────────────────────────────────────────────
@@ -162,7 +165,10 @@ export default function App() {
           }
           const u = perfil as Usuario;
           setCurrentUser(u);
-      navigate(rutaInicialUsuario(u.rol), { replace: true });
+          const abrirRevision = esRutaRevisionDocumento(location.pathname, location.search)
+            && puedeAccederRuta(u.rol, location.pathname)
+            && (location.pathname !== '/ficha-alumno' || u.rol === 'ADMINISTRADOR');
+          if (!abrirRevision) navigate(rutaInicialUsuario(u.rol), { replace: true });
           // Aplicar tema guardado
           if (u.preferencia_tema) {
             const root = window.document.documentElement;
@@ -297,8 +303,20 @@ export default function App() {
           } />
           <Route path="/ficha-alumno" element={
             <PageWrapper keyStr="ficha_alumno">
-              <FichaAlumno initialAlumnoId={navState.alumnoId || selectedAlumnoId}
-                onBack={() => { setSelectedAlumnoId(null); navigate(navState.fromCoverageReport ? '/cobertura-planes-pago' : '/', navState.fromCoverageReport ? { state: { coverageFilters: navState.coverageFilters } } : undefined); }}
+              <FichaAlumno initialAlumnoId={revisionDocumento?.alumnoId || navState.alumnoId || selectedAlumnoId}
+                initialTab={revisionDocumento?.seccion || (navState.programaTitulacionDocumentoId ? 'titulacion' : undefined)}
+                initialProgramaId={revisionDocumento?.programaId || navState.programaTitulacionDocumentoId}
+                onBack={() => {
+                  setSelectedAlumnoId(null);
+                  if (revisionDocumento || navState.programaTitulacionDocumentoId) {
+                    navigate('/reportes-escolares?vista=documentos-titulacion', { state: {
+                      alumnoDocumentoId: revisionDocumento?.alumnoId || navState.alumnoId,
+                      programaDocumentoId: revisionDocumento?.programaId || navState.programaTitulacionDocumentoId,
+                    } });
+                    return;
+                  }
+                  navigate(navState.fromCoverageReport ? '/cobertura-planes-pago' : '/', navState.fromCoverageReport ? { state: { coverageFilters: navState.coverageFilters } } : undefined);
+                }}
                 onGoToPlan={(id, planId) => { setSelectedAlumnoId(id); navigate('/plan-pagos', { state: { alumnoId: id, initialPlanId: planId, fromFicha: true, fromAlumnos: navState.fromAlumnos } }); }}
                 onBackToAlumnos={navState.fromAlumnos ? () => { setSelectedAlumnoId(null); navigate('/alumnos'); } : undefined}
                 onBackToReporteEgresados={navState.fromReporteEgresados ? () => { setSelectedAlumnoId(null); navigate('/reporte-egresados'); } : undefined}

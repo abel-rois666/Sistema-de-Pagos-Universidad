@@ -1,6 +1,7 @@
 import {validarArchivoTitulacion} from '../titulacion/revision';
 import {supabase} from '../lib/supabase';
 import type {FichaTitulacion,AlumnoPrograma} from '../types';
+import type { AlumnoDocumento } from '../titulacion/documentos/dominio';
 const campos=['modalidad','pago_titulacion','certificado_estudios','ingles','servicio_social_req','fotografias','doc_antecedente','doc_antecedente_nota','doc_acta_nacimiento','doc_acta_nacimiento_nota','doc_curp','doc_curp_nota','doc_titulo_profesional','doc_titulo_profesional_nota','doc_cedula_profesional','doc_cedula_profesional_nota','promedio_alto_rendimiento','fecha_inicio_tramite','fecha_estimada_culminacion','enlace_drive','libro','foja','folio_control','fecha_examen','fecha_exencion'];
 const RESPUESTA_NO_CONFIRMADA = 'No se pudo confirmar el cambio. La captura se conserva. Consulta el expediente antes de volver a guardar.';
 
@@ -45,6 +46,28 @@ export async function consultarTitulacion(alumno:string,signal?:AbortSignal):Pro
  if(error)throw falloRevision(error);if(!data||!Array.isArray(data.fichas)||!Array.isArray(data.programas)||!Array.isArray(data.ocupados))throw new Error('Consulta de titulación incompleta.');return data;
 }
 
+export async function consultarClaveInstitucionDocumento(señal: AbortSignal): Promise<string> {
+ const clave = await supabase.from('configuracion_app').select('valor').eq('id', 'clave_institucion').abortSignal(señal).maybeSingle();
+ if (clave.error) throw new Error('No se pudo consultar la clave de institución.');
+ return clave.data?.valor ?? '';
+}
+
+export async function consultarAlumnosDocumentoPorCurp(curp: string, señal: AbortSignal): Promise<AlumnoDocumento[]> {
+ const { data, error } = await supabase.from('alumnos').select('id, nombres, apellido_paterno, apellido_materno, nombre_completo, curp, matricula')
+  .ilike('curp', curp).limit(2).abortSignal(señal);
+ if (error) throw new Error('No se pudo buscar el alumno por CURP.');
+ return data ?? [];
+}
+
+export async function consultarDatosCotejoDocumento(alumnoId: string, señal: AbortSignal) {
+ const [alumno, claveInstitucion] = await Promise.all([
+  supabase.from('alumnos').select('id, nombres, apellido_paterno, apellido_materno, nombre_completo, curp, matricula')
+   .eq('id', alumnoId).abortSignal(señal).single(),
+  consultarClaveInstitucionDocumento(señal),
+ ]);
+ if (alumno.error || !alumno.data) throw new Error('No se pudieron actualizar los datos del alumno.');
+ return { alumno: alumno.data as AlumnoDocumento, claveInstitucion };
+}
 export async function archivarTitulacion(ficha:FichaTitulacion,motivo:string){
  validarArchivoTitulacion(ficha,motivo);
  const {error,status}=await conLimiteTitulacion(signal => supabase.rpc('titulacion_archivar_v1',{

@@ -2,6 +2,7 @@ import ExcelJS from 'exceljs';
 import { prepararFilaLayout, validarPlantillaLayout } from './layoutTitulosContrato';
 import type { AppConfig, Empleado } from '../types';
 import { ESTADOS_LIST, getStateAbbr } from '../utils/geoUtils';
+export { esModalidadExamen } from './modalidad';
 
 export interface TitulacionAlumnoData {
   alumno: any;
@@ -23,16 +24,6 @@ export interface TitulacionAlumnoData {
     fecha_termino_carrera: string;
     fecha_expedicion: string;
   };
-}
-
-/**
- * Determina si la modalidad requiere Examen Profesional (Tesis / Tesina con defensa y sínodo)
- * o si corresponde a Exención de Examen (Promedio/Alto Rendimiento, CENEVAL, Posgrado, etc.).
- */
-export function esModalidadExamen(modalidad?: string | null): boolean {
-  if (!modalidad) return false;
-  const mod = modalidad.toUpperCase().trim();
-  return mod.includes('TESIS') || mod.includes('TESINA');
 }
 
 /**

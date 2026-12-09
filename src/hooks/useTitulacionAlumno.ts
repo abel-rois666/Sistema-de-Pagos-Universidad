@@ -2,11 +2,14 @@ import {prepararAsociacionTitulacion} from '../titulacion/revision';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {consultarTitulacion,asociarTitulacionAnterior,archivarTitulacion,type ConsultaTitulacion} from '../services/titulacionService';
 import type {FichaTitulacion} from '../types';
-export function useTitulacionAlumno(alumno:string,onUpdate?:()=>void){
+export function useTitulacionAlumno(alumno:string,onUpdate?:()=>void,programaInicialId?:string){
  const [datos,setDatos]=useState<ConsultaTitulacion>({fichas:[],programas:[],ocupados:[]}),[programa,setPrograma]=useState(''),[error,setError]=useState(''),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[revision,setRevision]=useState(0),[cargado,setCargado]=useState('');
  const ocupado=useRef(false),actualizar=useRef(onUpdate);actualizar.current=onUpdate;
  useEffect(()=>{const c=new AbortController();setLoading(true);setError('');
- void consultarTitulacion(alumno,c.signal).then(r=>{if(c.signal.aborted)return;setDatos(r);setCargado(alumno);setPrograma(p=>r.programas.some(x=>x.id===p)?p:r.programas.length===1?r.programas[0].id:'');}).catch(e=>{if(!c.signal.aborted)setError(e.message);}).finally(()=>{if(!c.signal.aborted)setLoading(false);});return()=>c.abort();},[alumno,revision]);
+ void consultarTitulacion(alumno,c.signal).then(r=>{if(c.signal.aborted)return;setDatos(r);setCargado(alumno);setPrograma(p=>{
+  if(r.programas.some(x=>x.id===p))return p;
+  return r.programas.find(x=>x.id===programaInicialId)?.id || (r.programas.length===1?r.programas[0].id:'');
+ });}).catch(e=>{if(!c.signal.aborted)setError(e.message);}).finally(()=>{if(!c.signal.aborted)setLoading(false);});return()=>c.abort();},[alumno,revision,programaInicialId]);
  const recargar=useCallback(()=>setRevision(r=>r+1),[]);
  const asociar=async(id:string,destino:string,motivo:string)=>{
   if(ocupado.current)throw new Error('Espera a que termine la operación actual.');

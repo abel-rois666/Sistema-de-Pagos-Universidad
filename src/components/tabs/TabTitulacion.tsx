@@ -6,8 +6,8 @@ import SelectorBusqueda from '../ui/SelectorBusqueda';
 import {CampoConAyuda} from '../ui/AyudaContextual';
 import RevisarTitulacionAnterior,{etiquetaProgramaTitulacion} from '../titulacion/RevisarTitulacionAnterior';
 import FichaTitulacionPrograma from '../titulacion/FichaTitulacionPrograma';
-export default function TabTitulacion(props:{alumnoId:string;modalidadesCatalogo:string[];onUpdate?:()=>void}){
- const c=useTitulacionAlumno(props.alumnoId,props.onUpdate),[anterior,setAnterior]=useState<string|null>(null),[captura,setCaptura]=useState(false);
+export default function TabTitulacion(props:{alumnoId:string;modalidadesCatalogo:string[];onUpdate?:()=>void;programaInicialId?:string}){
+ const c=useTitulacionAlumno(props.alumnoId,props.onUpdate,props.programaInicialId),[anterior,setAnterior]=useState<string|null>(null),[captura,setCaptura]=useState(false);
  const solicitarSalida=useProteccionCaptura(captura,c.saving),admin=useAppStore(s=>s.currentUser?.rol==='ADMINISTRADOR');
  const p=c.programas.find(p=>p.id===c.programa),plan=p?.planes_estudio,fichaAnterior=c.anteriores.find(f=>f.id===anterior);
  if(c.error)return <div role="alert" className="p-4"><p>No se pudo consultar titulación: {c.error}</p><button onClick={c.recargar}>Reintentar consulta</button></div>;

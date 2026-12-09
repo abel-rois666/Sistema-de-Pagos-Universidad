@@ -1,5 +1,5 @@
 import { useSearchParams } from 'react-router-dom';
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import '../../app/paletaDashboard.css';
 import './dashboardReportes.css';
 import { 
@@ -11,12 +11,14 @@ import { ReporteEgresados } from './ReporteEgresados';
 import { WizardBoletas } from './WizardBoletas';
 import {Navigate} from 'react-router-dom';
 
-type ReportView = 'dashboard' | 'general' | 'egresados' | 'boletas' | 'asociar-certificaciones';
+const DocumentosTitulacion = lazy(() => import('./documentosTitulacion/DocumentosTitulacion'));
+const DocumentosAcademicos = lazy(() => import('./documentosAcademicos/DocumentosAcademicos'));
+type ReportView = 'dashboard' | 'general' | 'egresados' | 'boletas' | 'documentos-academicos' | 'documentos-titulacion' | 'asociar-certificaciones';
 
 export const ReportesControlEscolar: React.FC = () => {
   const [parametros, setParametros] = useSearchParams();
   const vista = parametros.get('vista');
-  const currentView: ReportView = ['general', 'egresados', 'boletas','asociar-certificaciones'].includes(vista || '') ? vista as ReportView : 'dashboard';
+  const currentView: ReportView = ['general', 'egresados', 'boletas', 'documentos-academicos', 'documentos-titulacion', 'asociar-certificaciones'].includes(vista || '') ? vista as ReportView : 'dashboard';
   const setCurrentView = (vista: ReportView) => setParametros(vista === 'dashboard' ? {} : { vista });
   if(currentView==='asociar-certificaciones')return <Navigate to="/herramientas-escolares/certificaciones" replace/>;
 
@@ -30,6 +32,16 @@ export const ReportesControlEscolar: React.FC = () => {
 
   if (currentView === 'boletas') {
     return <WizardBoletas onBack={() => setCurrentView('dashboard')} />;
+  }
+  if (currentView === 'documentos-academicos') {
+    return <Suspense fallback={<p className="p-6" role="status">Abriendo documentos académicos…</p>}>
+      <DocumentosAcademicos onVolver={() => setCurrentView('dashboard')} />
+    </Suspense>;
+  }
+  if (currentView === 'documentos-titulacion') {
+    return <Suspense fallback={<p className="p-6" role="status">Abriendo documentos de titulación…</p>}>
+      <DocumentosTitulacion onVolver={() => setCurrentView('dashboard')} />
+    </Suspense>;
   }
 
   return (
@@ -85,6 +97,22 @@ export const ReportesControlEscolar: React.FC = () => {
           <p className="text-gray-500 dark:text-gray-400 text-sm">
             Genera e imprime boletas de calificaciones en bloque por ciclo escolar, con opción a incluir sello, firma y acuse de recibido.
           </p>
+        </button>
+        <button type="button" onClick={() => setCurrentView('documentos-academicos')}
+          className="reportes-tarjeta flex flex-col text-left p-6 rounded-2xl group">
+          <div className="reportes-icono p-4 rounded-xl mb-4 self-start">
+            <FileText className="text-blue-600 dark:text-blue-400" size={32} aria-hidden="true" />
+          </div>
+          <h3 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-2">Documentos académicos</h3>
+          <p className="ui-texto-secundario text-sm">Genera constancias de estudios e historiales académicos para alumnos o DGP.</p>
+        </button>
+        <button type="button" onClick={() => setCurrentView('documentos-titulacion')}
+          className="reportes-tarjeta flex flex-col text-left p-6 rounded-2xl group">
+          <div className="reportes-icono p-4 rounded-xl mb-4 self-start">
+            <GraduationCap className="text-blue-600 dark:text-blue-400" size={32} aria-hidden="true" />
+          </div>
+          <h3 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-2">Documentos de titulación</h3>
+          <p className="ui-texto-secundario text-sm">Prepara la representación gráfica del título o diploma y el acta de examen o exención.</p>
         </button>
       </div>
     </div>
