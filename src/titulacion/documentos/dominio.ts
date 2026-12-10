@@ -19,6 +19,10 @@ export interface DatosActaImpresion {
   cargoAutoridad: string;
 }
 
+export const FUNDAMENTOS_ACTA = [
+  'Artículo 196', 'Artículo 223', 'Artículo 233 (RA)', 'Artículo 235 (ARA)', 'Artículo 237',
+] as const;
+
 export interface ObservacionDocumento {
   campo: string;
   expediente: string;
@@ -59,8 +63,21 @@ export function datosRegistroActa(ficha: FichaTitulacion) {
   };
 }
 
-export function iniciarDatosActa(config: Pick<AppConfig, 'directorNombre' | 'directorCargo'>): DatosActaImpresion {
-  return { lugar: '', hora: '', fundamento: '', tema: '', resultado: '', presidente: '', secretario: '', vocal: '',
+export function fundamentoPredeterminadoActa(modalidad?: string | null, nivel?: string) {
+  switch (normalizar(modalidad).replace(/^POR /, '')) {
+    case 'TESIS': return 'Artículo 196';
+    case 'ESTUDIOS DE POSGRADO':
+    case 'ESTUDIOS DE POSGRADOS': return 'Artículo 223';
+    case 'RENDIMIENTO ACADEMICO': return 'Artículo 233 (RA)';
+    case 'ALTO RENDIMIENTO ACADEMICO': return 'Artículo 235 (ARA)';
+    case 'TESINA': return normalizar(nivel) === 'ESPECIALIDAD' ? 'Artículo 237' : '';
+    default: return '';
+  }
+}
+
+export function iniciarDatosActa(config: Pick<AppConfig, 'directorNombre' | 'directorCargo'>, modalidad?: string | null, nivel?: string): DatosActaImpresion {
+  return { lugar: 'Ciudad de México', hora: '', fundamento: fundamentoPredeterminadoActa(modalidad, nivel),
+    tema: '', resultado: '', presidente: '', secretario: '', vocal: '',
     autoridad: config.directorNombre || '', cargoAutoridad: config.directorCargo || '' };
 }
 

@@ -2,10 +2,11 @@ import { lazy, useCallback, useEffect, useMemo, useRef, useState, type RefCallba
 import { ArrowLeft, Download, ExternalLink, Eye, Files, FileText, GraduationCap, Monitor, Printer, Upload, UserRound } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { useProteccionCaptura } from '../../../app/ProteccionCaptura';
+import { consultarRectoriaActa, type FirmanteEscolar } from '../../../services/firmantesEscolaresService';
 import { consultarDatosCotejoDocumento, consultarTitulacion, type ConsultaTitulacion } from '../../../services/titulacionService';
 import { useAppStore } from '../../../store/useAppStore';
 import { datosProgramaDocumento, datosRegistroActa, iniciarDatosActa, revisarDocumentoTitulacion,
-  type TipoDocumentoTitulacion, type VersionDocumentoTitulacion } from '../../../titulacion/documentos/dominio';
+  type DatosActaImpresion, type TipoDocumentoTitulacion, type VersionDocumentoTitulacion } from '../../../titulacion/documentos/dominio';
 import { ENCUADRE_INICIAL, MARCO_ACTA, MARCO_TITULO, recortarFoto, cargarFotoDocumento, type FotoCargada } from '../../../titulacion/documentos/fotografia';
 import { rutaRevisionDocumento } from '../../../titulacion/documentos/navegacion';
 import { abrirXmlTitulo, urlConsultaTituloSiged, type XmlTituloCargado } from '../../../titulacion/documentos/xmlTitulo';
@@ -16,7 +17,7 @@ import FotoDocumento from './FotoDocumento';
 import PendientesDocumento from './PendientesDocumento';
 import './documentosTitulacion.css';
 
-interface VistaPrevia { url: string; archivo: string; borrador: boolean }
+interface VistaPrevia { url: string; archivo: string; borrador: boolean; datosActa: string | null }
 const mensajeError = (error: unknown) => error instanceof Error ? error.message : 'No se pudo completar la operación.';
 const ENCUADRES_INICIALES = { titulo: ENCUADRE_INICIAL, acta: ENCUADRE_INICIAL };
 const GeneracionLoteTitulos = lazy(() => import('./GeneracionLoteTitulos'));
@@ -96,7 +97,9 @@ function DocumentoIndividual({ retorno, onModalidades, focoTitulo }: {
   const [xml, setXml] = useState<XmlTituloCargado | null>(null);
   const [foto, setFoto] = useState<FotoCargada | null>(null);
   const [encuadres, setEncuadres] = useState(ENCUADRES_INICIALES);
-  const [acta, setActa] = useState(() => iniciarDatosActa(config));
+  const [capturaActa, setCapturaActa] = useState<Partial<DatosActaImpresion>>({});
+  const [personalRectoria, setPersonalRectoria] = useState<FirmanteEscolar[] | null>(null);
+  const [errorRectoria, setErrorRectoria] = useState('');
   const [errorXml, setErrorXml] = useState('');
   const [errorFoto, setErrorFoto] = useState('');
   const [errorPdf, setErrorPdf] = useState('');
@@ -107,8 +110,6 @@ function DocumentoIndividual({ retorno, onModalidades, focoTitulo }: {
   const [confirmado, setConfirmado] = useState(false);
   const encuadre = encuadres[tipo];
   const bloqueado = abriendoXml || abriendoFoto || generando;
-  const cambioLocal = Boolean(xml || foto || JSON.stringify(acta) !== JSON.stringify(iniciarDatosActa(config)));
-  const solicitarSalida = useProteccionCaptura(cambioLocal, bloqueado);
   const activo = useRef(false);
   const enlacePrevia = useRef<HTMLAnchorElement>(null);
   const alumno = fuentesRevisadas?.alumno ?? alumnos.find(a => a.id === alumnoId);
@@ -119,10 +120,19 @@ function DocumentoIndividual({ retorno, onModalidades, focoTitulo }: {
   const ficha = fichas.length === 1 ? fichas[0] : undefined;
   const datosPrograma = programa && datosProgramaDocumento(programa);
   const registro = ficha && datosRegistroActa(ficha);
+  const autoridadRectoria = personalRectoria?.length === 1 ? personalRectoria[0] : undefined;
+  const actaInicial = iniciarDatosActa({ directorNombre: autoridadRectoria?.nombre || '', directorCargo: autoridadRectoria?.cargo || '' },
+    ficha?.modalidad, datosPrograma?.nivel);
+  const acta = { ...actaInicial, ...capturaActa };
+  const datosActa = JSON.stringify(acta);
+  const cambioLocal = Boolean(xml || foto || datosActa !== JSON.stringify(actaInicial));
+  const solicitarSalida = useProteccionCaptura(cambioLocal, bloqueado);
+  const cargarRectoria = tipo === 'acta' && Boolean(ficha);
   const observaciones = alumno && programa && ficha
     ? revisarDocumentoTitulacion(tipo, version, alumno, programa, ficha, xml?.datos || null, Boolean(foto), acta, { claveInstitucion }) : [];
   const completo = !observaciones.some(o => !o.aviso);
-  const vistaVigente = vista && vista.borrador === !completo && !errorConsulta ? vista : null;
+  const datosActaPdf = tipo === 'acta' ? datosActa : null;
+  const vistaVigente = vista && vista.borrador === !completo && vista.datosActa === datosActaPdf && !errorConsulta ? vista : null;
   const vistaFinal = vistaVigente && !vistaVigente.borrador ? vistaVigente : null;
   const consultaSiged = xml ? urlConsultaTituloSiged(xml.datos.folioDigital) : null;
   const etiquetaDescarga = version === 'digital' ? 'Descargar PDF digital' : 'Descargar PDF para impresión';
@@ -131,6 +141,16 @@ function DocumentoIndividual({ retorno, onModalidades, focoTitulo }: {
     activo.current = true;
     return () => { activo.current = false; };
   }, []);
+  useEffect(() => {
+    if (!cargarRectoria || personalRectoria || errorRectoria) return;
+    const cancelacion = new AbortController();
+    void consultarRectoriaActa(cancelacion.signal).then(personal => {
+      if (!cancelacion.signal.aborted) setPersonalRectoria(personal);
+    }).catch(error => {
+      if (!cancelacion.signal.aborted) setErrorRectoria(mensajeError(error));
+    });
+    return () => cancelacion.abort();
+  }, [cargarRectoria, personalRectoria, errorRectoria]);
   useEffect(() => {
     if (!alumnoId) return;
     const cancelacion = new AbortController();
@@ -164,7 +184,7 @@ function DocumentoIndividual({ retorno, onModalidades, focoTitulo }: {
   const limpiarVista = () => { setVista(null); setConfirmado(false); setErrorPdf(''); };
   const limpiarCaptura = () => {
     limpiarVista(); setXml(null); setFoto(null); setEncuadres(ENCUADRES_INICIALES);
-    setActa(iniciarDatosActa(config)); setErrorXml(''); setErrorFoto('');
+    setCapturaActa({}); setErrorXml(''); setErrorFoto('');
   };
   const elegirAlumno = (id: string) => {
     if (id === alumnoId) return;
@@ -209,7 +229,8 @@ function DocumentoIndividual({ retorno, onModalidades, focoTitulo }: {
       const pdf = crearPdfDocumento({ tipo, version, alumno, programa, ficha, xml, acta, foto: imagen, borrador: !completo }, recursos);
       const folio = (registro?.folio || 'revision').replace(/[^a-z0-9-]/gi, '-');
       const etiqueta = tipo === 'acta' ? registro?.esExamen ? 'Acta-examen' : 'Acta-exencion' : datosPrograma?.nivel === 'ESPECIALIDAD' ? 'Diploma' : 'Titulo';
-      setVista({ url: URL.createObjectURL(pdf.output('blob')), archivo: etiqueta + '-' + folio + '-' + version + '.pdf', borrador: !completo });
+      setVista({ url: URL.createObjectURL(pdf.output('blob')), archivo: etiqueta + '-' + folio + '-' + version + '.pdf',
+        borrador: !completo, datosActa: datosActaPdf });
     } catch (error) {
       if (activo.current) setErrorPdf(mensajeError(error));
     } finally { if (activo.current) setGenerando(false); }
@@ -316,7 +337,8 @@ function DocumentoIndividual({ retorno, onModalidades, focoTitulo }: {
               <ExternalLink size={15} aria-hidden="true" /> Consultar el folio en SIGED
             </a>
           </div>}
-        </section> : <DatosActaDocumento acta={acta} esExamen={registro.esExamen} onChange={d => { setActa(d); limpiarVista(); }} />}
+        </section> : <DatosActaDocumento key={ficha.id} acta={acta} esExamen={registro.esExamen} personalRectoria={personalRectoria} errorRectoria={errorRectoria}
+          reintentarRectoria={() => setErrorRectoria('')} onChange={datos => { setCapturaActa(anterior => ({ ...anterior, ...datos })); limpiarVista(); }} />}
         {version === 'digital' && <FotoDocumento foto={foto} marco={tipo === 'titulo' ? MARCO_TITULO : MARCO_ACTA} encuadre={encuadre} onFoto={a => void cargarFoto(a)}
           onQuitar={() => { setFoto(null); setErrorFoto(''); limpiarVista(); }}
           onEncuadre={d => { setEncuadres(previo => ({ ...previo, [tipo]: d })); limpiarVista(); }} cargando={abriendoFoto} error={errorFoto} />}
