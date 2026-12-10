@@ -20,6 +20,7 @@ const TINTA = '#171717';
 const VACIO = 'Pendiente';
 const MEDIDA_PUNTO = 25.4 / 72;
 const OPT_FECHA: Intl.DateTimeFormatOptions = { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' };
+const MES_ACTA = new Intl.DateTimeFormat('es-MX', { timeZone: 'UTC', month: 'long' });
 
 export interface EntradaPdf {
   tipo: TipoDocumentoTitulacion;
@@ -40,6 +41,12 @@ type RecursosDocumento = { imagenes: ImagenesInstitucionales; fuentes: FuentesTi
 function fechaEnTexto(fecha?: string | null): string {
   return fecha && esFechaDocumento(fecha.slice(0, 10))
     ? new Intl.DateTimeFormat('es-MX', OPT_FECHA).format(new Date(fecha.slice(0, 10) + 'T00:00:00Z')) : VACIO;
+}
+
+function fechaActoLicenciatura(fecha: string): string {
+  if (!esFechaDocumento(fecha)) return VACIO;
+  const dia = new Date(fecha + 'T00:00:00Z');
+  return `${dia.getUTCDate()} del mes de ${MES_ACTA.format(dia).toUpperCase()} de ${dia.getUTCFullYear()}`;
 }
 
 function cerrarOracion(texto: string): string {
@@ -167,7 +174,9 @@ function marcoFoto(pdf: jsPDF, version: VersionDocumentoTitulacion, imagen: stri
 function firmaActa(pdf: jsPDF, nombre: string, cargo: string, x: number, y: number, ancho: number, vistoBueno = false) {
   const centro = x + ancho / 2;
   if (vistoBueno) bloque(pdf, 'Vo. Bo.', centro, y, ancho, 5, { alinear: 'center', modo: 'bold', tamaño: 10 });
-  bloque(pdf, (cargo || VACIO).toUpperCase(), centro, y + (vistoBueno ? 5 : 0), ancho, 8,
+  const cargoImpreso = vistoBueno && /^rectora?$/i.test(cargo)
+    ? cargo.charAt(0).toUpperCase() + cargo.slice(1).toLowerCase() : (cargo || VACIO).toUpperCase();
+  bloque(pdf, cargoImpreso, centro, y + (vistoBueno ? 5 : 0), ancho, 8,
     { alinear: 'center', modo: 'bold', tamaño: 9 });
   pdf.setDrawColor(TINTA).setLineWidth(.22).line(x, y + 21, x + ancho, y + 21);
   bloque(pdf, (nombre || VACIO).toUpperCase(), centro, y + 22.2, ancho, 11,
@@ -265,14 +274,14 @@ function parrafosActa(e: EntradaPdf): ParrafoActa[] {
   const programa = datosProgramaDocumento(e.programa), r = datosRegistroActa(e.ficha), a = e.acta;
   const nombre = nombreAlumnoDocumento(e.alumno).toUpperCase();
   const tipo = programa.nivel === 'ESPECIALIDAD' ? 'diploma' : 'título';
-  const inicio = 'En ' + (a.lugar.trim() || VACIO).toUpperCase() + ', a las ' + (a.hora || VACIO) + ' horas del día ' + fechaEnTexto(r.fecha);
+  const inicio = 'En ' + (a.lugar.trim() || VACIO) + ', a las ' + (a.hora || VACIO) + ' horas del día ';
   const acuerdo = 'Con reconocimiento de validez oficial de la S.E.P., según Acuerdo No. ' + (programa.rvoe || VACIO) +
     ', de fecha ' + fechaEnTexto(programa.fechaRvoe) + ',';
   const fundamento = (a.fundamento.trim() || VACIO).replace(/[.]$/, '');
   const materia = (programa.nombre || VACIO).toUpperCase();
   const modalidad = (e.ficha.modalidad || VACIO).toUpperCase();
   if (r.esExamen) return [
-    { texto: inicio + ', se reunieron los miembros del jurado integrado por:' },
+    { texto: inicio + fechaEnTexto(r.fecha) + ', se reunieron los miembros del jurado integrado por:' },
     ...[a.presidente, a.vocal, a.secretario].map(persona => ({ texto: (persona.trim() || VACIO).toUpperCase(), alinear: 'center' as const, subrayar: true })),
     { texto: 'Bajo la presidencia del primero y con carácter de secretario el último, se procedió a efectuar la evaluación de ' + modalidad + ' para obtener el ' + tipo + ' de:' },
     { texto: materia, alinear: 'center', subrayar: true },
@@ -283,8 +292,17 @@ function parrafosActa(e: EntradaPdf): ParrafoActa[] {
     { texto: cerrarOracion('Los miembros del jurado examinaron a la persona sustentante y, después de deliberar, resolvieron declararla ' + (a.resultado.trim() || VACIO)), espacio: 2 },
     { texto: 'La presidencia del jurado dio a conocer el resultado y procedió a tomar la protesta de ley.' },
   ];
+  if (programa.nivel === 'LICENCIATURA') return [
+    { texto: `${inicio}${fechaActoLicenciatura(r.fecha)}, de conformidad con el ${fundamento.toUpperCase()} establecido en el reglamento institucional vigente, se procede a expedir la presente acta para obtener el título de:`, espacio: 3 },
+    { texto: materia, alinear: 'center', subrayar: true, espacio: 2 },
+    { texto: `Con Reconocimiento de Validez Oficial de la S.E.P., según acuerdo No. ${programa.rvoe || VACIO} de fecha ${fechaEnTexto(programa.fechaRvoe)},` },
+    { texto: 'a favor de:', alinear: 'center' },
+    { texto: nombre, alinear: 'center', subrayar: true, espacio: 3 },
+    { texto: `Quien demostró cumplir con los estudios correspondientes y aprobó conforme a ${modalidad}.`, espacio: 4 },
+    { texto: 'En virtud de lo anterior se procedió a tomar la protesta de ley.' },
+  ];
   return [
-    { texto: inicio + ', de conformidad con ' + fundamento + ', se expide la presente acta para obtener el ' + tipo + ' de:', espacio: 3 },
+    { texto: inicio + fechaEnTexto(r.fecha) + ', de conformidad con ' + fundamento + ', se expide la presente acta para obtener el ' + tipo + ' de:', espacio: 3 },
     { texto: materia, alinear: 'center', subrayar: true },
     { texto: acuerdo + ' a favor de:' },
     { texto: nombre, alinear: 'center', subrayar: true },

@@ -1,7 +1,7 @@
 import * as assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { AlumnoPrograma, FichaTitulacion } from '../src/types';
-import { datosRegistroActa, iniciarDatosActa, INSTITUCION_TITULACION, revisarDocumentoTitulacion,
+import { datosRegistroActa, fundamentoPredeterminadoActa, iniciarDatosActa, INSTITUCION_TITULACION, revisarDocumentoTitulacion,
   type AlumnoDocumento } from '../src/titulacion/documentos/dominio';
 import { encuadrarFoto, ENCUADRE_INICIAL, MARCO_ACTA, MARCO_TITULO } from '../src/titulacion/documentos/fotografia';
 import { esRutaRevisionDocumento, leerRevisionDocumento, rutaRevisionCatalogo, rutaRevisionDocumento } from '../src/titulacion/documentos/navegacion';
@@ -95,6 +95,22 @@ test('el acta se basa en fecha del expediente y exige jurado solo en examen', ()
     assert.deepEqual(revisarDocumentoTitulacion('acta', 'impresion', alumno, programa, tipoActa, null, false, sinVistoBueno, config).map(o => o.campo),
       ['Persona que da el visto bueno', 'Cargo de quien da el visto bueno']);
   }
+});
+
+test('los valores iniciales del acta respetan la modalidad y el nivel educativo', () => {
+  assert.equal(fundamentoPredeterminadoActa('Rendimiento Académico', 'LICENCIATURA'), 'Artículo 233 (RA)');
+  assert.equal(fundamentoPredeterminadoActa(' ALTO RENDIMIENTO ACADÉMICO ', 'ESPECIALIDAD'), 'Artículo 235 (ARA)');
+  assert.equal(fundamentoPredeterminadoActa('Por estudios de posgrados', 'LICENCIATURA'), 'Artículo 223');
+  assert.equal(fundamentoPredeterminadoActa('Tesis', 'LICENCIATURA'), 'Artículo 196');
+  assert.equal(fundamentoPredeterminadoActa('Tesina', 'Especialidad'), 'Artículo 237');
+  assert.equal(fundamentoPredeterminadoActa('Tesina', 'LICENCIATURA'), '');
+  assert.equal(fundamentoPredeterminadoActa('Experiencia laboral', 'LICENCIATURA'), '');
+  const inicial = iniciarDatosActa({ directorNombre: 'Persona Ficticia', directorCargo: 'Rectora' }, ficha.modalidad, 'LICENCIATURA');
+  assert.equal(inicial.lugar, 'Ciudad de México');
+  assert.equal(inicial.hora, '');
+  assert.equal(inicial.autoridad, 'Persona Ficticia');
+  assert.equal(inicial.cargoAutoridad, 'Rectora');
+  assert.equal(inicial.fundamento, 'Artículo 235 (ARA)');
 });
 
 test('el borrador identifica el origen de cada pendiente y muestra los valores para cotejarlos', () => {
