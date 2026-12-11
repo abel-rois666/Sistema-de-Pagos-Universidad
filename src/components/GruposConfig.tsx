@@ -8,13 +8,21 @@ import { Grupo } from '../types';
 import ModalDetallesGrupo from './modals/ModalDetallesGrupo';
 import ModalCrearGrupo from './modals/ModalCrearGrupo';
 import ModalConfirmacion, { ModalConfirmacionProps } from './ui/ModalConfirmacion';
-import { Plus, X, Trash2, ChevronUp, ChevronDown, Search } from 'lucide-react';
+import { Plus, Trash2, ChevronUp, ChevronDown, Search } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAppStore } from '../store/useAppStore';
 import { useCicloModulo } from '../hooks/useCicloModulo';
 import { formatCicloEscolar } from '../utils/formatUtils';
 import ResumenInscripcionesCiclo from './inscripciones/ResumenInscripcionesCiclo';
 import PanelReportesGrupo from './reportesAcademicos/PanelReportesGrupo';
+import MenuDirectorio from './personal/MenuDirectorio';
+import './gruposConfig.css';
+
+const COLUMNAS_GRUPOS = [
+  { key: 'codigo', label: 'Código' }, { key: 'licenciatura', label: 'Licenciatura / Plan' },
+  { key: 'ciclo', label: 'Ciclo' }, { key: 'grado_turno', label: 'Grado / Turno' },
+  { key: 'alumnos', label: 'Alumnos' }, { key: 'estatus', label: 'Estatus' },
+];
 
 export default function GruposConfig() {
   const [grupos, setGrupos] = useState<Grupo[]>([]);
@@ -29,6 +37,8 @@ export default function GruposConfig() {
   const [searchTerm, setSearchTerm] = useState('');
   const [licenciaturaFilter, setLicenciaturaFilter] = useState('');
   const [turnoFilter, setTurnoFilter] = useState('');
+  const [pagina, setPagina] = useState(1);
+  const [filasPorPagina, setFilasPorPagina] = useState(10);
   const [confirmModal, setConfirmModal] = useState<ModalConfirmacionProps>({ isOpen: false, title: '', message: '', onCancel: () => setConfirmModal(prev => ({ ...prev, isOpen: false })) });
   const { activeCicloId, ciclos, currentUser } = useAppStore();
   const puedeVerReportesGrupo = ['ADMINISTRADOR', 'COORDINADOR ACADEMICO', 'COORDINADOR CONTROL ESCOLAR'].includes(
@@ -38,6 +48,7 @@ export default function GruposConfig() {
   const consultaGrupos = useRef(0);
 
   useEffect(() => {
+    setPagina(1);
     setSelectedIds([]);
     setGrupoReportesSeleccionado(null);
     void fetchGrupos();
@@ -109,7 +120,7 @@ export default function GruposConfig() {
   };
 
   const handleSelectAll = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setSelectedIds(prev => cambiarSeleccionVisible(prev, sortedGrupos.map(fila => fila.id), e.target.checked));
+    setSelectedIds(prev => cambiarSeleccionVisible(prev, idsVisibles, e.target.checked));
   };
 
   const handleSelectOne = (id: string) => {
@@ -164,6 +175,7 @@ export default function GruposConfig() {
       direction = 'desc';
     }
     setSortConfig({ key, direction });
+    setPagina(1);
   };
 
   const filteredGrupos = useMemo(() => {
@@ -227,6 +239,15 @@ export default function GruposConfig() {
     return sortable;
   }, [filteredGrupos, sortConfig]);
 
+  const paginas = Math.max(1, Math.ceil(sortedGrupos.length / filasPorPagina));
+  const paginaActual = Math.min(pagina, paginas);
+  const desde = (paginaActual - 1) * filasPorPagina;
+  const gruposVisibles = sortedGrupos.slice(desde, desde + filasPorPagina);
+  const idsVisibles = gruposVisibles.map(fila => fila.id);
+  useEffect(() => {
+    if (!loading && !errorConsulta && pagina !== paginaActual) setPagina(paginaActual);
+  }, [loading, errorConsulta, pagina, paginaActual]);
+
   const SortIcon = ({ columnKey }: { columnKey: string }) => {
     if (sortConfig?.key !== columnKey) {
       return <ChevronDown size={14} className="text-gray-400 opacity-0 group-hover:opacity-100 transition-opacity" />;
@@ -234,17 +255,6 @@ export default function GruposConfig() {
     return sortConfig.direction === 'asc' ? <ChevronUp size={14} className="text-[#1456f0]" /> : <ChevronDown size={14} className="text-[#1456f0]" />;
   };
 
-  const ThSortable = ({ label, columnKey, className = "" }: { label: string, columnKey: string, className?: string }) => (
-    <th 
-      className={`px-6 py-4 cursor-pointer hover:bg-gray-100 dark:hover:bg-[#2a3038] transition-colors group select-none ${className}`}
-      onClick={() => handleSort(columnKey)}
-    >
-      <div className="flex items-center gap-2">
-        {label}
-        <SortIcon columnKey={columnKey} />
-      </div>
-    </th>
-  );
 
   return (
     <div className="flex-1 overflow-auto bg-gray-50/50 dark:bg-[#181e25] flex flex-col p-4 sm:p-6 lg:p-8">
@@ -291,7 +301,7 @@ export default function GruposConfig() {
                   type="text"
                   placeholder="Buscar por código, plan o licenciatura..."
                   value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
+                  onChange={(e) => { setSearchTerm(e.target.value); setPagina(1); }}
                   className="ui-placeholder w-full rounded-lg border border-gray-200 bg-white py-2 pl-10 pr-4 text-sm text-[#222222] transition-shadow focus:outline-none focus:ring-2 focus:ring-[#1456f0] dark:border-gray-700 dark:bg-[#1c2228] dark:text-gray-200"
                 />
               </div>
@@ -301,7 +311,7 @@ export default function GruposConfig() {
               <select
                 aria-label="Licenciatura"
                 value={licenciaturaFilter}
-                onChange={(e) => setLicenciaturaFilter(e.target.value)}
+                onChange={(e) => { setLicenciaturaFilter(e.target.value); setPagina(1); }}
                 className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-[#222222] focus:outline-none focus:ring-2 focus:ring-[#1456f0] dark:border-gray-700 dark:bg-[#1c2228] dark:text-gray-200 sm:w-48"
               >
                 <option value="">Todas las licenciaturas</option>
@@ -313,7 +323,7 @@ export default function GruposConfig() {
               <select
                 aria-label="Turno"
                 value={turnoFilter}
-                onChange={(e) => setTurnoFilter(e.target.value)}
+                onChange={(e) => { setTurnoFilter(e.target.value); setPagina(1); }}
                 className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-[#222222] focus:outline-none focus:ring-2 focus:ring-[#1456f0] dark:border-gray-700 dark:bg-[#1c2228] dark:text-gray-200 sm:w-40"
               >
                 <option value="">Todos los turnos</option>
@@ -334,74 +344,107 @@ export default function GruposConfig() {
         )}
 
         {/* Tabla */}
-        <div className="bg-white dark:bg-[#1c2228] border border-gray-200 dark:border-[rgba(255,255,255,0.08)] rounded-[20px] shadow-sm overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm whitespace-nowrap">
-              <thead className="bg-gray-50/80 dark:bg-[#222830] text-[#45515e] dark:text-gray-300 font-semibold border-b border-gray-200 dark:border-[rgba(255,255,255,0.08)]">
-                <tr>
-                  <th className="px-4 py-4 w-10">
+        <section className="grupos-listado" aria-label="Grupos del ciclo" aria-busy={loading}>
+          {selectedIds.length > 0 && !loading && !errorConsulta && (
+            <div className="grupos-seleccion">
+              <span role="status"><strong>{selectedIds.length}</strong> {selectedIds.length === 1 ? 'grupo seleccionado' : 'grupos seleccionados'} · {selectedIds.filter(id => !idsVisibles.includes(id)).length} fuera de esta página</span>
+              <button type="button" onClick={() => setSelectedIds([])} className="grupos-accion">Limpiar selección</button>
+              <select aria-label="Cambiar estatus de los grupos seleccionados" className="ui-campo" value="" onChange={(e) => {
+                const estatus = e.currentTarget.value;
+                if (estatus === 'activo' || estatus === 'inactivo') void handleBulkEstatus(estatus);
+              }}>
+                <option value="" disabled>Cambiar estatus</option><option value="activo">Activar</option><option value="inactivo">Inactivar</option>
+              </select>
+              <button type="button" className="grupos-accion grupos-accion-peligro" onClick={handleBulkDelete}><Trash2 size={15} aria-hidden="true" /> Eliminar selección</button>
+            </div>
+          )}
+          {!loading && !errorConsulta && gruposVisibles.length > 0 && (
+            <div className="grupos-controles-compactos">
+              <label><SeleccionVisible seleccion={selectedIds} visibles={idsVisibles} onChange={handleSelectAll} etiqueta="Seleccionar grupos de esta página" /> Seleccionar página</label>
+              <div className="ui-paginacion-grupo">
+                <label>Ordenar por <select className="ui-campo" value={sortConfig?.key ?? ''} onChange={(e) => {
+                  const key = e.currentTarget.value;
+                  setSortConfig(key ? { key, direction: 'asc' } : null); setPagina(1);
+                }}><option value="">Más recientes</option>{COLUMNAS_GRUPOS.map(({key, label}) => <option key={key} value={key}>{label}</option>)}</select></label>
+                {sortConfig && <button type="button" className="ui-boton ui-boton-secundario" onClick={() => handleSort(sortConfig.key)}>
+                  {sortConfig.direction === 'asc' ? 'Ascendente ↑' : 'Descendente ↓'}
+                </button>}
+              </div>
+            </div>
+          )}
+            <table className="grupos-tabla" role="table" aria-label="Grupos del ciclo">
+              <colgroup><col className="grupos-col-seleccion"/><col className="grupos-col-codigo"/><col className="grupos-col-plan"/><col className="grupos-col-ciclo"/><col className="grupos-col-grado"/><col className="grupos-col-alumnos"/><col className="grupos-col-estatus"/><col className="grupos-col-acciones"/></colgroup>
+              <thead className="ui-tabla-encabezado" role="rowgroup">
+                <tr role="row">
+                  <th scope="col" className="grupos-celda-seleccion">
                     <SeleccionVisible
                       seleccion={selectedIds}
-                      visibles={sortedGrupos.map(fila => fila.id)}
+                      visibles={loading || errorConsulta ? [] : idsVisibles}
                       onChange={handleSelectAll}
+                      etiqueta="Seleccionar grupos de esta página"
                       className="w-4 h-4 text-[#1456f0] border-gray-300 rounded focus:ring-[#1456f0] focus:ring-2 bg-gray-50 dark:bg-[#181e25] dark:border-gray-600 cursor-pointer"
                     />
                   </th>
-                  <ThSortable label="Código" columnKey="codigo" />
-                  <ThSortable label="Licenciatura / Plan" columnKey="licenciatura" />
-                  <ThSortable label="Ciclo" columnKey="ciclo" />
-                  <ThSortable label="Grado / Turno" columnKey="grado_turno" />
-                  <ThSortable label="Alumnos" columnKey="alumnos" />
-                  <ThSortable label="Estatus" columnKey="estatus" />
-                  <th className="px-6 py-4 text-right">Acciones</th>
+                  {COLUMNAS_GRUPOS.map(({ key, label }) => <th key={key} scope="col"
+                    aria-sort={sortConfig?.key === key ? sortConfig.direction === 'asc' ? 'ascending' : 'descending' : undefined}>
+                    <button type="button" className="ui-tabla-orden group" onClick={() => handleSort(key)}>
+                      {label}<SortIcon columnKey={key} />
+                    </button>
+                  </th>)}
+                  <th scope="col" className="grupos-celda-acciones">Acciones</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100 dark:divide-[rgba(255,255,255,0.04)]">
+              <tbody role="rowgroup">
                 {loading ? (
                   <tr>
                     <td colSpan={8} className="px-6 py-8 text-center text-gray-500 dark:text-gray-400">
                       Cargando grupos...
                     </td>
                   </tr>
-                ) : errorConsulta ? <tr><td colSpan={8} className="p-4"><EstadoError mensaje={errorConsulta} onReintentar={() => void fetchGrupos()} /></td></tr> : grupos.length === 0 ? (
+                ) : errorConsulta ? <tr><td colSpan={8} className="grupos-celda-mensaje"><EstadoError mensaje={errorConsulta} onReintentar={() => void fetchGrupos()} /></td></tr> : gruposVisibles.length === 0 ? (
                   <tr>
                     <td colSpan={8} className="px-6 py-8 text-center text-gray-500 dark:text-gray-400">
-                      No hay grupos registrados.
+                      {grupos.length ? 'No hay grupos que coincidan con los filtros.' : 'No hay grupos registrados en este ciclo.'}
                     </td>
                   </tr>
                 ) : (
-                  sortedGrupos.map((grupo: any) => (
-                    <tr key={grupo.id} className={`hover:bg-gray-50/50 dark:hover:bg-white/[0.02] transition-colors group ${selectedIds.includes(grupo.id) ? 'bg-blue-50/30 dark:bg-blue-900/10' : ''}`}>
-                      <td className="px-4 py-4">
+                  gruposVisibles.map(grupo => (
+                    <tr key={grupo.id} role="row" className="grupos-fila" data-seleccionado={selectedIds.includes(grupo.id) || undefined}>
+                      <td role="cell" className="grupos-celda-seleccion">
                         <input 
                           type="checkbox"
+                          aria-label={`Seleccionar grupo ${grupo.codigo_grupo}`}
                           checked={selectedIds.includes(grupo.id)}
                           onChange={() => handleSelectOne(grupo.id)}
                           className="w-4 h-4 text-[#1456f0] border-gray-300 rounded focus:ring-[#1456f0] focus:ring-2 bg-gray-50 dark:bg-[#181e25] dark:border-gray-600 cursor-pointer"
                         />
                       </td>
-                      <td className="px-6 py-4">
+                      <th scope="row" role="rowheader" className="grupos-celda-codigo">
                         <div className="font-semibold text-[#222222] dark:text-gray-100">{grupo.codigo_grupo}</div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="text-[#45515e] dark:text-gray-300 whitespace-nowrap overflow-hidden text-ellipsis max-w-[200px]" title={grupo.plan?.carrera?.nombre || grupo.plan?.nombre || 'Sin Plan'}>
+                      </th>
+                      <td role="cell" className="grupos-celda-plan">
+                        <div className="font-medium">
                           {grupo.plan?.carrera?.nombre || grupo.plan?.nombre || 'Sin Plan'}
                         </div>
-                        <div className="text-xs text-[#8e8e93] mt-0.5">{grupo.plan?.nombre || ''}</div>
+                        <div className="grupos-dato-secundario">{grupo.plan?.nombre || ''}</div>
                       </td>
-                      <td className="px-6 py-4 text-[#45515e] dark:text-gray-300">
+                      <td role="cell">
+                        <span className="grupos-etiqueta-compacta">Ciclo</span>
                         {grupo.ciclo ? formatCicloEscolar(grupo.ciclo) : 'N/A'}
                       </td>
-                      <td className="px-6 py-4">
+                      <td role="cell">
+                        <span className="grupos-etiqueta-compacta">Grado / Turno</span>
                         <div className="text-[#45515e] dark:text-gray-300">{grupo.es_multigrado ? `Bloque ${grupo.grado} · Grados ${grupo.grado_inicio}–${grupo.grado_fin}` : grupo.grado || '-'}</div>
-                        <div className="text-xs text-[#8e8e93] mt-0.5">{grupo.turno || '-'}</div>
+                        <div className="grupos-dato-secundario">{grupo.turno || '-'}</div>
                       </td>
-                      <td className="px-6 py-4">
+                      <td role="cell">
+                        <span className="grupos-etiqueta-compacta">Alumnos</span>
                         <div className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 font-bold text-sm">
                           {grupo.total_alumnos || 0}
                         </div>
                       </td>
-                      <td className="px-6 py-4">
+                      <td role="cell">
+                        <span className="grupos-etiqueta-compacta">Estatus</span>
                         {grupo.estatus?.toLowerCase() === 'activo' ? (
                           <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 border border-green-200 dark:border-green-800/50">
                             Activo
@@ -412,32 +455,21 @@ export default function GruposConfig() {
                           </span>
                         )}
                       </td>
-                      <td className="px-6 py-4 text-right">
-                        <div className="flex items-center justify-end gap-3">
-                          {puedeVerReportesGrupo && (
-                            <button
-                              type="button"
-                              onClick={() => setGrupoReportesSeleccionado(grupo)}
-                              className="text-sm font-semibold text-indigo-700 hover:text-indigo-900 dark:text-indigo-300 dark:hover:text-indigo-200 transition-colors"
-                            >
-                              Reportes del grupo
-                            </button>
-                          )}
-                          <button 
+                      <td role="cell" className="grupos-celda-acciones">
+                        <div className="grupos-acciones">
+                          <button type="button"
                             onClick={() => {
                               setSelectedGrupo(grupo);
                               setIsModalDetallesOpen(true);
                             }}
-                            className="text-sm font-semibold text-[#1456f0] hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 transition-colors"
+                            className="ui-boton ui-boton-secundario grupos-ver-detalles"
                           >
-                            Ver Detalles
+                            Ver detalles
                           </button>
-                          <button 
-                            onClick={() => handleDeleteGrupo(grupo.id, grupo.codigo_grupo)}
-                            className="text-sm font-semibold text-red-500 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 transition-colors"
-                          >
-                            Eliminar
-                          </button>
+                          <MenuDirectorio nombre={grupo.codigo_grupo} acciones={[
+                            ...(puedeVerReportesGrupo ? [{ texto: 'Reportes del grupo', ejecutar: () => setGrupoReportesSeleccionado(grupo) }] : []),
+                            { texto: 'Eliminar', peligro: true, ejecutar: () => handleDeleteGrupo(grupo.id, grupo.codigo_grupo) },
+                          ]} />
                         </div>
                       </td>
                     </tr>
@@ -445,8 +477,20 @@ export default function GruposConfig() {
                 )}
               </tbody>
             </table>
-          </div>
-        </div>
+          {!loading && !errorConsulta && sortedGrupos.length > 0 && (
+            <nav className="ui-paginacion" aria-label="Páginas de grupos">
+              <label className="ui-paginacion-grupo">Filas por página <select className="ui-campo" value={filasPorPagina} onChange={(e) => {
+                setFilasPorPagina(Number(e.currentTarget.value)); setPagina(1);
+              }}>{[10, 20, 50, 100].map(cantidad => <option key={cantidad}>{cantidad}</option>)}</select></label>
+              <span aria-live="polite">{desde + 1}–{desde + gruposVisibles.length} de {sortedGrupos.length} grupos</span>
+              <div className="ui-paginacion-grupo">
+                <button type="button" className="ui-boton ui-boton-secundario" disabled={paginaActual === 1} onClick={() => setPagina(paginaActual - 1)}>Anterior</button>
+                <span>Página {paginaActual} de {paginas}</span>
+                <button type="button" className="ui-boton ui-boton-secundario" disabled={paginaActual === paginas} onClick={() => setPagina(paginaActual + 1)}>Siguiente</button>
+              </div>
+            </nav>
+          )}
+        </section>
       </div>
 
       <ModalDetallesGrupo
@@ -465,63 +509,13 @@ export default function GruposConfig() {
           setSearchTerm('');
           setLicenciaturaFilter('');
           setTurnoFilter('');
+          setPagina(1);
           if (nuevoCicloId === cicloFiltroId) void fetchGrupos();
           else setCicloFiltroId(nuevoCicloId);
         }}
       />
       
       <ModalConfirmacion {...confirmModal} />
-
-      {selectedIds.length > 0 && !loading && !errorConsulta && (
-        <div className="fixed bottom-4 left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:max-w-[calc(100vw-2rem)] bg-[#181C25] border border-[rgba(255,255,255,0.08)] p-2 pr-4 rounded-[30px] shadow-[0_10px_40px_rgba(0,0,0,0.5)] z-50 animate-in slide-in-from-bottom-10 fade-in duration-300 flex flex-wrap items-center gap-3 text-white font-sans">
-          
-          <div className="flex items-center gap-3 pl-2">
-            <div className="w-6 h-6 rounded-full bg-[#1456f0] flex items-center justify-center text-xs font-bold text-white shadow-[0_0_10px_rgba(20,86,240,0.5)]">
-              {selectedIds.length}
-            </div>
-            <span className="text-sm font-semibold">
-              seleccionados · {selectedIds.filter(id => !sortedGrupos.some(fila => fila.id === id)).length} fuera de esta vista
-            </span>
-          </div>
-
-          <button type="button" onClick={() => setSelectedIds([])} className="rounded-lg px-2 py-1 text-xs underline focus-visible:outline-2 focus-visible:outline-white">Limpiar selección</button>
-          <div className="w-px h-6 bg-[rgba(255,255,255,0.15)] mx-1"></div>
-
-          <div className="flex items-center gap-2">
-            <select
-              className="bg-transparent border border-[rgba(255,255,255,0.1)] rounded-md px-3 py-1.5 text-sm text-gray-200 focus:outline-none focus:border-[#1456f0] cursor-pointer"
-              onChange={(e) => {
-                if (e.target.value) {
-                  handleBulkEstatus(e.target.value as 'activo' | 'inactivo');
-                  e.target.value = "";
-                }
-              }}
-              defaultValue=""
-            >
-              <option value="" disabled className="bg-[#181c25]">Cambiar a...</option>
-              <option value="activo" className="bg-[#181c25]">Activar</option>
-              <option value="inactivo" className="bg-[#181c25]">Inactivar</option>
-            </select>
-            
-            <div className="w-px h-6 bg-[rgba(255,255,255,0.15)] mx-2"></div>
-
-            <button
-              onClick={handleBulkDelete}
-              className="px-4 py-1.5 text-sm font-semibold text-[#f87171] bg-[rgba(248,113,113,0.1)] hover:bg-[rgba(248,113,113,0.2)] rounded-lg transition-colors flex items-center gap-2"
-            >
-              <Trash2 size={16} /> Eliminar
-            </button>
-          </div>
-
-          <div className="w-px h-6 bg-[rgba(255,255,255,0.15)] ml-2"></div>
-          <button 
-            onClick={() => setSelectedIds([])}
-            className="p-1.5 text-gray-400 hover:text-white hover:bg-[rgba(255,255,255,0.1)] rounded-full transition-colors"
-          >
-            <X size={16} />
-          </button>
-        </div>
-      )}
     </div>
   );
 }
