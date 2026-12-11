@@ -46,6 +46,13 @@ export const normalizeGrado = (grado: string | number | null | undefined): strin
   return strGrado;
 };
 
+/** Vincula un grado guardado con su opción numérica u ordinal en el catálogo. */
+export function opcionCatalogoGrado(grado: string, opciones: readonly string[]): string {
+  if (!grado || opciones.includes(grado)) return grado;
+  const equivalente = normalizeGrado(grado);
+  return opciones.find(opcion => normalizeGrado(opcion) === equivalente) ?? grado;
+}
+
 /**
  * Normaliza cualquier formato de fecha (ISO con/sin hora, DD/MM/YYYY, YYYY/MM/DD) a formato input 'YYYY-MM-DD'.
  */
