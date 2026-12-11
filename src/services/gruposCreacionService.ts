@@ -1,6 +1,6 @@
 import { supabase } from '../lib/supabase';
 import { leerTodasFilas } from '../horarios/consultas';
-import type { AlumnoNuevoGrupo, AsignaturaNuevoGrupo } from '../utils/nuevoGrupoUtils';
+import { compararAlumnosGrupo, type AlumnoNuevoGrupo, type AsignaturaNuevoGrupo } from '../utils/nuevoGrupoUtils';
 
 export interface PlanNuevoGrupo {
   id: string;
@@ -56,7 +56,7 @@ export async function cargarAlumnosNuevoGrupo(planId?: string): Promise<AlumnoNu
     }
     for (const alumno of alumnos) if (vigentesIds.has(alumno.id)) alumno.planVigenteIds = [planId];
   }
-  return alumnos.sort((a, b) => a.nombre_completo.localeCompare(b.nombre_completo, 'es'));
+  return alumnos.sort(compararAlumnosGrupo);
 }
 
 export async function crearGrupoCompleto(borrador: BorradorNuevoGrupo): Promise<string> {

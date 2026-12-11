@@ -3,8 +3,8 @@ import React, { useState, useEffect } from 'react';
 import { X, Loader2, Plus, Trash2, AlertTriangle } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import toast from 'react-hot-toast';
-import { formatGrado } from '../../utils/formatUtils';
-import { coincideAlumnoMultigrado } from '../../utils/nuevoGrupoUtils';
+import { formatGrado, normalizeGrado } from '../../utils/formatUtils';
+import { coincideAlumnoMultigrado, compararAlumnosGrupo } from '../../utils/nuevoGrupoUtils';
 import { cargarAlumnosNuevoGrupo } from '../../services/gruposCreacionService';
 import ModalConfirmacion, { ModalConfirmacionProps } from '../ui/ModalConfirmacion';
 
@@ -68,7 +68,7 @@ export default function ModalGestionarAlumnosGrupo({ isOpen, onClose, grupoId }:
       (alData || []).forEach(row => {
         if (!uniqueAl.has(row.alumno_id)) uniqueAl.set(row.alumno_id, row);
       });
-      setAlumnosActuales(Array.from(uniqueAl.values()));
+      setAlumnosActuales(Array.from(uniqueAl.values()).sort((a, b) => compararAlumnosGrupo(a.alumnos, b.alumnos)));
 
       // Obtener alumnos activos para añadir
       setAlumnosDisponibles(await cargarAlumnosNuevoGrupo(gData.es_multigrado ? gData.plan_id : undefined));
@@ -137,7 +137,7 @@ export default function ModalGestionarAlumnosGrupo({ isOpen, onClose, grupoId }:
     if (!grupo) return false;
     if (!al) return true;
     if (grupo.es_multigrado) return !coincideAlumnoMultigrado(al, grupo.plan_id, grupo.grado_inicio, grupo.grado_fin, grupo.turno);
-    if (String(al.grado_actual) !== String(grupo.grado)) return true;
+    if (normalizeGrado(al.grado_actual) !== normalizeGrado(grupo.grado)) return true;
     if (al.turno?.toUpperCase() !== grupo.turno?.toUpperCase()) return true;
     return false;
   };

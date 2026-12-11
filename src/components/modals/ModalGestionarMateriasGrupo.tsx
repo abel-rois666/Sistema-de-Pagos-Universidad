@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, Loader2, Plus, Trash2 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import toast from 'react-hot-toast';
+import { compararAsignaturasGrupo } from '../../utils/nuevoGrupoUtils';
 import ModalConfirmacion, { ModalConfirmacionProps } from '../ui/ModalConfirmacion';
 
 interface Props {
@@ -37,18 +38,18 @@ export default function ModalGestionarMateriasGrupo({ isOpen, onClose, grupoId }
 
       const { data: mData, error: mError } = await supabase
         .from('docentes_grupos_asignaturas')
-        .select('*, asignaturas(nombre, clave_legado)')
+        .select('*, asignaturas(nombre, clave_legado, numero_periodo)')
         .eq('grupo_id', grupoId);
       if (mError) throw mError;
-      setMateriasActuales(mData || []);
+      const compararMaterias = compararAsignaturasGrupo(gData.grado);
+      setMateriasActuales((mData || []).sort((a, b) => compararMaterias(a.asignaturas, b.asignaturas)));
 
       const { data: aData, error: aError } = await supabase
         .from('asignaturas')
         .select('id, nombre, clave_legado, numero_periodo')
-        .eq('plan_id', gData.plan_id)
-        .order('numero_periodo');
+        .eq('plan_id', gData.plan_id);
       if (aError) throw aError;
-      setAsignaturasPlan(aData || []);
+      setAsignaturasPlan((aData || []).sort(compararMaterias));
 
       const { data: dData, error: dError } = await supabase
         .from('docentes')
@@ -123,15 +124,7 @@ export default function ModalGestionarMateriasGrupo({ isOpen, onClose, grupoId }
 
   if (!isOpen) return null;
 
-  const materiasNoAgregadas = asignaturasPlan
-    .filter(a => !materiasActuales.find(m => m.asignatura_id === a.id))
-    .sort((a, b) => {
-      const isAMatch = a.numero_periodo && String(a.numero_periodo) === String(grupo?.grado);
-      const isBMatch = b.numero_periodo && String(b.numero_periodo) === String(grupo?.grado);
-      if (isAMatch && !isBMatch) return -1;
-      if (!isAMatch && isBMatch) return 1;
-      return (a.numero_periodo || 0) - (b.numero_periodo || 0);
-    });
+  const materiasNoAgregadas = asignaturasPlan.filter(a => !materiasActuales.some(m => m.asignatura_id === a.id));
 
   return (
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[120] p-4">

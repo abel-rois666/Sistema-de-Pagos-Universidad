@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { MoreHorizontal } from 'lucide-react';
 import { createPortal } from 'react-dom';
+import './menuDirectorio.css';
 
 export interface AccionDirectorio { texto: string; ejecutar: () => void; peligro?: boolean }
 

@@ -19,6 +19,16 @@ export interface AlumnoNuevoGrupo {
   planVigenteIds?: string[];
 }
 
+const ordenNatural = new Intl.Collator('es-MX', { numeric: true, sensitivity: 'base' });
+type DatosOrdenAlumno = Pick<AlumnoNuevoGrupo, 'nombre_completo' | 'matricula'>;
+type DatosOrdenAsignatura = Pick<AsignaturaNuevoGrupo, 'nombre' | 'clave_legado'> & { numero_periodo?: number | null };
+
+export function compararAlumnosGrupo(a?: DatosOrdenAlumno | null, b?: DatosOrdenAlumno | null): number {
+  return Number(!a?.nombre_completo) - Number(!b?.nombre_completo)
+    || ordenNatural.compare(a?.nombre_completo ?? '', b?.nombre_completo ?? '')
+    || ordenNatural.compare(a?.matricula ?? '', b?.matricula ?? '');
+}
+
 export const periodosDelPlan = (asignaturas: AsignaturaNuevoGrupo[]): number[] =>
   [...new Set(asignaturas.filter(a => a.activo !== false && Number.isInteger(a.numero_periodo) && (a.numero_periodo || 0) > 0)
     .map(a => a.numero_periodo as number))].sort((a, b) => a - b);
@@ -42,7 +52,15 @@ export const coincideAlumnoMultigrado = (alumno: AlumnoNuevoGrupo, planId: strin
     && alumno.turno?.trim().toUpperCase() === turno.toUpperCase();
 };
 
-export const ordenarAsignaturasGrupo = (asignaturas: AsignaturaNuevoGrupo[], grado: number): AsignaturaNuevoGrupo[] =>
-  [...asignaturas].sort((a, b) => Number(b.numero_periodo === grado) - Number(a.numero_periodo === grado)
-    || (a.numero_periodo || 0) - (b.numero_periodo || 0)
-    || a.nombre.localeCompare(b.nombre, 'es'));
+export function compararAsignaturasGrupo(grado?: number | null) {
+  const esDelGrado = (materia?: DatosOrdenAsignatura | null) => grado != null && materia?.numero_periodo === grado;
+  return (a?: DatosOrdenAsignatura | null, b?: DatosOrdenAsignatura | null): number =>
+    Number(esDelGrado(b)) - Number(esDelGrado(a))
+    || (a?.numero_periodo ?? Number.MAX_SAFE_INTEGER) - (b?.numero_periodo ?? Number.MAX_SAFE_INTEGER)
+    || Number(!a?.clave_legado) - Number(!b?.clave_legado)
+    || ordenNatural.compare(a?.clave_legado ?? '', b?.clave_legado ?? '')
+    || ordenNatural.compare(a?.nombre ?? '', b?.nombre ?? '');
+}
+
+export const ordenarAsignaturasGrupo = <T extends DatosOrdenAsignatura>(asignaturas: T[], grado: number): T[] =>
+  [...asignaturas].sort(compararAsignaturasGrupo(grado));

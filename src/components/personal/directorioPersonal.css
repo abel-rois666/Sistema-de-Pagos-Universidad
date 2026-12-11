@@ -8,10 +8,10 @@
 .personal-pagina button,.personal-pagina input,.personal-pagina select{font-family:inherit}
 .directorio-cabecera-acciones>button,.directorio-primario{background:#1456f0!important;color:#fff!important;border:1px solid #1456f0!important;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 16px;border-radius:8px;font-size:13px;font-weight:650;min-height:42px}
 .directorio-personal{background:var(--dir-fondo);border:1px solid var(--dir-linea);border-radius:16px;min-width:0}
-.directorio-personal button:not(.ui-buscador-control button),.directorio-menu>button,.directorio-retorno,.directorio-navegacion button{border:1px solid var(--dir-linea);border-radius:8px;min-height:38px;padding:8px 12px;display:inline-flex;align-items:center;justify-content:center;gap:7px;background:var(--dir-fondo);color:var(--dir-texto);font-size:13px;font-weight:550;cursor:pointer}
-.directorio-personal button:not(.ui-buscador-control button):not(:disabled):hover,.directorio-menu>button:not(:disabled):hover,.directorio-retorno:hover{background:var(--dir-hover);border-color:var(--dir-hover-linea)}
+.directorio-personal button:not(.ui-buscador-control button, .directorio-nombre),.directorio-retorno,.directorio-navegacion button{border:1px solid var(--dir-linea);border-radius:8px;min-height:38px;padding:8px 12px;display:inline-flex;align-items:center;justify-content:center;gap:7px;background:var(--dir-fondo);color:var(--dir-texto);font-size:13px;font-weight:550;cursor:pointer}
+.directorio-personal button:not(.ui-buscador-control button, .directorio-nombre):not(:disabled):hover,.directorio-retorno:hover{background:var(--dir-hover);border-color:var(--dir-hover-linea)}
 .personal-pagina .directorio-cabecera-acciones>button:not(:disabled):hover,.personal-pagina .directorio-primario:not(:disabled):hover{background:#1047c6!important;border-color:#1047c6!important}
-.personal-pagina :is(button,input,select):focus-visible,.directorio-menu-panel button:focus-visible{outline:2px solid var(--ui-foco);outline-offset:3px}
+.personal-pagina :is(button,input,select):focus-visible{outline:2px solid var(--ui-foco);outline-offset:3px}
 .personal-pagina button:disabled{cursor:default;color:var(--dir-secundario);background:var(--dir-suave);filter:none}
 .directorio-barra{display:flex;align-items:flex-end;gap:14px;padding:20px;flex-wrap:wrap}
 .directorio-barra label>span,.directorio-filtros label,.directorio-orden-movil label{font-size:12px;font-weight:600}
@@ -53,9 +53,8 @@
 .dark .directorio-tabla tbody tr:not([data-seleccionado]):hover{--dir-fila:#272f3b}
 .directorio-tabla tbody tr[data-seleccionado]{--dir-fila:var(--ui-seleccion)}
 .directorio-tarjetas article[data-seleccionado]{background:var(--ui-seleccion);border-color:var(--ui-foco)}
-.directorio-personal .directorio-nombre{padding:0;min-height:28px;border:0;background:none;color:#1456f0;text-align:left;font-size:14px;font-weight:600;line-height:1.45;justify-content:flex-start}
-.dark .directorio-personal .directorio-nombre{color:#80baff}
-.directorio-nombre:hover{text-decoration:underline}
+.directorio-personal .directorio-nombre{display:inline;padding:0;border:0;background:none;color:var(--ui-enlace);text-align:start;font-size:14px;font-weight:600;line-height:1.45;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.18em;overflow-wrap:anywhere;cursor:pointer}
+.directorio-personal .directorio-nombre:hover{text-decoration-thickness:2px}
 .directorio-secundario{display:block;color:var(--dir-secundario);font-size:12px;margin-top:3px;line-height:1.5}
 .directorio-contacto{display:block;overflow-wrap:anywhere;max-width:280px;font-size:12px}
 .directorio-estado{font-size:11px;padding:4px 8px;border-radius:6px;background:var(--dir-suave);color:var(--dir-secundario);display:inline-block;font-weight:600;white-space:nowrap}
@@ -63,15 +62,6 @@
 .directorio-acciones{display:flex;justify-content:flex-end;align-items:center;gap:8px}
 .directorio-personal .directorio-acciones .directorio-ver-ficha{color:var(--ui-enlace);background:var(--ui-info-fondo);border-color:var(--ui-borde-control);font-size:12px;font-weight:650;white-space:nowrap}
 .directorio-personal .directorio-acciones .directorio-ver-ficha:not(:disabled):hover{background:var(--ui-seleccion);border-color:var(--ui-foco)}
-.directorio-menu{position:relative;display:inline-block}
-.directorio-menu>button{white-space:nowrap;font-size:12px}
-.directorio-menu-panel{--dir-fondo:#fff;--dir-linea:#dce3ed;--dir-texto:#202c3e;position:fixed;width:232px;max-width:calc(100vw - 24px);z-index:90;background:var(--dir-fondo);border:1px solid var(--dir-linea);padding:6px;border-radius:10px;box-shadow:0 10px 32px #0003}
-.dark .directorio-menu-panel{--dir-fondo:#222a34;--dir-linea:#435064;--dir-texto:#f1f5f9}
-.directorio-menu-panel button{display:block;width:100%;text-align:left;border:0;background:none;color:var(--dir-texto);min-height:40px;padding:8px 10px;font-size:13px;border-radius:6px;cursor:pointer}
-.directorio-menu-panel button:not(:disabled):hover{background:#edf2fa}
-.dark .directorio-menu-panel button:not(:disabled):hover{background:#34445a}
-.directorio-menu-panel .directorio-peligro{color:#b91c1c}
-.dark .directorio-menu-panel .directorio-peligro{color:#fca5a5}
 .directorio-detalles{font-size:11px;min-width:200px;display:grid;gap:5px}
 .directorio-detalles>div{display:flex;gap:6px}
 .directorio-detalles dt{color:var(--dir-secundario);min-width:46px}

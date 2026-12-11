@@ -17,6 +17,7 @@ import { useAppStore } from '../../store/useAppStore';
 import { lookupCP, getStateAbbr, STATE_MAPPING, ESTADOS_LIST, mapToLegacyCode } from '../../utils/geoUtils';
 import { calcularCURP, calcularDigitoVerificador, inferirDigito17 } from '../../utils/curpUtils';
 import { esSeleccionMediosValida, type MedioConocimientoEscuela } from '../../utils/medioConocimientoEscuela';
+import { formatGrado, normalizeGrado, opcionCatalogoGrado } from '../../utils/formatUtils';
 import ModalConfirmacion, { ModalConfirmacionProps } from '../ui/ModalConfirmacion';
 
 // ── Utilidades ──────────────────────────────────────────────────────────────
@@ -421,12 +422,14 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
   const [form, setForm] = useState<FormData>(buildForm(alumno));
   const fechaTerminacionOriginal = useRef(form.fecha_terminacion_procedencia);
   const medioConocimientoOriginal = useRef(form.medio_conocimiento_escuela);
+  const gradoOriginal = useRef(alumno.grado_actual ?? '');
+  const gradoId = useId();
   const fechaTerminacionInput = useRef<HTMLInputElement>(null);
   const [academicForm, setAcademicForm] = useState({
     apellido_paterno: alumno.apellido_paterno || '',
     apellido_materno: alumno.apellido_materno || '',
     nombres: alumno.nombres || '',
-    grado_actual: alumno.grado_actual || '1',
+    grado_actual: alumno.grado_actual ?? '',
     turno: alumno.turno || 'MIXTO',
     estatus: alumno.estatus || 'ACTIVO',
     beca_tipo: alumno.beca_tipo || 'NINGUNA',
@@ -544,12 +547,13 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
       const datos = buildFormWithConversion(alumno);
       fechaTerminacionOriginal.current = datos.fecha_terminacion_procedencia;
       medioConocimientoOriginal.current = datos.medio_conocimiento_escuela;
+      gradoOriginal.current = alumno.grado_actual ?? '';
       setForm(datos);
       setAcademicForm({
         apellido_paterno: alumno.apellido_paterno || '',
         apellido_materno: alumno.apellido_materno || '',
         nombres: alumno.nombres || '',
-        grado_actual: alumno.grado_actual || '1',
+        grado_actual: alumno.grado_actual ?? '',
         turno: alumno.turno || 'MIXTO',
         estatus: alumno.estatus || 'ACTIVO',
         beca_tipo: alumno.beca_tipo || 'NINGUNA',
@@ -655,7 +659,7 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
       apellido_paterno: alumno.apellido_paterno || '',
       apellido_materno: alumno.apellido_materno || '',
       nombres: alumno.nombres || '',
-      grado_actual: alumno.grado_actual || '1',
+      grado_actual: alumno.grado_actual ?? '',
       turno: alumno.turno || 'MIXTO',
       estatus: alumno.estatus || 'ACTIVO',
       beca_tipo: alumno.beca_tipo || 'NINGUNA',
@@ -925,7 +929,8 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
       apellido_materno: academicForm.apellido_materno.trim().toUpperCase() || null,
       nombres: academicForm.nombres.trim().toUpperCase(),
       nombre_completo: buildNombreCompleto(academicForm.apellido_paterno, academicForm.apellido_materno, academicForm.nombres),
-      grado_actual: academicForm.grado_actual,
+      ...(normalizeGrado(academicForm.grado_actual) !== normalizeGrado(gradoOriginal.current)
+        ? { grado_actual: academicForm.grado_actual } : {}),
       turno: academicForm.turno,
       beca_tipo: academicForm.beca_tipo,
       beca_porcentaje: academicForm.beca_porcentaje,
@@ -945,6 +950,8 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
 
   // Edad calculada
   const edad = calcularEdad(form.fecha_nacimiento);
+  const gradosCatalogo = catalogos?.grados?.length ? catalogos.grados : ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'EGRESADO'];
+  const gradoSeleccionado = opcionCatalogoGrado(academicForm.grado_actual, gradosCatalogo);
 
   // ── Render ─────────────────────────────────────────────────────────────────
   return (
@@ -1114,19 +1121,24 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
 
         {/* Grado */}
         <div>
-          <label className="block text-sm font-semibold ui-texto-secundario mb-1">Grado actual</label>
+          <label htmlFor={editing ? gradoId : undefined} className="block text-sm font-semibold ui-texto-secundario mb-1">Grado actual</label>
           {editing ? (
             <select
-              value={academicForm.grado_actual}
+              id={gradoId}
+              value={gradoSeleccionado}
               onChange={e => setAcademicForm(prev => ({ ...prev, grado_actual: e.target.value }))}
               className="ui-campo w-full"
             >
-              {(catalogos?.grados || ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'EGRESADO']).map(g => (
-                <option key={g} value={g}>{g}</option>
+              <option value="" disabled>Sin grado registrado</option>
+              {gradoSeleccionado && !gradosCatalogo.includes(gradoSeleccionado) && (
+                <option value={gradoSeleccionado}>{formatGrado(gradoSeleccionado)}</option>
+              )}
+              {gradosCatalogo.map(g => (
+                <option key={g} value={g}>{formatGrado(g)}</option>
               ))}
             </select>
           ) : (
-            <p className="text-sm text-[#222222] dark:text-gray-100 font-semibold">{academicForm.grado_actual || '—'}</p>
+            <p className="text-sm text-[#222222] dark:text-gray-100 font-semibold">{formatGrado(academicForm.grado_actual) || '—'}</p>
           )}
         </div>
 

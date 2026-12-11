@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, Users, BookOpen, ChevronUp, ChevronDown } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { Grupo, DocenteGrupoAsignatura, AlumnoGrupo } from '../../types';
+import { compararAlumnosGrupo, compararAsignaturasGrupo } from '../../utils/nuevoGrupoUtils';
 import ModalGestionarMateriasGrupo from './ModalGestionarMateriasGrupo';
 import ModalGestionarAlumnosGrupo from './ModalGestionarAlumnosGrupo';
 
@@ -10,6 +11,8 @@ interface ModalDetallesGrupoProps {
   onClose: () => void;
   grupo: Grupo | null;
 }
+
+const compararPorClave = compararAsignaturasGrupo();
 
 export default function ModalDetallesGrupo({ isOpen, onClose, grupo }: ModalDetallesGrupoProps) {
   const [activeTab, setActiveTab] = useState<'materias' | 'alumnos'>('materias');
@@ -86,8 +89,7 @@ export default function ModalDetallesGrupo({ isOpen, onClose, grupo }: ModalDeta
       let valA: any = '';
       let valB: any = '';
       if (sortConfig.key === 'clave_asignatura') {
-        valA = a.asignaturas?.clave_legado || '';
-        valB = b.asignaturas?.clave_legado || '';
+        return sortConfig.direction === 'asc' ? compararPorClave(a.asignaturas, b.asignaturas) : compararPorClave(b.asignaturas, a.asignaturas);
       } else if (sortConfig.key === 'materia') {
         valA = a.asignaturas?.nombre || '';
         valB = b.asignaturas?.nombre || '';
@@ -114,8 +116,7 @@ export default function ModalDetallesGrupo({ isOpen, onClose, grupo }: ModalDeta
         valA = a.alumnos?.matricula || '';
         valB = b.alumnos?.matricula || '';
       } else if (sortConfig.key === 'nombre_completo') {
-        valA = a.alumnos?.nombre_completo || '';
-        valB = b.alumnos?.nombre_completo || '';
+        return sortConfig.direction === 'asc' ? compararAlumnosGrupo(a.alumnos, b.alumnos) : compararAlumnosGrupo(b.alumnos, a.alumnos);
       } else if (sortConfig.key === 'estatus') {
         valA = a.alumnos?.estatus || '';
         valB = b.alumnos?.estatus || '';
