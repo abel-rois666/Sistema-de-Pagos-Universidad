@@ -107,6 +107,7 @@ try {
     leer('supabase/migrations/20261201125000_regularizacion_omitir_extraordinarios_vacios.sql'),
     leer('supabase/migrations/20261201130000_regularizacion_ciclo_extraordinario.sql'),
     leer('supabase/migrations/20261202100000_titulacion_ingles_carga_individual.sql'),
+    leer('supabase/migrations/20261215120000_titulacion_folios_factura_alfanumericos.sql'),
     leer('scripts/tests/regularizacionAcademica.casos.local.sql'),
   ]) sql('ensayo_titulacion', texto);
   console.log('Ensayo de regularización, importación e Inglés aprobado con datos ficticios.');

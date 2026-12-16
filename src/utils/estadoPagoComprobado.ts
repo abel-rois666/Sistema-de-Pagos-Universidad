@@ -8,7 +8,9 @@ export function estadoPagoComprobado(valor: string | null | undefined): 'pagado'
   // Los indicadores de pendiente/abono/cancelación se evalúan antes de reconocer el folio.
   const medio = '(?:EFECTIVO|DEPOSITO(?: BANCARIO)?|TRANSFERENCIA(?: BANCARIA)?|TARJETA(?: DE)? (?:DEBITO|CREDITO))';
   const pagado = 'PAGADO(?: \\$\\s*[\\d,.]+| CON BECA)';
-  const comprobante = `[RF]-\\d+(?:\\s*\\((?:${medio}|${pagado})\\))?`;
+  // El identificador de factura admite guiones y exige un dígito para distinguir observaciones.
+  const folio = '(?:R-[0-9]+|F-(?=[A-Z0-9-]*[0-9])[A-Z0-9]+(?:-[A-Z0-9]+)*)';
+  const comprobante = `${folio}(?:\\s*\\((?:${medio}|${pagado})\\))?`;
   if (new RegExp(`^${comprobante}(?:\\s*[;,]\\s*${comprobante})*$`).test(texto)) return 'pagado';
   return 'revisar';
 }

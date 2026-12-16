@@ -74,6 +74,54 @@ select comprobar('la mejor nota final acredita la materia sin contar dos veces s
     'ingles_total',5,'ingles_aprobadas',5,'estados','{"ingles":"COMPLETADO"}'::jsonb,
     'ingles_asignaturas',jsonb_build_array(jsonb_build_object('id',u('ing-6'),'nota',9,'aprobada',true))));
 
+insert into planes_pago(id,alumno_id,ciclo_id,tipo_plan,concepto_1,cantidad_1,estatus_1)
+  values (u('pago-factura'),u('al'),u('destino'),'Titulación','Derechos de titulación',1600,'F-FAC-001');
+select comprobar('la consulta de Titulación acredita una factura histórica sin vínculo',
+  titulacion_requisitos_v1(u('al'),u('programa'),u('pago-factura')) @>
+    '{"pago_conceptos":1,"pago_pagados":1,"estados":{"pago_titulacion":"COMPLETADO"}}');
+
+insert into planes_pago_detalles(plan_id,indice_concepto,concepto,cantidad,estatus)
+  values (u('pago-factura'),1,'Derechos de titulación',1600,null);
+do $$
+declare caso record; resultado jsonb;
+begin
+  for caso in select * from (values
+    ('F-10000','COMPLETADO',false),
+    ('R-123; f-fac-001 (Pagado $1,600.00)','COMPLETADO',false),
+    ('F-5D43A5E1-CA5A-4DD2-8910-EAD4E02FA711','COMPLETADO',false),
+    ('F-FAC-001 (Abono $1,000, Resta $600)','EN_CURSO',false),
+    ('F-FAC-001 CANCELADO','EN_CURSO',false),
+    ('F-FAC-001 NO PAGADO','EN_CURSO',false),
+    ('F-FAC-001 (Por revisar en caja)','EN_CURSO',true),
+    ('F-POR-REVISAR','EN_CURSO',true),
+    ('F-FAC--001','EN_CURSO',true),
+    ('R-FAC-001','EN_CURSO',true)
+  ) as ejemplos(estatus, estado, revisar) loop
+    update planes_pago_detalles set estatus=caso.estatus where plan_id=u('pago-factura');
+    resultado := titulacion_requisitos_v1(u('al'),u('programa'),u('pago-factura'));
+    perform comprobar('Titulación interpreta ' || caso.estatus,
+      resultado @> jsonb_build_object('pago_revisar',caso.revisar,
+        'estados',jsonb_build_object('pago_titulacion',caso.estado)));
+  end loop;
+end $$;
+
+update planes_pago_detalles set estatus='F-FAC-001' where plan_id=u('pago-factura');
+insert into recibos values (u('recibo-factura'),'ACTIVO');
+insert into recibos_detalles values (u('detalle-factura'),u('recibo-factura'));
+insert into planes_pago_vinculos_recibo(plan_id,indice_concepto,recibo_detalle_id,importe)
+  values (u('pago-factura'),1,u('detalle-factura'),1000);
+select comprobar('el vínculo parcial sigue prevaleciendo sobre la factura histórica',
+  titulacion_requisitos_v1(u('al'),u('programa'),u('pago-factura'))->'estados'->>'pago_titulacion'='EN_CURSO');
+update planes_pago_vinculos_recibo set importe=1600 where plan_id=u('pago-factura');
+select comprobar('el vínculo por el importe completo acredita el pago',
+  titulacion_requisitos_v1(u('al'),u('programa'),u('pago-factura'))->'estados'->>'pago_titulacion'='COMPLETADO');
+update recibos set estatus='CANCELADO' where id=u('recibo-factura');
+select comprobar('un recibo vinculado cancelado impide acreditar por el folio histórico',
+  titulacion_requisitos_v1(u('al'),u('programa'),u('pago-factura'))->'estados'->>'pago_titulacion'='EN_CURSO');
+select comprobar('el intérprete mantiene el acceso restringido',
+  not has_function_privilege('anon','public._titulacion_estado_pago_v1(text)','EXECUTE')
+  and not has_function_privilege('authenticated','public._titulacion_estado_pago_v1(text)','EXECUTE'));
+
 select comprobar('NP ordinario habilita primer extraordinario y recursamiento',
   public._regularizacion_estado_v1(u('np')) @> '{"siguiente_extraordinario":1,"permite_recursamiento":true}');
 select importar_kardex_ges_v1(u('al'),jsonb_build_array(jsonb_build_object(
