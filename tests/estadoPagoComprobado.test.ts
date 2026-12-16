@@ -63,3 +63,18 @@ test('un folio de factura conserva pendientes, abonos, cancelaciones y anotacion
     assert.equal(estadoPagoComprobado(estatus), 'revisar', estatus);
   }
 });
+
+test('reconoce facturas alfanuméricas sin ampliar el formato de recibo', () => {
+  for (const estatus of ['F-FAC-001', 'f-a125b (Transferencia bancaria)', 'F-5D43A5E1-CA5A-4DD2-8910-EAD4E02FA711', 'R-83; F-FAC-001 (Pagado $1,600.00)']) {
+    assert.equal(estadoPagoComprobado(estatus), 'pagado', estatus);
+  }
+  for (const estatus of ['F-FAC-001 CANCELADO', 'F-FAC-001 (Abono $1,000, Resta $600)', 'F-FAC-001 NO PAGADO']) {
+    assert.equal(estadoPagoComprobado(estatus), 'pendiente', estatus);
+  }
+  for (const estatus of ['R-FAC-001', 'F-POR-REVISAR', 'F-FAC--001', 'F-FAC-001-', 'F-FAC-001 (Por revisar en caja)']) {
+    assert.equal(estadoPagoComprobado(estatus), 'revisar', estatus);
+  }
+  const legado = { concepto_1: 'Titulación', estatus_1: 'F-FAC-001' } as PaymentPlan;
+  const normalizado = { detalles: [{ concepto: 'Titulación', estatus: 'F-FAC-001' }] } as PaymentPlan;
+  for (const plan of [legado, normalizado]) assert.equal(resumirPagoTitulacion(plan), 'Pago completo');
+});

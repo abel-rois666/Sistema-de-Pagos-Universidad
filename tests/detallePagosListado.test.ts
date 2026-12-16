@@ -35,6 +35,11 @@ test('factura y recibo no duplican el pago; referencia histórica no implica asi
   assert.equal(m.movimientos.length, 1); assert.equal(m.movimientos[0].importe, null); assert.equal(m.vinculado, 0);
   assert.equal(resumenPlanPagos(plan('p', 'F-12306')).pagadoSegunPlan, 100);
 });
+test('el resumen de planes reconoce la factura alfanumérica y conserva el saldo de un abono', () => {
+  assert.deepEqual(resumenPlanPagos(plan('p', 'F-FAC-001')), { estado: 'Pago completo', total: 100, pagadoSegunPlan: 100 });
+  assert.deepEqual(resumenPlanPagos(plan('p', 'F-FAC-001 (Abono $40.00, Resta $60.00)')), { estado: 'Pago en curso', total: 100, pagadoSegunPlan: 40 });
+  assert.equal(resumenPlanPagos(plan('p', 'F-FAC-001 CANCELADO')).estado, 'Pago en curso');
+});
 test('recibos cancelados, otros alumnos y vínculos anulados no aportan importes', () => {
   const d = datos(); d.recibos[0].estatus = 'CANCELADO'; d.vinculos[1].anulado_en = '2026-11-12';
   assert.equal(movimientosPlan(d.planes[0], d).vinculado, 0);
