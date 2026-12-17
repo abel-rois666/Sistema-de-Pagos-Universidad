@@ -1,0 +1,108 @@
+name: Despliegue manual de Gestión
+
+on:
+  workflow_dispatch:
+    inputs:
+      publicar:
+        description: Publicar los archivos en Gestión después de revisar la simulación
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-hostinger-gestion
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4.2.2
+
+      - name: Preparar Node.js
+        uses: actions/setup-node@v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar y verificar la aplicación
+        run: |
+          npm ci
+          npm run lint
+          node --import tsx --test tests/*.test.ts
+
+      - name: Compilar la aplicación
+        run: npm run build
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_GOOGLE_CLIENT_ID: ${{ secrets.VITE_GOOGLE_CLIENT_ID }}
+          VITE_GOOGLE_API_KEY: ${{ secrets.VITE_GOOGLE_API_KEY }}
+          VITE_RAPIDAPI_CURP_KEY: ${{ secrets.VITE_RAPIDAPI_CURP_KEY }}
+          VITE_GES_API_URL: ${{ secrets.VITE_GES_API_URL }}
+
+      - name: Verificar el artefacto compilado
+        run: |
+          test -s dist/index.html
+          test -s dist/.htaccess
+          test -n "$(find dist/assets -maxdepth 1 -type f -name '*.js' -print -quit)"
+
+      - name: Verificar el acceso restringido a Gestión
+        env:
+          IP_FTPS: ${{ secrets.FTP_GESTION_SERVER }}
+          USUARIO_FTPS: ${{ secrets.FTP_GESTION_USERNAME }}
+          CLAVE_FTPS: ${{ secrets.FTP_GESTION_PASSWORD }}
+        run: |
+          # Se conecta a la IP indicada en hPanel y valida el nombre certificado por Hostinger.
+          ip_ftps="$(python3 -c 'from ipaddress import IPv4Address; from os import environ; print(IPv4Address(environ["IP_FTPS"]))')"
+          printf '%s\t%s\n' "$ip_ftps" hstgr.io | sudo tee -a /etc/hosts > /dev/null
+
+          python3 - <<'PY'
+          from ftplib import FTP_TLS, error_perm
+          from os import environ
+          from ssl import create_default_context
+
+          usuario = environ['USUARIO_FTPS']
+          clave = environ['CLAVE_FTPS']
+          if not clave or not usuario.endswith('.deploygestion'):
+              raise SystemExit('Configura los tres secretos de Gestión con la cuenta dedicada.')
+
+          with FTP_TLS(context=create_default_context()) as ftp:
+              ftp.connect('hstgr.io', port=21, timeout=30)
+              if ftp.sock.getpeername()[0] != environ['IP_FTPS']:
+                  raise SystemExit('El servidor FTPS no coincide con la IP de Hostinger configurada.')
+              ftp.login(usuario, clave)
+              ftp.prot_p()
+              if ftp.pwd() != '/':
+                  raise SystemExit('La cuenta debe iniciar en la raíz de su carpeta asignada.')
+              try:
+                  ftp.cwd('..')
+              except error_perm as error:
+                  if not str(error).startswith('550'):
+                      raise
+              if ftp.pwd() != '/':
+                  raise SystemExit('La cuenta permite salir de su carpeta asignada.')
+              ftp.voidcmd('TYPE I')
+              for archivo in ('index.html', '.htaccess'):
+                  if not ftp.size(archivo):
+                      raise SystemExit(f'Falta el archivo esperado en Gestión: {archivo}')
+              ftp.cwd('assets')
+          PY
+
+      - name: Simular o publicar únicamente en Gestión
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: hstgr.io
+          username: ${{ secrets.FTP_GESTION_USERNAME }}
+          password: ${{ secrets.FTP_GESTION_PASSWORD }}
+          protocol: ftps
+          port: 21
+          security: strict
+          local-dir: ./dist/
+          server-dir: ./
+          dry-run: ${{ !inputs.publicar }}
