@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {rutaInicialUsuario,usaInicioFinanciero} from '../src/app/inicioUsuario';
+import { destinoAlRestaurarSesion, rutaInicialUsuario, usaInicioFinanciero } from '../src/app/inicioUsuario';
+import { puedeAccederRuta } from '../src/app/capacidades';
+import { rutaRevisionDocumento } from '../src/titulacion/documentos/navegacion';
 import {menuAplicacion,menuActivo,destinoActivoMenu} from '../src/app/menuAplicacion';
 import {tareasInicio} from '../src/app/inicioCatalogo';
 test('inicio explícito por perfil: Caja y Financiero usan el tablero existente; RH tiene inicio propio',()=>{
@@ -20,4 +22,28 @@ test('RH enumera sus operaciones y solo selecciona un hijo activo, sin confundir
  assert.equal(destinoActivoMenu(rh.children!,'/rh/resultados'),'/rh/resultados');assert.equal(destinoActivoMenu(rh.children!,'/rh'),undefined);assert.equal(rh.incluirInicioMovil,false);
  for(const t of tareasInicio('COORDINADOR RECURSOS HUMANOS','rh'))assert.ok(rh.children!.some(i=>i.path===t.ruta));
  assert.equal(tareasInicio('CAJERO','rh').length,0);
+});
+
+test('al restaurar la sesión se conserva el enlace autorizado con sus parámetros', () => {
+  assert.equal(destinoAlRestaurarSesion('ADMINISTRADOR', '/reportes-escolares', '?vista=documentos-academicos'), null);
+  assert.equal(destinoAlRestaurarSesion('COORDINADOR CONTROL ESCOLAR', '/reportes-escolares', '?vista=documentos-academicos'), null);
+  assert.equal(destinoAlRestaurarSesion('CAJERO', '/control-ingresos/consultar', '?folio=R-001'), null);
+  assert.equal(destinoAlRestaurarSesion('DOCENTE', '/calificaciones/', '?ciclo=actual'), null);
+  assert.equal(destinoAlRestaurarSesion('COORDINADOR RECURSOS HUMANOS', '/rh/personal', ''), null);
+  assert.equal(destinoAlRestaurarSesion('ADMINISTRADOR', '/ruta-inexistente', ''), null);
+});
+
+test('la raíz y los enlaces restringidos conservan el destino de cada perfil', () => {
+  assert.equal(destinoAlRestaurarSesion('ADMINISTRADOR', '/', ''), '/dashboard');
+  assert.equal(destinoAlRestaurarSesion('CAJERO', '/', ''), null);
+  assert.equal(destinoAlRestaurarSesion('COORDINADOR RECURSOS HUMANOS', '/', ''), '/rh');
+  assert.equal(destinoAlRestaurarSesion('DOCENTE', '/alumnos', ''), '/calificaciones');
+  for (const ruta of ['/usuarios', '/Usuarios/', '/%75suarios']) {
+    assert.equal(puedeAccederRuta('CAJERO', ruta), false);
+    assert.equal(destinoAlRestaurarSesion('CAJERO', ruta, ''), '/');
+  }
+  const enlace = rutaRevisionDocumento('00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002', 'titulacion');
+  const busqueda = enlace.slice(enlace.indexOf('?'));
+  assert.equal(destinoAlRestaurarSesion('ADMINISTRADOR', '/ficha-alumno', busqueda), null);
+  assert.equal(destinoAlRestaurarSesion('COORDINADOR CONTROL ESCOLAR', '/ficha-alumno', busqueda), '/dashboard');
 });
