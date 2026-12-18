@@ -1,4 +1,4 @@
-# Memoria funcional del Sistema de Control de Pagos
+# Memoria funcional de CUOM Gestión
 
 Estado del código revisado: 6 de octubre de 2026. Esta memoria registra **comportamiento observable en el repositorio**, no una garantía de que la base desplegada tenga exactamente el mismo esquema. `db_schema.sql` es la referencia SQL versionada; `sql_archive/` contiene scripts históricos. No se consultaron datos ni servicios en vivo.
 
@@ -267,6 +267,8 @@ La asociación financiera del reporte se hace únicamente por `alumno_id`. Los p
 **Permisos:** Gestión de Alumnos y la ficha muestran promoción o reinscripción a `ADMINISTRADOR` y `COORDINADOR CONTROL ESCOLAR`; la función SQL vuelve a comprobar esos roles, por lo que la visibilidad de un botón no es la autorización. Referencias: `src/components/AlumnosConfig.tsx`, `src/components/tabs/TabHistorialAcademico.tsx`, `supabase/migrations/20261006123000_promover_alumno_ciclo.sql`.
 
 ## Ciclos, catálogos, plantillas y configuración
+
+**Identidad de la aplicación.** El título inicial de la pestaña y el nombre por defecto son CUOM Gestión. Si existe una configuración guardada, el encabezado sigue mostrando el valor de la clave compartida app_title. La pantalla pública de verificación usa su propio título. El escudo institucional, el favicon y los enlaces de verificación conservan sus archivos y rutas. La publicación y el cambio del título compartido requieren autorización independiente.
 
 **Propósito y datos:** administrar periodos, valores seleccionables, plantillas de cobro y preferencias generales. **Regla observada:** se marca un ciclo activo y el store intenta recuperar el ciclo elegido por el usuario o guardado localmente. Los catálogos activos se ordenan y se convierten en listas para la interfaz; las plantillas se usan en planes de pago. La sincronización de ciclos desde GES consulta `http://localhost:3001/api/legacy/ciclos`, una dependencia local que puede no estar disponible. **Regresión:** cambio de ciclo, tipos semestral y cuatrimestral, orden y activación de catálogos, conservación de selección al recargar y plantilla aplicada a un plan. Referencias: `src/components/CiclosConfig.tsx`, `src/components/CatalogosConfig.tsx`, `src/components/PlantillasConfig.tsx`, `src/components/AppConfigSettings.tsx`, `src/store/useAppStore.ts`.
 

@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { AppConfig, DEFAULT_CONSTANCIA_PARAMS } from '../types';
 import { updateAppConfig } from '../lib/supabase';
+import { NOMBRE_APLICACION } from '../app/identidad';
 import { useAppStore } from '../store/useAppStore';
 import { Save, Image as ImageIcon, Type, ArrowLeft, Upload, Trash2, UserCheck, Database, MapPin, Hash, FileText } from 'lucide-react';
 import ReactQuill from 'react-quill-new';
@@ -28,7 +29,7 @@ interface Props {
 export const AppConfigSettings: React.FC<Props> = ({ onBack }) => {
   const { appConfig, setAppConfig } = useAppStore();
   const config = appConfig || {
-    title: 'Sistema de Control de Pagos',
+    title: NOMBRE_APLICACION,
     logoUrl: '',
     directorNombre: 'LIC. ARTURO RODRIGUEZ ISLAS',
     directorCargo: 'DIRECTOR DE CONTROL ESCOLAR',
@@ -37,7 +38,7 @@ export const AppConfigSettings: React.FC<Props> = ({ onBack }) => {
     claveEntidadUniversidad: '',
   } as any;
   
-  const [title, setTitle]                   = useState(config.title || 'Sistema de Control de Pagos');
+  const [title, setTitle]                   = useState(config.title || NOMBRE_APLICACION);
   const [logoUrl, setLogoUrl]               = useState(config.logoUrl || '');
   const [selloUrl, setSelloUrl]             = useState(config.selloUrl || '');
   const [directorNombre, setDirectorNombre] = useState(config.directorNombre || '');
@@ -141,7 +142,7 @@ export const AppConfigSettings: React.FC<Props> = ({ onBack }) => {
               className={INPUT}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Ej. Sistema de Control de Pagos"
+              placeholder={NOMBRE_APLICACION}
             />
           </div>
 

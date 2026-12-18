@@ -1,4 +1,5 @@
 import ExcelJS from 'exceljs';
+import { NOMBRE_APLICACION } from '../app/identidad';
 import { encabezadosDias, OPCIONES_PRESENTACION_PREDETERMINADAS, seccionesCuadriculaHorario,
   type OpcionesPresentacionHorario, type VistaHorario } from './cuadricula';
 import type { EntradaHorario, SesionHorario } from './types';
@@ -24,7 +25,7 @@ export async function crearXlsxHorario(
   if (!secciones.length) throw new Error('Selecciona al menos un docente o vacante para exportar.');
 
   const libro = new ExcelJS.Workbook();
-  libro.creator = 'Sistema de Control de Pagos';
+  libro.creator = NOMBRE_APLICACION;
   libro.calcProperties.fullCalcOnLoad = true;
   secciones.forEach((seccion, indice) => {
     const hoja = libro.addWorksheet(nombreHoja(seccion.titulo, indice), { pageSetup: {
