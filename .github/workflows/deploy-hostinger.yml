@@ -1,16 +1,16 @@
-# CI/CD Pipeline para Despliegue en Hostinger
-# Autor: Senior Software Engineer
-name: Deploy React App to Hostinger
+name: Despliegue manual de Cobranza
 
-# Se ejecuta cada vez que haces "push" en la rama "main". 
-# (Cambia 'main' por 'master' dependiendo de cómo se llame tu rama principal)
 on:
-  push:
-    branches:
-      - main 
+  workflow_dispatch:
+    inputs:
+      publicar:
+        description: Publicar en Cobranza después de revisar la simulación
+        type: boolean
+        default: false
 
 jobs:
   build-and-deploy:
+    if: github.ref == 'refs/heads/main'
     name: 🎉 Build & Deploy
     runs-on: ubuntu-latest
 
@@ -59,3 +59,4 @@ jobs:
           # Puedes especificar en qué carpeta de tu Hostinger colocar la App. 
           # "./" sube a la raíz del usuario FTP creado en el Paso 1
           server-dir: ./
+          dry-run: ${{ !inputs.publicar }}
