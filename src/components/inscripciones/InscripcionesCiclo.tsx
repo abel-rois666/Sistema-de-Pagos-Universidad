@@ -2,14 +2,15 @@ import BitacoraTrayectoria, { type ContextoHistorial } from './BitacoraTrayector
 import { conservarReferenciaFecha, fechaInscripcionPropuesta } from '../../inscripciones/fechaPropuesta';
 import '../ui/temaModulosEscolares.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ClipboardCheck, RefreshCw, Search, Users } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, ClipboardCheck, RefreshCw, Search, Users, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAppStore } from '../../store/useAppStore';
 import { useCicloModulo } from '../../hooks/useCicloModulo';
 import { supabase } from '../../lib/supabase';
 import { inscripcionesCicloService as service } from '../../services/inscripcionesCicloService';
-import { ETIQUETAS_INSCRIPCION, ROLES_INSCRIPCIONES, type CandidatoInscripcion, type CapturaInscripcion, type PreparacionInscripcion } from '../../inscripciones/types';
-import { fechaInstitucionalInscripciones, filtrarInscripciones, seleccionarPaginaInscripciones, situacionInscripcion } from '../../inscripciones/dominio';
+import { ETIQUETAS_INSCRIPCION, ROLES_INSCRIPCIONES, type CandidatoInscripcion, type CapturaInscripcion, type ColumnaOrdenInscripcion, type OrdenInscripciones, type PreparacionInscripcion, type SituacionInscripcion } from '../../inscripciones/types';
+import { etiquetaGradoInscripcion, etiquetaGrupoInscripcion, etiquetaTurnoInscripcion, fechaInstitucionalInscripciones, filtrarInscripciones, normalizarSeleccionMulti, opcionesFiltrosInscripciones, seleccionarPaginaInscripciones, situacionInscripcion, turnoFiltroInscripcion } from '../../inscripciones/dominio';
+import { MultiSelectFilter } from '../MultiSelectFilter';
 import SelectorCicloModulo from '../ui/SelectorCicloModulo';
 import ModalConfirmacion from '../ui/ModalConfirmacion';
 import EditorInscripcion from './EditorInscripcion';
@@ -22,13 +23,15 @@ import './inscripciones.css';
 import { Link, useSearchParams } from 'react-router-dom';
 
 export default function InscripcionesCiclo() {
-  const {currentUser,ciclos,activeCicloId}=useAppStore();
+  const {currentUser,ciclos,activeCicloId,alumnos}=useAppStore();
   const [parametros]=useSearchParams();
   const programaEnlace=parametros.get('programa');
   const cicloEnlace=parametros.get('ciclo'),enlaceAplicado=useRef('');
   const [cicloId,setCicloId]=useCicloModulo('inscripciones',ciclos,activeCicloId,currentUser?.id);
   const [filas,setFilas]=useState<CandidatoInscripcion[]>([]),[historicos,setHistoricos]=useState(Boolean(programaEnlace)),[busy,setBusy]=useState(false),[error,setError]=useState('');
-  const [fecha,setFecha]=useState(fechaInstitucionalInscripciones),[busqueda,setBusqueda]=useState(''),[plan,setPlan]=useState(''),[situacion,setSituacion]=useState('');
+  const [fecha,setFecha]=useState(fechaInstitucionalInscripciones),[busqueda,setBusqueda]=useState(''),[planesFiltro,setPlanesFiltro]=useState<string[]>([]),[situacion,setSituacion]=useState('');
+  const [gradosFiltro,setGradosFiltro]=useState<string[]>([]),[gruposFiltro,setGruposFiltro]=useState<string[]>([]),[turnosFiltro,setTurnosFiltro]=useState<string[]>([]);
+  const [orden,setOrden]=useState<OrdenInscripciones>({columna:'alumno',direccion:'asc'});
   const [seleccion,setSeleccion]=useState<string[]>([]),[pagina,setPagina]=useState(0),[editor,setEditor]=useState<CandidatoInscripcion[]|null>(null);
   const [reconciliar,setReconciliar]=useState<CandidatoInscripcion[]|null>(null),[capturasIniciales,setCapturasIniciales]=useState<Record<string,CapturaInscripcion>|undefined>();
   const [preparaciones,setPreparaciones]=useState<PreparacionInscripcion[]>([]),[soloPreparacion,setSoloPreparacion]=useState(false);
@@ -59,7 +62,7 @@ export default function InscripcionesCiclo() {
     catch(e){if(numero===consulta.current){setFilas([]);setPreparaciones([]);setConfig(null);setError((e as Error).message);}}
     finally{if(numero===consulta.current)setBusy(false);}
   },[cicloId,historicos,permitido,programaEnlace]);
-  useEffect(()=>{setFilas([]);setPreparaciones([]);setConfig(null);setSeleccion([]);setPlan('');setPagina(0);void cargar();return()=>{consulta.current++;};},[cargar]);
+  useEffect(()=>{setFilas([]);setPreparaciones([]);setConfig(null);setSeleccion([]);setPlanesFiltro([]);setGradosFiltro([]);setGruposFiltro([]);setTurnosFiltro([]);setPagina(0);void cargar();return()=>{consulta.current++;};},[cargar]);
   useEffect(()=>{
     if(!permitido||!cicloId)return;
     const avisar=()=>{if(editorAbierto.current)setNovedades(true);else void cargar();};
@@ -69,10 +72,43 @@ export default function InscripcionesCiclo() {
     window.addEventListener('focus',avisar);
     return()=>{window.removeEventListener('focus',avisar);void supabase.removeChannel(canal);};
   },[cargar,cicloId,permitido,config?.preparaciones]);
-  const filtradas=useMemo(()=>filtrarInscripciones(filas,busqueda,plan,situacion,fecha),[filas,busqueda,plan,situacion,fecha]);
+  const mapaTurnoAlumno=useMemo(()=>new Map(alumnos.map(a=>[a.id,(a.turno||'').trim()])),[alumnos]);
+  const filasEnriquecidas=useMemo(()=>filas.map(c=>({...c,turno:c.turno??mapaTurnoAlumno.get(c.alumno_id)??''})),[filas,mapaTurnoAlumno]);
+  const opcionesPlan=useMemo(()=>[...new Map<string,string>(filasEnriquecidas.map(c=>[c.plan_id,c.programa] as const)).entries()].sort((a,b)=>a[1].localeCompare(b[1],'es')),[filasEnriquecidas]);
+  const opcionesPlanIds=useMemo(()=>opcionesPlan.map(([id])=>id),[opcionesPlan]);
+  const mapaNombrePlan=useMemo(()=>new Map(opcionesPlan),[opcionesPlan]);
+  const etiquetaPlan=useCallback((id:string)=>mapaNombrePlan.get(id)||id,[mapaNombrePlan]);
+  const opcionesFiltros=useMemo(()=>opcionesFiltrosInscripciones(filasEnriquecidas),[filasEnriquecidas]);
+  const planesActivos=useMemo(()=>normalizarSeleccionMulti(planesFiltro,opcionesPlanIds),[planesFiltro,opcionesPlanIds]);
+  const gradosActivos=useMemo(()=>normalizarSeleccionMulti(gradosFiltro,opcionesFiltros.grados),[gradosFiltro,opcionesFiltros.grados]);
+  const gruposActivos=useMemo(()=>normalizarSeleccionMulti(gruposFiltro,opcionesFiltros.grupos),[gruposFiltro,opcionesFiltros.grupos]);
+  const turnosActivos=useMemo(()=>normalizarSeleccionMulti(turnosFiltro,opcionesFiltros.turnos),[turnosFiltro,opcionesFiltros.turnos]);
+  const filtradas=useMemo(()=>filtrarInscripciones(filasEnriquecidas,busqueda,'',situacion,fecha,{planes:planesActivos,grados:gradosActivos,grupos:gruposActivos,turnos:turnosActivos,orden}),[filasEnriquecidas,busqueda,planesActivos,situacion,fecha,gradosActivos,gruposActivos,turnosActivos,orden]);
   const totalPaginas=Math.max(1,Math.ceil(filtradas.length/25)),paginaActual=Math.min(pagina,totalPaginas-1),visibles=filtradas.slice(paginaActual*25,paginaActual*25+25);
-  const seleccionadas=filas.filter(c=>seleccion.includes(c.alumno_programa_id));
-  const opcionesPlan=[...new Map<string,string>(filas.map(c=>[c.plan_id,c.programa] as const)).entries()].sort((a,b)=>a[1].localeCompare(b[1],'es'));
+  const seleccionadas=useMemo(()=>filasEnriquecidas.filter(c=>seleccion.includes(c.alumno_programa_id)),[filasEnriquecidas,seleccion]);
+  const alternarOrden=(columna:ColumnaOrdenInscripcion)=>{
+    setOrden(actual=>actual.columna===columna?{columna,direccion:actual.direccion==='asc'?'desc':'asc'}:{columna,direccion:'asc'});
+    setPagina(0);
+  };
+  const encabezadoOrden=(columna:ColumnaOrdenInscripcion,etiqueta:string)=>{
+    const activo=orden.columna===columna;
+    const ariaSort:'ascending'|'descending'|'none'=activo?(orden.direccion==='asc'?'ascending':'descending'):'none';
+    return <th aria-sort={ariaSort}><button type="button" className={`ic-orden-btn ${activo?'activo':''}`} onClick={()=>alternarOrden(columna)} title={`Ordenar por ${etiqueta.toLocaleLowerCase('es')}`}><span>{etiqueta}</span>{activo?(orden.direccion==='asc'?<ArrowUp size={14} aria-hidden="true"/>:<ArrowDown size={14} aria-hidden="true"/>):<ArrowUpDown size={14} aria-hidden="true"/>}</button></th>;
+  };
+  const etiquetaMulti=(elegidos:string[],opciones:string[],todos:string,plural:string,formato?:(v:string)=>string)=>{
+    if(elegidos.length===1)return formato?formato(elegidos[0]):elegidos[0];
+    if(elegidos.length>1&&elegidos.length<opciones.length)return plural;
+    return todos;
+  };
+  const hayFiltrosActivos=Boolean(busqueda.trim()||planesActivos.length||situacion||gradosActivos.length||gruposActivos.length||turnosActivos.length);
+  const limpiarFiltros=()=>{setBusqueda('');setPlanesFiltro([]);setSituacion('');setGradosFiltro([]);setGruposFiltro([]);setTurnosFiltro([]);setPagina(0);};
+  const renderChipsMulti=(activos:string[],singular:string,plural:string,formato:(v:string)=>string,setFiltro:(fn:(prev:string[])=>string[])=>void,clave:string)=>{
+    if(!activos.length)return null;
+    if(activos.length>4){
+      return <span key={`${clave}-resumen`} className="ic-filtro-chip">{plural}: {activos.length} seleccionados<button type="button" className="ic-chip-quitar" aria-label={`Quitar filtro de ${plural.toLocaleLowerCase('es')}`} onClick={()=>{setFiltro(()=>[]);setPagina(0);}}><X size={12} aria-hidden="true"/></button></span>;
+    }
+    return activos.map(v=><span key={`${clave}-${v}`} className="ic-filtro-chip">{singular}: {formato(v)}<button type="button" className="ic-chip-quitar" aria-label={`Quitar ${singular.toLocaleLowerCase('es')} ${formato(v)}`} onClick={()=>{setFiltro(prev=>prev.filter(x=>x!==v));setPagina(0);}}><X size={12} aria-hidden="true"/></button></span>);
+  };
   const cambiarContexto=(fn:()=>void)=>seleccion.length?setAccion({titulo:'Cambiar consulta de inscripciones',mensaje:'Se retirará la selección de alumnos del ciclo anterior. Las inscripciones guardadas se conservan.',hacer:()=>{setSeleccion([]);fn();}}):fn();
   async function guardar(preparadas:{candidato:CandidatoInscripcion;captura:CapturaInscripcion}[]) {
     try{const n=await service.guardar(preparadas,cicloId,Boolean(config?.preparaciones));setEditor(null);setSeleccion([]);toast.success(`${n} inscripciones guardadas.`);await cargar();}
@@ -97,15 +133,30 @@ export default function InscripcionesCiclo() {
     <section className="ic-resumen" aria-label="Resumen de resultados filtrados">{[
       ['Alumnos distintos',new Set(filtradas.map(c=>c.alumno_id)).size],['Inscritos sin grupo',filtradas.filter(c=>situacionInscripcion(c,fecha)==='SIN_GRUPO').length],['Inscritos con grupo',filtradas.filter(c=>situacionInscripcion(c,fecha)==='CON_GRUPO').length],['Por confirmar',filtradas.filter(c=>!c.inscripcion).length],
     ].map(([nombre,n])=><div key={nombre}><strong>{n}</strong><span>{nombre}</span></div>)}</section>
-    <section className="ic-panel"><div className="ic-filtros"><label><span><Search size={14}/> Buscar alumno o programa</span><input className="ui-placeholder" value={busqueda} onChange={e=>{setBusqueda(e.target.value);setPagina(0);}} placeholder="Nombre, matrícula o plan"/></label><label>Programa<select value={plan} onChange={e=>{setPlan(e.target.value);setPagina(0);}}><option value="">Todos los programas</option>{opcionesPlan.map(([id,nombre])=><option key={id} value={id}>{nombre}</option>)}</select></label><label>Situación<select value={situacion} onChange={e=>{setSituacion(e.target.value);setPagina(0);}}><option value="">Todas las situaciones</option>{Object.entries(ETIQUETAS_INSCRIPCION).map(([k,n])=><option value={k} key={k}>{n}</option>)}</select></label></div>
+    <section className="ic-panel"><div className="ic-filtros"><label className="ic-filtro-busqueda"><span><Search size={14}/> Buscar alumno o programa</span><input className="ui-placeholder" value={busqueda} onChange={e=>{setBusqueda(e.target.value);setPagina(0);}} placeholder="Nombre, matrícula o plan"/></label>
+      <div className="ic-filtro-campo ic-filtro-programa"><span className="ic-filtro-etiqueta">Programa</span><div className="ic-multiselect-wrap" data-activo={planesActivos.length?'true':'false'}><MultiSelectFilter fullWidth hideSingleBadge ariaLabel="Filtrar por programa" label={etiquetaMulti(planesActivos,opcionesPlanIds,'Todos','Programas',etiquetaPlan)} options={opcionesPlanIds} selected={planesActivos} formatLabel={etiquetaPlan} onChange={v=>{setPlanesFiltro(normalizarSeleccionMulti(v,opcionesPlanIds));setPagina(0);}}/></div></div>
+      <label className="ic-filtro-situacion">Situación<select value={situacion} onChange={e=>{setSituacion(e.target.value);setPagina(0);}}><option value="">Todas las situaciones</option>{Object.entries(ETIQUETAS_INSCRIPCION).map(([k,n])=><option value={k} key={k}>{n}</option>)}</select></label>
+      <div className="ic-filtro-campo ic-filtro-grado"><span className="ic-filtro-etiqueta">Grado</span><div className="ic-multiselect-wrap" data-activo={gradosActivos.length?'true':'false'}><MultiSelectFilter fullWidth hideSingleBadge ariaLabel="Filtrar por grado" label={etiquetaMulti(gradosActivos,opcionesFiltros.grados,'Todos','Grados',etiquetaGradoInscripcion)} options={opcionesFiltros.grados} selected={gradosActivos} formatLabel={etiquetaGradoInscripcion} onChange={v=>{setGradosFiltro(normalizarSeleccionMulti(v,opcionesFiltros.grados));setPagina(0);}}/></div></div>
+      <div className="ic-filtro-campo ic-filtro-grupo"><span className="ic-filtro-etiqueta">Grupo</span><div className="ic-multiselect-wrap" data-activo={gruposActivos.length?'true':'false'}><MultiSelectFilter fullWidth hideSingleBadge ariaLabel="Filtrar por grupo" label={etiquetaMulti(gruposActivos,opcionesFiltros.grupos,'Todos','Grupos',etiquetaGrupoInscripcion)} options={opcionesFiltros.grupos} selected={gruposActivos} formatLabel={etiquetaGrupoInscripcion} onChange={v=>{setGruposFiltro(normalizarSeleccionMulti(v,opcionesFiltros.grupos));setPagina(0);}}/></div></div>
+      <div className="ic-filtro-campo ic-filtro-turno"><span className="ic-filtro-etiqueta">Turno</span><div className="ic-multiselect-wrap" data-activo={turnosActivos.length?'true':'false'}><MultiSelectFilter fullWidth hideSingleBadge ariaLabel="Filtrar por turno" label={etiquetaMulti(turnosActivos,opcionesFiltros.turnos,'Todos','Turnos',etiquetaTurnoInscripcion)} options={opcionesFiltros.turnos} selected={turnosActivos} formatLabel={etiquetaTurnoInscripcion} onChange={v=>{setTurnosFiltro(normalizarSeleccionMulti(v,opcionesFiltros.turnos));setPagina(0);}}/></div></div>
+    </div>
+      {hayFiltrosActivos&&<div className="ic-filtros-activos" aria-label="Filtros aplicados">
+        {busqueda.trim()&&<span className="ic-filtro-chip">Búsqueda: {busqueda.trim()}<button type="button" className="ic-chip-quitar" aria-label="Quitar búsqueda" onClick={()=>{setBusqueda('');setPagina(0);}}><X size={12} aria-hidden="true"/></button></span>}
+        {renderChipsMulti(planesActivos,'Programa','Programas',etiquetaPlan,setPlanesFiltro,'p')}
+        {situacion&&<span className="ic-filtro-chip">Situación: {ETIQUETAS_INSCRIPCION[situacion as SituacionInscripcion]||situacion}<button type="button" className="ic-chip-quitar" aria-label="Quitar filtro de situación" onClick={()=>{setSituacion('');setPagina(0);}}><X size={12} aria-hidden="true"/></button></span>}
+        {renderChipsMulti(gradosActivos,'Grado','Grados',etiquetaGradoInscripcion,setGradosFiltro,'g')}
+        {renderChipsMulti(gruposActivos,'Grupo','Grupos',etiquetaGrupoInscripcion,setGruposFiltro,'gr')}
+        {renderChipsMulti(turnosActivos,'Turno','Turnos',etiquetaTurnoInscripcion,setTurnosFiltro,'t')}
+        <button type="button" className="ic-limpiar-filtros" onClick={limpiarFiltros}><X size={14} aria-hidden="true"/>Limpiar filtros</button>
+      </div>}
       <div className="ic-acciones"><p><Users size={16}/>{filtradas.length} programas · {seleccion.length} seleccionados (incluidas otras páginas)</p><button disabled={!seleccion.length} onClick={()=>setSeleccion([])}>Quitar selección</button><button className="ic-primario" disabled={busy||!seleccion.length||seleccion.length>500} onClick={()=>abrirEditor(seleccionadas)}>Revisar inscripciones seleccionadas</button><button disabled={busy||!seleccion.length||seleccion.length>500} onClick={()=>setReconciliar(seleccionadas)}>Revisar historial seleccionado</button><button disabled={busy||!config?.puente_911||!seleccionadas.length||seleccionadas.some(c=>!c.inscripcion||c.inscripcion.estado==='CANCELADA')} onClick={()=>setAccion({titulo:'Acreditar fuentes para el 911',mensaje:`Se crearán fuentes 911 para ${seleccionadas.length} inscripciones seleccionadas, conservando fechas y evidencia. Las fuentes 911 existentes no se sobrescribirán. Los expedientes y versiones cerradas permanecen intactos; deberás recalcular y revisar el borrador correspondiente.`,hacer:async()=>{try{const r=await service.enviar911(seleccionadas);toast.success(`${r.creadas} fuentes creadas; ${r.conservadas} existentes conservadas.`);}catch(e){toast.error((e as Error).message);}}})}>Acreditar como fuentes 911</button></div>
       <p className="ic-nota">Selecciona alumnos para habilitar las acciones del lote. Para «Acreditar como fuentes 911», todos deben tener una inscripción confirmada o de baja, nunca cancelada, y la integración debe estar instalada. Después hay que recalcular el expediente 911.</p>{seleccion.length>500&&<p className="ic-aviso">Selecciona como máximo 500 programas por operación.</p>}
-      <div className="ic-scroll"><table><thead><tr><th><input aria-label="Seleccionar página visible" type="checkbox" checked={visibles.length>0&&visibles.every(c=>seleccion.includes(c.alumno_programa_id))} onChange={e=>setSeleccion(ids=>seleccionarPaginaInscripciones(ids,visibles,e.target.checked))}/></th><th>Alumno / programa</th><th>Situación al {fecha||'corte'}</th><th>Grado / ingreso</th><th>Grupo e indicios</th><th>Acciones</th></tr></thead><tbody>{visibles.map(c=><tr key={c.alumno_programa_id}><td><input aria-label={`Seleccionar ${c.matricula}`} type="checkbox" checked={seleccion.includes(c.alumno_programa_id)} onChange={e=>setSeleccion(ids=>e.target.checked?[...ids,c.alumno_programa_id]:ids.filter(id=>id!==c.alumno_programa_id))}/></td><td><strong>{c.nombre}</strong><small>{c.matricula} · {c.programa}</small><small>{c.tipo_periodo} · {c.modalidad}{c.historico?' · Programa histórico / revisar':''}</small>{!c.compatible&&<small className="ic-error">Periodicidad por revisar</small>}</td><td><span className={`ic-etiqueta ${situacionInscripcion(c,fecha)}`}>{ETIQUETAS_INSCRIPCION[situacionInscripcion(c,fecha)]}</span>{preparaciones.some(p=>p.alumno_programa_id===c.alumno_programa_id&&p.estado==='PENDIENTE')&&<small>Preparación pendiente guardada</small>}{c.inscripcion&&<small>{c.inscripcion.desde} / {c.inscripcion.hasta||'sin término'}</small>}{fechaInscripcionPropuesta(c.contexto_actual?.contexto)&&<small>Fecha propuesta revisada (aproximada)</small>}</td><td>{c.inscripcion?.grado_personal||`${c.grado_sugerido||'—'} (sugerido)`}<small>{c.inscripcion?.tipo_ingreso||'Ingreso pendiente'}</small></td><td>{c.grupos.join(', ')||'Sin grupo asignado'}<small>{c.fuentes.join(' · ')||(c.inscripcion?'Inscripción acreditada sin otros indicios':'Programa registrado; inscripción por acreditar')}</small></td><td><button disabled={busy} onClick={()=>abrirEditor([c])}>{c.inscripcion?'Revisar / editar':'Registrar inscripción'}</button>{c.inscripcion&&<button disabled={cargandoHistorial} onClick={async(e)=>{const retornoFoco=e.currentTarget;setCargandoHistorial(true);try{setHistorial({retornoFoco,cambios:await service.historial(c.inscripcion!.id),contexto:{alumno:c.nombre,matricula:c.matricula,programa:c.programa,ciclo:`${ciclo?.nombre||''} · ${ciclo?.tipo_periodo||''}`}});}catch(e){toast.error((e as Error).message);}finally{setCargandoHistorial(false);}}}>{cargandoHistorial?'Consultando historial…':'Historial de cambios'}</button>}</td></tr>)}</tbody></table></div>
+      <div className="ic-scroll"><table><thead><tr><th><input aria-label="Seleccionar página visible" type="checkbox" checked={visibles.length>0&&visibles.every(c=>seleccion.includes(c.alumno_programa_id))} onChange={e=>setSeleccion(ids=>seleccionarPaginaInscripciones(ids,visibles,e.target.checked))}/></th>{encabezadoOrden('alumno','Alumno')}{encabezadoOrden('programa','Programa')}{encabezadoOrden('situacion',`Situación al ${fecha||'corte'}`)}{encabezadoOrden('grado','Grado / ingreso')}{encabezadoOrden('turno','Turno')}{encabezadoOrden('grupo','Grupo e indicios')}<th>Acciones</th></tr></thead><tbody>{visibles.map(c=><tr key={c.alumno_programa_id}><td><input aria-label={`Seleccionar ${c.matricula}`} type="checkbox" checked={seleccion.includes(c.alumno_programa_id)} onChange={e=>setSeleccion(ids=>e.target.checked?[...ids,c.alumno_programa_id]:ids.filter(id=>id!==c.alumno_programa_id))}/></td><td><strong>{c.nombre}</strong><small>{c.matricula}</small></td><td><strong>{c.programa}</strong><small>{c.tipo_periodo} · {c.modalidad}{c.historico?' · Programa histórico / revisar':''}</small>{!c.compatible&&<small className="ic-error">Periodicidad por revisar</small>}</td><td><span className={`ic-etiqueta ${situacionInscripcion(c,fecha)}`}>{ETIQUETAS_INSCRIPCION[situacionInscripcion(c,fecha)]}</span>{preparaciones.some(p=>p.alumno_programa_id===c.alumno_programa_id&&p.estado==='PENDIENTE')&&<small>Preparación pendiente guardada</small>}{c.inscripcion&&<small>{c.inscripcion.desde} / {c.inscripcion.hasta||'sin término'}</small>}{fechaInscripcionPropuesta(c.contexto_actual?.contexto)&&<small>Fecha propuesta revisada (aproximada)</small>}</td><td>{c.inscripcion?.grado_personal||`${c.grado_sugerido||'—'} (sugerido)`}<small>{c.inscripcion?.tipo_ingreso||'Ingreso pendiente'}</small></td><td>{etiquetaTurnoInscripcion(turnoFiltroInscripcion(c))}</td><td>{c.grupos.join(', ')||'Sin grupo asignado'}<small>{c.fuentes.join(' · ')||(c.inscripcion?'Inscripción acreditada sin otros indicios':'Programa registrado; inscripción por acreditar')}</small></td><td><button disabled={busy} onClick={()=>abrirEditor([c])}>{c.inscripcion?'Revisar / editar':'Registrar inscripción'}</button>{c.inscripcion&&<button disabled={cargandoHistorial} onClick={async(e)=>{const retornoFoco=e.currentTarget;setCargandoHistorial(true);try{setHistorial({retornoFoco,cambios:await service.historial(c.inscripcion!.id),contexto:{alumno:c.nombre,matricula:c.matricula,programa:c.programa,ciclo:`${ciclo?.nombre||''} · ${ciclo?.tipo_periodo||''}`}});}catch(e){toast.error((e as Error).message);}finally{setCargandoHistorial(false);}}}>{cargandoHistorial?'Consultando historial…':'Historial de cambios'}</button>}</td></tr>)}</tbody></table></div>
       {!busy&&!filtradas.length&&<p className="ic-vacio">No hay resultados para estos filtros. Puedes incluir programas históricos o elegir otro ciclo. Ningún registro se crea automáticamente.</p>}
       <footer className="ic-paginacion"><button disabled={paginaActual===0} onClick={()=>setPagina(paginaActual-1)}>Anterior</button><span>Página {paginaActual+1} de {totalPaginas} · 25 por página</span><button disabled={paginaActual+1>=totalPaginas} onClick={()=>setPagina(paginaActual+1)}>Siguiente</button></footer>
     </section>
-    {config?.preparaciones&&<PreparacionesInscripcion key={cicloId} preparaciones={preparaciones.filter(p=>p.ciclo_id===cicloId)} filas={filas} ciclos={ciclos} integrar={config.integrar_promocion} onEditar={p=>{const c=filas.find(c=>c.alumno_programa_id===p.alumno_programa_id);if(c)abrirEditor([c]);}} onActualizar={async(avanzado)=>{if(avanzado)await useAppStore.getState().refreshAlumnos();await cargar();}}/>}
-    {editor&&<EditorInscripcion filas={editor} capturasIniciales={capturasIniciales} cicloId={cicloId} ciclos={ciclos} soloPreparacion={soloPreparacion} permitirFechaPropuesta={config?.propuesta_fecha_historial===true} ciclo={ciclo?`${ciclo.nombre} · ${ciclo.tipo_periodo}`:''} onClose={()=>setEditor(null)} onGuardar={guardar} onPreparar={config?.preparaciones?preparar:undefined}/>}
+    {config?.preparaciones&&<PreparacionesInscripcion key={cicloId} preparaciones={preparaciones.filter(p=>p.ciclo_id===cicloId)} filas={filasEnriquecidas} ciclos={ciclos} integrar={config.integrar_promocion} onEditar={p=>{const c=filasEnriquecidas.find(c=>c.alumno_programa_id===p.alumno_programa_id);if(c)abrirEditor([c]);}} onActualizar={async(avanzado)=>{if(avanzado)await useAppStore.getState().refreshAlumnos();await cargar();}}/>}
+    {editor&&<EditorInscripcion filas={editor} capturasIniciales={capturasIniciales} cicloId={cicloId} ciclos={ciclos} soloPreparacion={soloPreparacion} permitirFechaPropuesta={config?.propuesta_fecha_historial===true} ingresoUnicoActivo={config?.ingreso_unico_programa===true} ciclo={ciclo?`${ciclo.nombre} · ${ciclo.tipo_periodo}`:''} onClose={()=>setEditor(null)} onGuardar={guardar} onPreparar={config?.preparaciones?preparar:undefined}/>}
     {reconciliar&&ciclo&&<RevisarHistorialInscripciones filas={reconciliar} destino={ciclo} onClose={()=>setReconciliar(null)} onAplicar={(filas,capturas)=>{abrirEditor(filas,capturas);setReconciliar(null);}}/>}
     {historial&&<BitacoraTrayectoria retornoFoco={historial.retornoFoco} cambios={historial.cambios} contexto={historial.contexto} ciclo={id=>{const c=ciclos.find(c=>c.id===id);return c?`${c.nombre} · ${c.tipo_periodo}`:'Ciclo no disponible';}} onCerrar={()=>setHistorial(null)}/>}
     <ModalConfirmacion isOpen={Boolean(accion)} title={accion?.titulo||''} message={accion?.mensaje||''} onCancel={()=>setAccion(null)} onConfirm={()=>{const ejecutar=accion?.hacer;setAccion(null);void ejecutar?.();}}/>
