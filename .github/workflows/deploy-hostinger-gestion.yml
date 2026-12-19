@@ -1,6 +1,9 @@
-name: Despliegue manual de Gestión
+name: Despliegue de Gestión
 
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       publicar:
@@ -105,4 +108,4 @@ jobs:
           security: strict
           local-dir: ./dist/
           server-dir: ./
-          dry-run: ${{ !inputs.publicar }}
+          dry-run: ${{ github.event_name != 'push' && !inputs.publicar }}
