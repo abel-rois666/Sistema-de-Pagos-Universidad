@@ -1,8 +1,22 @@
-/** Destino después de un inicio de sesión explícito; no reemplaza enlaces de sesiones vigentes. */
+import { normalizarRuta, puedeAccederRuta } from './capacidades';
+import { leerRevisionDocumento } from '../titulacion/documentos/navegacion';
+
+/** Pantalla inicial según el perfil. */
 export function rutaInicialUsuario(rol:string){
  if(rol==='DOCENTE')return '/calificaciones';
  if(rol==='COORDINADOR FINANCIERO'||rol==='CAJERO')return '/';
  if(rol==='COORDINADOR RECURSOS HUMANOS')return '/rh';
  return '/dashboard';
 }
+/** Devuelve null cuando la sesión puede conservar la URL completa. */
+export function destinoAlRestaurarSesion(rol: string, pathname: string, search: string): string | null {
+  const ruta = normalizarRuta(pathname);
+  const inicio = rutaInicialUsuario(rol);
+  if (rol === 'DOCENTE' && ruta !== '/calificaciones') return inicio;
+  if (ruta === '/' && !search) return inicio === pathname ? null : inicio;
+  if (!puedeAccederRuta(rol, pathname)) return inicio;
+  if (ruta === '/ficha-alumno' && rol !== 'ADMINISTRADOR' && leerRevisionDocumento(search)) return inicio;
+  return null;
+}
+
 export const usaInicioFinanciero=(rol?:string)=>rol==='COORDINADOR FINANCIERO'||rol==='CAJERO';

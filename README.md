@@ -1,6 +1,6 @@
-# 🏢 Sistema de Control de Pagos 
+# CUOM Gestión
 
-Sistema web avanzado diseñado para la gestión integral de cobranza académica, planes de pago de estudiantes universitarios, emisión y seguimiento de recibos financieros e importaciones masivas. 
+Sistema integral de gestión institucional del Centro Universitario Oriente de México. Reúne control escolar y académico, gestión financiera y recursos humanos.
 
 Desarrollado con altos estándares de **UI/UX (Premium Glassmorphism)**, animaciones dinámicas y optimización completa en la nube.
 

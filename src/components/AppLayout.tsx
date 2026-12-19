@@ -1,4 +1,5 @@
 import { tituloRuta } from '../app/titulosRutas';
+import { NOMBRE_APLICACION } from '../app/identidad';
 import React, { useState, useEffect, useCallback } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
@@ -149,7 +150,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
             )}
             {isSidebarOpen && (
               <span className="font-semibold text-[15px] text-[#222222] dark:text-gray-100 line-clamp-2 leading-[1.15] tracking-tight" style={{ fontFamily: 'var(--font-display)' }}>
-                {appConfig?.title || 'CRM Universitario'}
+                {appConfig?.title || NOMBRE_APLICACION}
               </span>
             )}
           </div>
