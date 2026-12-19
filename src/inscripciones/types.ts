@@ -20,17 +20,33 @@ export interface InscripcionCiclo {
 export interface CandidatoInscripcion {
   alumno_programa_id: string; alumno_id: string; matricula: string; nombre: string;
   plan_id: string; programa: string; tipo_periodo: string; modalidad: string;
+  turno?: string | null;
   grado_sugerido: string; total_periodos: number | null; estatus_programa: string;
   historico: boolean; compatible: boolean; grupos: string[]; fuentes: string[];
   inscripcion: InscripcionCiclo | null;
   contexto_actual?:ContextoInscripcion;
-  ingreso_programa?:{fecha:string|null;calidad:string;ciclo_id:string|null};
+  ingreso_programa?:{fecha:string|null;calidad:string;ciclo_id:string|null;revision?:number};
+}
+export type ColumnaOrdenInscripcion = 'alumno' | 'programa' | 'situacion' | 'grado' | 'turno' | 'grupo';
+export type DireccionOrdenInscripcion = 'asc' | 'desc';
+export interface OrdenInscripciones {
+  columna: ColumnaOrdenInscripcion;
+  direccion: DireccionOrdenInscripcion;
+}
+export interface FiltrosAdicionalesInscripciones {
+  planes?: string[];
+  grados?: string[];
+  grupos?: string[];
+  turnos?: string[];
+  orden?: OrdenInscripciones;
 }
 export interface CapturaInscripcion {
   estado: EstadoInscripcion; desde: string; hasta: string; grado_personal: string;
   tipo_ingreso: TipoIngreso; fecha_primer_ingreso: string; evidencia: string; motivo: string;
   admitir_historico: boolean;
   ciclo_origen_id?:string;
+  actualizar_ingreso_programa?:boolean;
+  ingreso_revision?:number;
   referencia?:ReferenciaHistorialInscripcion;
 }
 export interface PreparacionInscripcion {

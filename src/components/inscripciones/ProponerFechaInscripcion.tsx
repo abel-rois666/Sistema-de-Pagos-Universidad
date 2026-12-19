@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import toast from 'react-hot-toast';
-import { X } from 'lucide-react';
+import { History, X } from 'lucide-react';
 import { consultarHistorialInscripciones } from '../../services/historialInscripcionesService';
 import { aplicarFechaInscripcion, proponerFechaInscripcion, type DestinoFechaInscripcion } from '../../inscripciones/fechaPropuesta';
 import type { HistorialInscripcion } from '../../inscripciones/historial';
 import type { CandidatoInscripcion, CapturaInscripcion } from '../../inscripciones/types';
+import AyudaContextual from '../ui/AyudaContextual';
 
 export default function ProponerFechaInscripcion({filas,destino,habilitado,ocupado,onAplicar}:{
   filas:{candidato:CandidatoInscripcion;captura:CapturaInscripcion}[];destino?:DestinoFechaInscripcion;habilitado:boolean;ocupado:boolean;
@@ -25,9 +26,11 @@ export default function ProponerFechaInscripcion({filas,destino,habilitado,ocupa
       onAplicar(cambios);setAbierto(false);toast.success(`${elegidas.length} propuestas históricas aplicadas al formulario; aún no se guardan.`);
     }catch(e){toast.error((e as Error).message);}
   }
-  return <div className="ic-ancho ic-proponer-fecha"><strong>Completar ingreso al programa y último ciclo cursado</strong>
-    <p>El ingreso al programa se propone desde el ciclo más antiguo con calificaciones; el origen, desde el último ciclo anterior al destino con calificaciones. No requiere notas en el ciclo actual. Se conservan los campos ya completados.</p><small>El guardado seguirá exigiendo fechas y documentos para todos los alumnos del lote; revisa por separado a quienes no tengan una propuesta utilizable.</small>
-    <button type="button" disabled={!habilitado||ocupado||busy||!destino||filas.length>500} onClick={()=>void consultar()}>Revisar fechas desde las calificaciones</button>
+  return <div className="ic-proponer-fecha">
+    <div className="ic-proponer-fecha-fila">
+      <button type="button" disabled={!habilitado||ocupado||busy||!destino||filas.length>500} onClick={()=>void consultar()}><History size={15} aria-hidden="true"/>Revisar fechas desde calificaciones</button>
+      <AyudaContextual etiqueta="Propuesta desde calificaciones" texto="Propone el primer ingreso (ciclo más antiguo con notas) y el ciclo anterior de origen (último ciclo previo con notas) únicamente cuando esos campos están vacíos. No completa ni modifica la fecha de inscripción en este ciclo."/>
+    </div>
     {!habilitado&&<small>La propuesta requiere la actualización de fechas de inscripción en Supabase. Puedes seguir capturando las fechas manualmente.</small>}
     {abierto&&<div className="ic-modal" role="dialog" aria-modal="true" aria-label="Revisar fechas de inscripción propuestas"><section className="ic-dialog">
       <header><div><small>PROPUESTAS / {destino?.nombre} · {destino?.tipo_periodo}</small><h2>Fecha histórica y origen: propuestas</h2></div><button type="button" aria-label="Cerrar propuestas de fecha" onClick={()=>setAbierto(false)}><X size={20}/></button></header>

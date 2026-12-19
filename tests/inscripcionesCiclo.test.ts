@@ -1,6 +1,29 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { capturaInicial, esFechaInscripcion, fechaInstitucionalInscripciones, filtrarInscripciones, normalizarOrigenInscripcion, seleccionarPaginaInscripciones, situacionInscripcion, validarCapturaInscripcion } from '../src/inscripciones/dominio';
+import {
+  capturaInicial,
+  esFechaInscripcion,
+  etiquetaGradoInscripcion,
+  etiquetaGrupoInscripcion,
+  etiquetaTurnoInscripcion,
+  fechaInstitucionalInscripciones,
+  filtrarInscripciones,
+  gradoFiltroInscripcion,
+  normalizarOrigenInscripcion,
+  normalizarSeleccionMulti,
+  OPCIONES_MOTIVO_INSCRIPCION,
+  OPCIONES_RESPALDO_INSCRIPCION,
+  opcionesFiltrosInscripciones,
+  ordenarInscripciones,
+  seleccionarPaginaInscripciones,
+  sincronizarPrimerIngreso,
+  SIN_GRADO_FILTRO,
+  SIN_GRUPO_FILTRO,
+  SIN_TURNO_FILTRO,
+  situacionInscripcion,
+  turnoFiltroInscripcion,
+  validarCapturaInscripcion,
+} from '../src/inscripciones/dominio';
 import type { CandidatoInscripcion, InscripcionCiclo } from '../src/inscripciones/types';
 const inscripcion:InscripcionCiclo={id:'i1',alumno_programa_id:'ap1',ciclo_id:'CUAT',revision:2,estado:'CONFIRMADA',desde:'2026-09-01',hasta:null,grado_personal:'2DO',tipo_ingreso:'REINGRESO',fecha_primer_ingreso:null,evidencia:'Ficha de reinscripción',motivo:'Revisión documentada',procedencia:'CONTROL_ESCOLAR',actualizado_en:'2026-10-27T00:00:00Z'};
 const persona=(cambio:Partial<CandidatoInscripcion>={}):CandidatoInscripcion=>({alumno_programa_id:'ap1',alumno_id:'a1',matricula:'PRUEBA-1',nombre:'Persona de prueba',plan_id:'p1',programa:'Derecho',tipo_periodo:'CUATRIMESTRAL',modalidad:'ESCOLARIZADA',grado_sugerido:'3',total_periodos:10,estatus_programa:'ACTIVO',historico:false,compatible:true,grupos:[],fuentes:[],inscripcion:null,...cambio});
@@ -54,4 +77,67 @@ test('filtrar y ordenar antes de paginar conserva selecciones de otras páginas 
 test('fechas válidas y fecha administrativa en México no dependen de UTC',()=>{
  assert.ok(esFechaInscripcion('2024-02-29'));assert.equal(esFechaInscripcion('2026-02-29'),false);
  assert.equal(fechaInstitucionalInscripciones(new Date('2026-10-27T02:00:00Z')),'2026-10-26');
+});
+test('filtros multiselección de grado, grupo y turno normalizan opciones y filtran antes de paginar',()=>{
+ const p1=persona({alumno_programa_id:'ap1',nombre:'Carlos',grado_sugerido:'1ER',grupos:['A1','B2'],turno:'MATUTINO'});
+ const p2=persona({alumno_programa_id:'ap2',nombre:'Beatriz',grado_sugerido:'10',grupos:[],turno:'vespertino',inscripcion:{...inscripcion,grado_personal:'2DO'}});
+ const p3=persona({alumno_programa_id:'ap3',nombre:'Andrea',grado_sugerido:'',grupos:['A1'],turno:''});
+ const filas=[p1,p2,p3];
+ const opciones=opcionesFiltrosInscripciones(filas);
+ assert.deepEqual(opciones.grados,['1','2',SIN_GRADO_FILTRO]);
+ assert.deepEqual(opciones.grupos,['A1','B2',SIN_GRUPO_FILTRO]);
+ assert.deepEqual(opciones.turnos,['MATUTINO','VESPERTINO',SIN_TURNO_FILTRO]);
+ assert.equal(gradoFiltroInscripcion(p1),'1');
+ assert.equal(etiquetaGradoInscripcion(SIN_GRADO_FILTRO),'Sin grado');
+ assert.equal(etiquetaGrupoInscripcion(SIN_GRUPO_FILTRO),'Sin grupo asignado');
+ assert.equal(turnoFiltroInscripcion(p2),'VESPERTINO');
+ assert.equal(etiquetaTurnoInscripcion('VESPERTINO'),'Vespertino');
+ assert.equal(etiquetaTurnoInscripcion(SIN_TURNO_FILTRO),'Sin turno');
+ assert.deepEqual(filtrarInscripciones(filas,'','','','2026-09-30',{grados:['1','2']}).map(c=>c.alumno_programa_id),['ap2','ap1']);
+ assert.deepEqual(filtrarInscripciones(filas,'','','','2026-09-30',{grados:[SIN_GRADO_FILTRO]}).map(c=>c.alumno_programa_id),['ap3']);
+ assert.deepEqual(filtrarInscripciones(filas,'','','','2026-09-30',{grupos:['B2',SIN_GRUPO_FILTRO]}).map(c=>c.alumno_programa_id),['ap2','ap1']);
+ assert.deepEqual(filtrarInscripciones(filas,'','','','2026-09-30',{turnos:['VESPERTINO',SIN_TURNO_FILTRO]}).map(c=>c.alumno_programa_id),['ap3','ap2']);
+ const p4=persona({alumno_programa_id:'ap4',nombre:'Diana',plan_id:'p2',programa:'Psicología'});
+ const p5=persona({alumno_programa_id:'ap5',nombre:'Elena',plan_id:'p3',programa:'Contaduría'});
+ assert.deepEqual(filtrarInscripciones([p1,p4,p5],'','','','2026-09-30',{planes:['p2','p3']}).map(c=>c.alumno_programa_id),['ap4','ap5']);
+ assert.deepEqual(normalizarSeleccionMulti(['1','2'],['1','2','3']),['1','2']);
+ assert.deepEqual(normalizarSeleccionMulti(['1','2','3'],['1','2','3']),[]);
+ assert.deepEqual(normalizarSeleccionMulti(['1'],['1']),[]);
+ assert.deepEqual(normalizarSeleccionMulti(['1','INEXISTENTE','1'],['1','2']),['1']);
+});
+test('ordenarInscripciones ordena todas las columnas soportadas sin mutar el arreglo original',()=>{
+ const a=persona({alumno_programa_id:'ap1',nombre:'Zeta',programa:'Derecho',grado_sugerido:'10',grupos:['G10'],turno:'VESPERTINO',inscripcion:null});
+ const b=persona({alumno_programa_id:'ap2',nombre:'Ana',programa:'Administración',grado_sugerido:'2',grupos:['G2'],turno:'MATUTINO',inscripcion:{...inscripcion,grado_personal:'2'}});
+ const c=persona({alumno_programa_id:'ap3',nombre:'Beto',programa:'Contaduría',grado_sugerido:'',grupos:[],turno:'',inscripcion:{...inscripcion,estado:'CANCELADA',grado_personal:''}});
+ const original=[a,b,c];
+ assert.deepEqual(ordenarInscripciones(original,{columna:'alumno',direccion:'desc'},'2026-09-30').map(x=>x.alumno_programa_id),['ap1','ap3','ap2']);
+ assert.deepEqual(ordenarInscripciones(original,{columna:'programa',direccion:'asc'},'2026-09-30').map(x=>x.alumno_programa_id),['ap2','ap3','ap1']);
+ assert.deepEqual(ordenarInscripciones(original,{columna:'situacion',direccion:'asc'},'2026-09-30').map(x=>x.alumno_programa_id),['ap2','ap1','ap3']);
+ assert.deepEqual(ordenarInscripciones(original,{columna:'grado',direccion:'asc'},'2026-09-30').map(x=>x.alumno_programa_id),['ap2','ap1','ap3']);
+ assert.deepEqual(ordenarInscripciones(original,{columna:'turno',direccion:'asc'},'2026-09-30').map(x=>x.alumno_programa_id),['ap2','ap1','ap3']);
+ assert.deepEqual(ordenarInscripciones(original,{columna:'grupo',direccion:'asc'},'2026-09-30').map(x=>x.alumno_programa_id),['ap2','ap1','ap3']);
+ assert.deepEqual(original.map(x=>x.alumno_programa_id),['ap1','ap2','ap3']);
+});
+test('los catálogos simplificados de respaldo y motivo cumplen validaciones normales e históricas',()=>{
+ for(const evidencia of OPCIONES_RESPALDO_INSCRIPCION){
+  assert.ok(evidencia.trim().length>=5,`Respaldo demasiado corto: ${evidencia}`);
+ }
+ for(const motivo of OPCIONES_MOTIVO_INSCRIPCION){
+  assert.ok(motivo.trim().length>=20,`Motivo menor a 20 caracteres para históricos: ${motivo}`);
+  const candidatoHistorico=persona({historico:true,estatus_programa:'EGRESADO',inscripcion});
+  const captura={...capturaInicial(candidatoHistorico),evidencia:OPCIONES_RESPALDO_INSCRIPCION[0],motivo,admitir_historico:true};
+  assert.deepEqual(validarCapturaInscripcion(candidatoHistorico,captura),[]);
+ }
+});
+test('sincronizarPrimerIngreso autosincroniza primer ingreso nuevo y respeta desbloqueo o fecha previa',()=>{
+ const base=capturaInicial(persona({}));
+ const nuevoSync=sincronizarPrimerIngreso({...base,tipo_ingreso:'PRIMER_INGRESO',desde:'2027-01-06'},false,false);
+ assert.equal(nuevoSync.fecha_primer_ingreso,'2027-01-06');
+ const nuevoDesbloqueado=sincronizarPrimerIngreso({...nuevoSync,fecha_primer_ingreso:'2026-12-01',desde:'2027-01-07'},true,false);
+ assert.equal(nuevoDesbloqueado.fecha_primer_ingreso,'2026-12-01');
+ const reingresoPrevio=sincronizarPrimerIngreso({...base,tipo_ingreso:'REINGRESO',desde:'2027-01-06',fecha_primer_ingreso:'2025-09-01'},false,true);
+ assert.equal(reingresoPrevio.fecha_primer_ingreso,'2025-09-01');
+ const acreditadoEnFicha=persona({ingreso_programa:{fecha:'2025-09-01',calidad:'DOCUMENTADA',ciclo_id:'2025-3',revision:1}});
+ const sinRepetirEnCiclo={...capturaInicial(acreditadoEnFicha),tipo_ingreso:'PRIMER_INGRESO' as const,desde:'2025-09-01',fecha_primer_ingreso:'',grado_personal:'1',evidencia:'Ficha de inscripción',motivo:'Confirmación de nuevo ingreso'};
+ assert.deepEqual(validarCapturaInscripcion(acreditadoEnFicha,sinRepetirEnCiclo,'2027-1'),[]);
 });
