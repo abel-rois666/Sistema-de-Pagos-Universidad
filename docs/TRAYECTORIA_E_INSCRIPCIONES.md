@@ -34,7 +34,8 @@ Planes de pago conserva la consulta de todos los planes y ciclo explícito en al
 2. Ejecutar `supabase/checks/preflight_ingreso_programa_trayectoria.sql`: requisitos presentes e ingreso aún ausente.
 3. Aplicar únicamente `supabase/migrations/20261030100000_ingreso_programa_trayectoria.sql`.
 4. Ejecutar `supabase/checks/verificar_ingreso_programa_trayectoria.sql`: dos tablas con RLS, sin escritura directa ni lectura anónima, RPC presente y separación histórica verdadera.
-5. Publicar el frontend mediante el procedimiento habitual, después de verificar la versión preparada. Probar roles reales, alta/corrección y revisión de una preparación antigua. El formulario de ingreso se deshabilita si falta la tabla nueva; no degrada a escrituras directas.
+5. Según la verificación comunicada, la migración 20261217120000 consolidó 48 programas. La Etapa 2 valida el frontend en operación y conserva la columna original y la tabla de respaldo. Consulta docs/INSCRIPCIONES_CICLO.md para el procedimiento.
+6. Publicar el frontend mediante el procedimiento habitual, después de verificar la versión preparada. Probar roles reales, alta/corrección y revisión de una preparación antigua. El formulario de ingreso se deshabilita si falta la tabla nueva; no degrada a escrituras directas.
 
 La migración crea ingreso por programa y bitácora, RPC con permiso servidor y revisión, validación de coherencia y publicación Realtime cuando existe. No carga datos, no sobrescribe fechas ni altera los flujos financieros. El seguimiento desde la ficha actualiza al guardar, con eventos y al recuperar foco; no reemplaza una captura abierta. El servidor rechaza revisiones concurrentes.
 

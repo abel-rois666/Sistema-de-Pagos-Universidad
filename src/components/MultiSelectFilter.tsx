@@ -10,9 +10,10 @@ export interface MultiSelectProps {
   formatLabel?: (v: string) => string;
   fullWidth?: boolean;
   ariaLabel?: string;
+  hideSingleBadge?: boolean;
 }
 
-export function MultiSelectFilter({ label, options, selected, onChange, formatLabel, fullWidth = false, ariaLabel }: MultiSelectProps) {
+export function MultiSelectFilter({ label, options, selected, onChange, formatLabel, fullWidth = false, ariaLabel, hideSingleBadge = false }: MultiSelectProps) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -36,6 +37,7 @@ export function MultiSelectFilter({ label, options, selected, onChange, formatLa
 
   const isActive = selected.length > 0 && selected.length < options.length;
   const isAll = selected.length === 0 || selected.length === options.length;
+  const showBadge = isActive && (!hideSingleBadge || selected.length > 1);
 
   return (
     <div className={`relative ${fullWidth ? 'w-full' : ''}`} ref={ref} onKeyDown={e=>{if(e.key==='Escape'&&open){e.stopPropagation();setOpen(false);ref.current?.querySelector<HTMLButtonElement>('button')?.focus();}}}>
@@ -50,12 +52,14 @@ export function MultiSelectFilter({ label, options, selected, onChange, formatLa
             : 'bg-white border-gray-300 text-[#45515e] hover:bg-[#f2f3f5] hover:border-gray-400 dark:bg-[#1c2228] dark:border-gray-600 dark:text-gray-200 dark:hover:bg-[#2b3747] dark:hover:border-slate-400'}`}
       >
         <span className="truncate">{label}</span>
-        {isActive && (
-          <span className="bg-[#1456f0] text-white text-[10px] font-bold rounded-full px-1.5 py-0.5 leading-none">
-            {selected.length}
-          </span>
-        )}
-        <ChevronDown size={14} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
+        <span className="flex items-center gap-1.5 shrink-0">
+          {showBadge && (
+            <span className="bg-[#1456f0] text-white text-[10px] font-bold rounded-full px-1.5 py-0.5 leading-none">
+              {selected.length}
+            </span>
+          )}
+          <ChevronDown size={14} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
+        </span>
       </button>
 
       <AnimatePresence>

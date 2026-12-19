@@ -10,8 +10,8 @@ export const AYUDAS_INSCRIPCIONES={
  grado:'Grado personal que corresponde al alumno en este ciclo. Puede mantenerse si repite. Revisa la sugerencia si estás registrando historia: su grado actual puede ser distinto. Confirmar solo la inscripción no avanza el grado general.',
  primero:'Fecha en que comenzó este programa por primera vez. Se conserva cuando reingresa y no se reemplaza por la fecha de reinscripción. Una propuesta por calificaciones es aproximada y debe revisarse.',
  estado:'Confirmada registra la inscripción del ciclo. Baja conserva su vigencia hasta el último día inscrito. Anular se usa para una inscripción capturada por error y conserva su bitácora.',
- evidencia:'Referencia verificable que demuestra la inscripción: ficha, acta o documento institucional. Indica de qué alumno o lote y periodo se trata.',
- motivo:'Explica por qué confirmas o corriges estos datos. Se conserva en la bitácora junto con los valores anteriores y nuevos.',
+ evidencia:'Selecciona el documento o acto institucional que acredita esta inscripción.',
+ motivo:'Selecciona el motivo de la confirmación o corrección. Se conserva en la bitácora junto con los valores anteriores y nuevos.',
  preparacion:'Guarda una propuesta para continuar después. Mientras esté pendiente no acredita matrícula ni cambia el grado actual. Puedes revisarla, confirmarla o cancelarla conservando su bitácora.',
  avance:'Opción adicional a confirmar matrícula. Exige inscripción anterior confirmada, grado actual igual al origen, destino exactamente siguiente y fecha efectiva que ya llegó. Conserva planes de pago. Si el alumno ya fue promovido, confirma solo su inscripción.',
 } as const;
