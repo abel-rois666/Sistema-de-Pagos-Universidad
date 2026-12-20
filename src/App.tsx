@@ -1,5 +1,5 @@
 import RecursosHumanosRuta from './app/RecursosHumanosRuta';
-import { rutaInicialUsuario,usaInicioFinanciero } from './app/inicioUsuario';
+import { rutaInicialUsuario, usaInicioFinanciero } from './app/inicioUsuario';
 import InicioArea from './app/InicioArea';
 import HerramientasEscolares from './components/certificacion/HerramientasEscolares';
 import AccesoRuta from './app/AccesoRuta';
@@ -130,7 +130,7 @@ export default function App() {
   // ── Persistencia del último ciclo seleccionado ───────────────────────────────────────
   useEffect(() => {
     if (activeCicloId) {
-      try { localStorage.setItem('current_ciclo_id', activeCicloId); } catch {}
+      try { localStorage.setItem('current_ciclo_id', activeCicloId); } catch { }
     }
   }, [activeCicloId]);
 
@@ -260,6 +260,10 @@ export default function App() {
   if (!currentUser) {
     return <Login connectionError={authConnectionError} onLogin={(u) => {
       setCurrentUser(u);
+      const abrirRevision = esRutaRevisionDocumento(location.pathname, location.search)
+        && puedeAccederRuta(u.rol, location.pathname)
+        && (location.pathname !== '/ficha-alumno' || u.rol === 'ADMINISTRADOR');
+      if (!abrirRevision) navigate(rutaInicialUsuario(u.rol), { replace: true });
 
       // Aplicar tema del usuario recién autenticado
       if (u.preferencia_tema) {
@@ -291,9 +295,11 @@ export default function App() {
                 origenComunicados={Boolean(navState.fromComunicados)}
                 onSavePlan={handleSavePlan}
                 onDeletePlan={(planId) => setPlans(prev => prev.filter(p => p.id !== planId))}
-                onBack={() => { setSelectedAlumnoId(null); navigate(navState.fromComunicados ? '/comunicados'
-                  : navState.fromCoverageReport ? '/cobertura-planes-pago' : '/', navState.fromCoverageReport
-                    ? { state: { coverageFilters: navState.coverageFilters } } : undefined); }}
+                onBack={() => {
+                  setSelectedAlumnoId(null); navigate(navState.fromComunicados ? '/comunicados'
+                    : navState.fromCoverageReport ? '/cobertura-planes-pago' : '/', navState.fromCoverageReport
+                    ? { state: { coverageFilters: navState.coverageFilters } } : undefined);
+                }}
                 onGoToPagos={(aId, cIdx, pId) => navigate('/control-ingresos', { state: { alumnoId: aId, conceptoIdx: cIdx, initialPlanId: pId, view: 'registrar', fromPlan: true, fromFicha: navState.fromFicha, fromAlumnos: navState.fromAlumnos } })}
                 onViewReceipt={(folio, aId) => navigate('/control-ingresos', { state: { view: 'consultar', searchTerm: folio, fromPlan: true, alumnoId: aId, fromFicha: navState.fromFicha, fromAlumnos: navState.fromAlumnos } })}
                 onBackToFicha={navState.fromFicha ? (id) => { setSelectedAlumnoId(id); navigate('/ficha-alumno', { state: { alumnoId: id, fromAlumnos: navState.fromAlumnos } }); } : undefined}
@@ -309,13 +315,15 @@ export default function App() {
                 onBack={() => {
                   setSelectedAlumnoId(null);
                   if (revisionDocumento || navState.programaTitulacionDocumentoId) {
-                    navigate('/reportes-escolares?vista=documentos-titulacion', { state: {
-                      alumnoDocumentoId: revisionDocumento?.alumnoId || navState.alumnoId,
-                      programaDocumentoId: revisionDocumento?.programaId || navState.programaTitulacionDocumentoId,
-                    } });
+                    navigate('/reportes-escolares?vista=documentos-titulacion', {
+                      state: {
+                        alumnoDocumentoId: revisionDocumento?.alumnoId || navState.alumnoId,
+                        programaDocumentoId: revisionDocumento?.programaId || navState.programaTitulacionDocumentoId,
+                      }
+                    });
                     return;
                   }
-                  navigate(navState.fromCoverageReport ? '/cobertura-planes-pago' : '/', navState.fromCoverageReport ? { state: { coverageFilters: navState.coverageFilters } } : undefined);
+                  navigate(navState.fromCoverageReport ? '/cobertura-planes-pago' : rutaInicialUsuario(currentUser.rol), navState.fromCoverageReport ? { state: { coverageFilters: navState.coverageFilters } } : undefined);
                 }}
                 onGoToPlan={(id, planId) => { setSelectedAlumnoId(id); navigate('/plan-pagos', { state: { alumnoId: id, initialPlanId: planId, fromFicha: true, fromAlumnos: navState.fromAlumnos } }); }}
                 onBackToAlumnos={navState.fromAlumnos ? () => { setSelectedAlumnoId(null); navigate('/alumnos'); } : undefined}
@@ -328,27 +336,27 @@ export default function App() {
           <Route path="/cobertura-planes-pago" element={
             currentUser.rol === 'ADMINISTRADOR' || currentUser.rol === 'COORDINADOR FINANCIERO'
               ? <PageWrapper keyStr="cobertura-planes-pago"><CoberturaPlanesPago /></PageWrapper>
-              : <Navigate to="/" replace />
+              : <Navigate to={rutaInicialUsuario(currentUser.rol)} replace />
           } />
           <Route path="/deudores" element={<PageWrapper keyStr="deudores"><Deudores onBack={() => navigate('/')} onNavigateToAlumno={(alumnoId) => { setSelectedAlumnoId(alumnoId); navigate('/ficha-alumno', { state: { alumnoId } }); }} /></PageWrapper>} />
-          <Route path="/ciclos" element={<PageWrapper keyStr="ciclos"><CiclosConfig onBack={() => navigate('/')} /></PageWrapper>} />
+          <Route path="/ciclos" element={<PageWrapper keyStr="ciclos"><CiclosConfig onBack={() => navigate(rutaInicialUsuario(currentUser.rol))} /></PageWrapper>} />
           <Route path="/alumnos" element={
             <PageWrapper keyStr="alumnos">
-              <AlumnosConfig 
+              <AlumnosConfig
                 onViewFicha={(id) => { setSelectedAlumnoId(id); navigate('/ficha-alumno', { state: { alumnoId: id, fromAlumnos: true } }); }}
-                onBack={() => navigate('/')}
+                onBack={() => navigate(rutaInicialUsuario(currentUser.rol))}
               />
             </PageWrapper>
           } />
           <Route path="/comunicados" element={
             currentUser.rol === 'ADMINISTRADOR' || currentUser.rol === 'COORDINADOR CONTROL ESCOLAR'
               ? <PageWrapper keyStr="comunicados"><ComunicadosEscolares /></PageWrapper>
-              : <Navigate to="/" replace />
+              : <Navigate to={rutaInicialUsuario(currentUser.rol)} replace />
           } />
           <Route path="/estadistica-911" element={<PageWrapper keyStr="estadistica-911"><Estadistica911 /></PageWrapper>} />
-          <Route path="/inscripciones" element={['ADMINISTRADOR','COORDINADOR CONTROL ESCOLAR'].includes(currentUser.rol)
+          <Route path="/inscripciones" element={['ADMINISTRADOR', 'COORDINADOR CONTROL ESCOLAR'].includes(currentUser.rol)
             ? <PageWrapper keyStr="inscripciones"><InscripcionesCiclo /></PageWrapper>
-            : <Navigate to="/" replace />} />
+            : <Navigate to={rutaInicialUsuario(currentUser.rol)} replace />} />
           <Route path="/herramientas-escolares/*" element={<HerramientasEscolares />} />
           <Route path="/control-escolar" element={<InicioArea area="escolar" />} />
 
@@ -360,12 +368,12 @@ export default function App() {
           <Route path="/reportes-escolares" element={<PageWrapper keyStr="reportes-escolares"><ReportesControlEscolar /></PageWrapper>} />
           <Route path="/reporte-egresados" element={<Navigate to="/reportes-escolares?vista=egresados" state={location.state} replace />} />
           <Route path="/aprobacion-prospectos" element={<PageWrapper keyStr="aprobacion_prospectos"><AprobacionProspectos /></PageWrapper>} />
-          <Route path="/catalogos" element={<PageWrapper keyStr="catalogos"><CatalogosConfig onBack={() => navigate('/')} /></PageWrapper>} />
-          <Route path="/plantillas" element={<PageWrapper keyStr="plantillas"><PlantillasConfig onBack={() => navigate('/')} /></PageWrapper>} />
-          <Route path="/usuarios" element={<PageWrapper keyStr="usuarios"><UsuariosConfig onBack={() => navigate('/')} /></PageWrapper>} />
+          <Route path="/catalogos" element={<PageWrapper keyStr="catalogos"><CatalogosConfig onBack={() => navigate(rutaInicialUsuario(currentUser.rol))} /></PageWrapper>} />
+          <Route path="/plantillas" element={<PageWrapper keyStr="plantillas"><PlantillasConfig onBack={() => navigate(rutaInicialUsuario(currentUser.rol))} /></PageWrapper>} />
+          <Route path="/usuarios" element={<PageWrapper keyStr="usuarios"><UsuariosConfig onBack={() => navigate(rutaInicialUsuario(currentUser.rol))} /></PageWrapper>} />
           <Route path="/configuracion-app" element={
             <PageWrapper keyStr="config_app">
-              <AppConfigSettings onBack={() => navigate('/')} />
+              <AppConfigSettings onBack={() => navigate(rutaInicialUsuario(currentUser.rol))} />
             </PageWrapper>
           } />
           <Route path="/control-ingresos/*" element={
@@ -387,7 +395,7 @@ export default function App() {
               />
             </PageWrapper>
           } />
-          <Route path="/" element={['ADMINISTRADOR','COORDINADOR FINANCIERO','CAJERO'].includes(currentUser.rol)
+          <Route path="/" element={['ADMINISTRADOR', 'COORDINADOR FINANCIERO', 'CAJERO'].includes(currentUser.rol)
             ? <PageWrapper keyStr="inicio-financiero"><Dashboard /></PageWrapper> : <InicioArea />} />
           {/* Rutas Placeholders para el Sidebar */}
           <Route path="/dashboard" element={usaInicioFinanciero(currentUser.rol) ? <PageWrapper keyStr="inicio-financiero"><Dashboard /></PageWrapper> : <InicioArea />} />
@@ -416,13 +424,13 @@ export default function App() {
           <Route path="/horarios" element={
             currentUser.rol === 'ADMINISTRADOR' || currentUser.rol === 'COORDINADOR ACADEMICO'
               ? <PageWrapper keyStr="horarios"><HorariosAcademicos /></PageWrapper>
-              : <Navigate to="/" replace />
+              : <Navigate to={rutaInicialUsuario(currentUser.rol)} replace />
           } />
           <Route path="/reportes-academicos" element={<PageWrapper keyStr="reportes-academicos"><ReportesAcademicosModule /></PageWrapper>} />
           <Route path="/rh" element={<InicioArea area="rh" />} />
-          <Route path="/rh/personal" element={<PageWrapper keyStr="rh"><RecursosHumanosRuta seccion="directorio"/></PageWrapper>} />
-          <Route path="/rh/resultados" element={<PageWrapper keyStr="rh"><RecursosHumanosRuta seccion="resultados"/></PageWrapper>} />
-          <Route path="/rh/planes" element={<PageWrapper keyStr="rh"><RecursosHumanosRuta seccion="planes"/></PageWrapper>} />
+          <Route path="/rh/personal" element={<PageWrapper keyStr="rh"><RecursosHumanosRuta seccion="directorio" /></PageWrapper>} />
+          <Route path="/rh/resultados" element={<PageWrapper keyStr="rh"><RecursosHumanosRuta seccion="resultados" /></PageWrapper>} />
+          <Route path="/rh/planes" element={<PageWrapper keyStr="rh"><RecursosHumanosRuta seccion="planes" /></PageWrapper>} />
           <Route path="/rh/evaluacion" element={
             <PageWrapper keyStr="rh_eval">
               <EvaluacionNom035 onBack={() => navigate('/rh')} />

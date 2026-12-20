@@ -3,9 +3,14 @@ import assert from 'node:assert/strict';
 import {rutaInicialUsuario,usaInicioFinanciero} from '../src/app/inicioUsuario';
 import {menuAplicacion,menuActivo,destinoActivoMenu} from '../src/app/menuAplicacion';
 import {tareasInicio} from '../src/app/inicioCatalogo';
-test('inicio explícito por perfil: Caja y Financiero usan el tablero existente; RH tiene inicio propio',()=>{
+test('inicio explícito por perfil: Caja y Financiero usan el tablero existente; cada perfil abre su dashboard inicial',()=>{
  for(const rol of ['CAJERO','COORDINADOR FINANCIERO']){assert.equal(rutaInicialUsuario(rol),'/');assert.equal(usaInicioFinanciero(rol),true);}
- assert.equal(rutaInicialUsuario('COORDINADOR RECURSOS HUMANOS'),'/rh');assert.equal(rutaInicialUsuario('DOCENTE'),'/calificaciones');assert.equal(rutaInicialUsuario('ADMINISTRADOR'),'/dashboard');assert.equal(usaInicioFinanciero('ADMINISTRADOR'),false);
+ assert.equal(rutaInicialUsuario('COORDINADOR RECURSOS HUMANOS'),'/rh');
+ assert.equal(rutaInicialUsuario('COORDINADOR CONTROL ESCOLAR'),'/control-escolar');
+ assert.equal(rutaInicialUsuario('COORDINADOR ACADEMICO'),'/control-escolar');
+ assert.equal(rutaInicialUsuario('DOCENTE'),'/calificaciones');
+ assert.equal(rutaInicialUsuario('ADMINISTRADOR'),'/dashboard');
+ assert.equal(usaInicioFinanciero('ADMINISTRADOR'),false);
 });
 test('los submenús financieros respetan exclusiones de Caja sin accesos de inicio redundantes',()=>{
  const caja=menuAplicacion('CAJERO').find(i=>i.name==='Control Financiero')!.children!;

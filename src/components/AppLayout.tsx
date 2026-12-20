@@ -105,6 +105,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
   const handleLogout = async () => {
     const { error } = await supabase.auth.signOut();
     if (error) toast.error('No se pudo cerrar la sesión. Revisa la conexión e inténtalo de nuevo.');
+    else navigate('/', { replace: true });
   };
 
   return (

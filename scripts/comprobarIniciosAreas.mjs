@@ -38,7 +38,7 @@ for(const width of [390,820,1440])for(const dark of [false,true]){
   await p.getByRole('button',{name:'Mantener barra lateral abierta'}).click();
   await p.waitForFunction(()=>document.querySelector('aside')?.getBoundingClientRect().width>=250);
   const escolar=p.locator('aside').getByRole('link',{name:'Control Escolar',exact:true});
-  await escolar.click();
+  if((await escolar.getAttribute('aria-expanded'))!=='true')await escolar.click();
   const alumnos=p.locator('aside').getByRole('link',{name:'Gestión de alumnos',exact:true});
   await alumnos.waitFor();
   await p.locator('aside').getByRole('link',{name:'Horarios',exact:true}).waitFor();
