@@ -239,3 +239,18 @@ Según la verificación comunicada por el responsable, la migración 20261217120
    - **Etapa futura (*Contract*, no preparada aún):** una vez comprobado en operación, retirar en una migración posterior la columna `inscripciones_ciclo.fecha_primer_ingreso`.
 
 **Etapa 2.** Publicar el frontend y comprobar los 48 programas consolidados en Trayectoria e Inscripciones. Validar primer ingreso, reingreso, corrección desbloqueada y lectura de ingreso en el puente 911 si está habilitado. Conservar la columna histórica y su tabla de respaldo durante esta validación.
+
+## Corrección de bloqueo al aplicar fecha propuesta desde calificaciones (18-12-2026)
+
+- En `EditorInscripcion` (`src/components/inscripciones/EditorInscripcion.tsx`), cuando se aplica una fecha de primer ingreso propuesta por `ProponerFechaInscripcion` para un candidato sin fecha previa acreditada, el botón **Bloquear** ya no desaparece sin bloquear el campo.
+- Se extrajo el helper puro `estadoBloqueoPrimerIngreso` (`src/inscripciones/dominio.ts`), que considera protegida tanto la fecha previa registrada en ficha/ciclo (`fechaPrevia`) como la fecha propuesta recién aplicada desde calificaciones (`fechaPropuestaIngreso`).
+- Al aplicar una propuesta válida con `fecha_primer_ingreso`, el campo queda **bloqueado de inmediato** (`disabled`) con botón **Desbloquear** y la nota contextual *«Fecha propuesta desde calificaciones (bloqueada para evitar cambios accidentales).»*. Pulsar **Desbloquear** habilita la edición manual y pulsar **Bloquear** restaura la fecha protegida y vuelve a deshabilitar el campo.
+
+## Etapa 3 (*Contract*): retiro de `inscripciones_ciclo.fecha_primer_ingreso` (20-12-2026)
+
+1. **Frontend preparado para cero caída:** `InscripcionCiclo.fecha_primer_ingreso` pasa a ser opcional (`?: string | null`), `inscripcionesCicloService.conContextos` omite la consulta heredada sobre `inscripciones_ciclo.fecha_primer_ingreso` cuando `ic_configuracion().ingreso_unico_programa === true` y tolera `42703` (columna ya retirada) en entornos en transición.
+2. **Archivos SQL de Etapa 3 preparados localmente (NO ejecutados en Supabase):**
+   - Preflight de solo lectura: `supabase/checks/preflight_contract_ingreso_unico_20261220.sql` (confirma `0` filas sin consolidar, `0` discrepancias, `0` sin respaldo, `0` `PRIMER_INGRESO` sin maestro y lista cualquier función/vista ajena que aún mencione la columna).
+   - Migración *Contract*: `supabase/migrations/20261220100000_contract_retirar_fecha_primer_ingreso_ciclo.sql` (reescribe `ic_validar_ingreso_canonico`, `ic_guardar_lote`, `ic_contexto_revisado`, `ic_acreditar_911` si existe e `ic_configuracion` v6; ejecuta `DROP COLUMN fecha_primer_ingreso`; conserva intacta la tabla de respaldo inmutable `inscripciones_ciclo_fecha_ingreso_respaldo` con RLS).
+   - Verificador post-aplicación: `supabase/checks/verificar_contract_ingreso_unico_20261220.sql`.
+3. **Orden obligatorio:** primero publicar este frontend actualizado, validar Etapa 2 en operación, luego ejecutar preflight → migración → verificador en Supabase.

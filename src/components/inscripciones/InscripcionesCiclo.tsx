@@ -57,7 +57,7 @@ export default function InscripcionesCiclo() {
     if(!permitido||!cicloId){setFilas([]);return;}
     setBusy(true);setError('');
     try{const [base,ajustes]=await Promise.all([service.consultar(cicloId,historicos),service.configuracion()]);
-      const [datos,pendientes]=ajustes.preparaciones?await Promise.all([service.conContextos(base),service.preparaciones(cicloId)]):[base,[]];
+      const [datos,pendientes]=ajustes.preparaciones?await Promise.all([service.conContextos(base,{ingresoUnicoActivo:ajustes.ingreso_unico_programa===true}),service.preparaciones(cicloId)]):[base,[]];
       if(numero===consulta.current){setFilas(programaEnlace?datos.filter(c=>c.alumno_programa_id===programaEnlace):datos);setPreparaciones(programaEnlace?pendientes.filter(p=>p.alumno_programa_id===programaEnlace):pendientes);setConfig(ajustes);setNovedades(false);}}
     catch(e){if(numero===consulta.current){setFilas([]);setPreparaciones([]);setConfig(null);setError((e as Error).message);}}
     finally{if(numero===consulta.current)setBusy(false);}

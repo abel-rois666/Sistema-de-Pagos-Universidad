@@ -14,7 +14,7 @@ export interface ContextoInscripcion {
 export interface InscripcionCiclo {
   id: string; alumno_programa_id: string; ciclo_id: string; revision: number;
   estado: EstadoInscripcion; desde: string; hasta: string | null; grado_personal: string;
-  tipo_ingreso: TipoIngreso; fecha_primer_ingreso: string | null; evidencia: string;
+  tipo_ingreso: TipoIngreso; fecha_primer_ingreso?: string | null; evidencia: string;
   motivo: string; procedencia: string; actualizado_en: string;
 }
 export interface CandidatoInscripcion {

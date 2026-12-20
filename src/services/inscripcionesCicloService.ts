@@ -32,7 +32,7 @@ export const inscripcionesCicloService={
     if(contextos.error&&contextos.error.code!=='PGRST205'&&contextos.error.code!=='42P01')throw contextos.error;
     return conResponsablesHistorial((data||[]).map(h=>({...h,procedencia:contextos.data?.find(c=>c.revision===h.despues.revision)})));
   },
-  async configuracion():Promise<{version:number;integrar_promocion:boolean;puente_911:boolean;preparaciones?:boolean;propuesta_fecha_inscripcion?:boolean;propuesta_fecha_historial?:boolean;ingreso_unico_programa?:boolean}> {
+  async configuracion():Promise<{version:number;integrar_promocion:boolean;puente_911:boolean;preparaciones?:boolean;propuesta_fecha_inscripcion?:boolean;propuesta_fecha_historial?:boolean;ingreso_unico_programa?:boolean;columna_fecha_ingreso_retirada?:boolean}> {
     const {data,error}=await supabase.rpc('ic_configuracion');if(error)throw error;return data;
   },
   async integrarPromocion(valor:boolean) {
@@ -42,7 +42,7 @@ export const inscripcionesCicloService={
     const {data,error}=await supabase.rpc('ic_acreditar_911',{p_fuentes:filas.map(c=>({id:c.inscripcion!.id,revision:c.inscripcion!.revision}))});
     if(error)throw error;return data;
   },
-  async conContextos(filas:CandidatoInscripcion[]):Promise<CandidatoInscripcion[]> {
+  async conContextos(filas:CandidatoInscripcion[],opciones?:{ingresoUnicoActivo?:boolean}):Promise<CandidatoInscripcion[]> {
     const contextos:ContextoInscripcion[]=[];
     const ids=filas.flatMap(c=>c.inscripcion?[c.inscripcion.id]:[]);
     for(let inicio=0;inicio<ids.length;inicio+=100) {
@@ -51,12 +51,14 @@ export const inscripcionesCicloService={
     }
     const ingresos: {alumno_programa_id:string;fecha:string|null;calidad:string;ciclo_id:string|null;revision?:number}[]=[];
     for(let i=0;i<filas.length;i+=100){const r=await fetchAllSupabase(()=>supabase.from('inscripciones_programa_ingreso').select('alumno_programa_id,fecha,calidad,ciclo_id,revision').in('alumno_programa_id',filas.slice(i,i+100).map(c=>c.alumno_programa_id)).order('alumno_programa_id'));if(r.error&&!['42P01','PGRST205'].includes(r.error.code))throw r.error;ingresos.push(...r.data||[]);}
-    const sinIngresoFechaIds=filas.filter(c=>!ingresos.some(i=>i.alumno_programa_id===c.alumno_programa_id&&i.fecha)).map(c=>c.alumno_programa_id);
     const previosCiclo=new Map<string,string>();
-    for(let i=0;i<sinIngresoFechaIds.length;i+=100){
-      const r=await fetchAllSupabase(()=>supabase.from('inscripciones_ciclo').select('alumno_programa_id,fecha_primer_ingreso,desde').in('alumno_programa_id',sinIngresoFechaIds.slice(i,i+100)).neq('estado','CANCELADA').not('fecha_primer_ingreso','is',null).order('desde',{ascending:true}).order('id'));
-      if(r.error)throw r.error;
-      for(const row of r.data||[])if(row.fecha_primer_ingreso&&!previosCiclo.has(row.alumno_programa_id))previosCiclo.set(row.alumno_programa_id,row.fecha_primer_ingreso);
+    if(!opciones?.ingresoUnicoActivo){
+      const sinIngresoFechaIds=filas.filter(c=>!ingresos.some(i=>i.alumno_programa_id===c.alumno_programa_id&&i.fecha)).map(c=>c.alumno_programa_id);
+      for(let i=0;i<sinIngresoFechaIds.length;i+=100){
+        const r=await fetchAllSupabase(()=>supabase.from('inscripciones_ciclo').select('alumno_programa_id,fecha_primer_ingreso,desde').in('alumno_programa_id',sinIngresoFechaIds.slice(i,i+100)).neq('estado','CANCELADA').not('fecha_primer_ingreso','is',null).order('desde',{ascending:true}).order('id'));
+        if(r.error){if(r.error.code==='42703')break;throw r.error;}
+        for(const row of r.data||[])if(row.fecha_primer_ingreso&&!previosCiclo.has(row.alumno_programa_id))previosCiclo.set(row.alumno_programa_id,row.fecha_primer_ingreso);
+      }
     }
     return filas.map(c=>{
       const ingresoMaestro=ingresos.find(i=>i.alumno_programa_id===c.alumno_programa_id);

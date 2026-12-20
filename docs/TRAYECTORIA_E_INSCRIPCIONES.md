@@ -53,3 +53,14 @@ El verificador informa cuántas inscripciones/preparaciones heredadas usaron fec
 ## Consulta desde Datos Generales
 
 «Ingreso y registro del programa» distingue captura (`created_at`), referencia anterior (`fecha_inscripcion`) e ingreso acreditado. El selector no cambia el programa vigente: únicamente consulta la asociación elegida. Su enlace abre Trayectoria con ese ID. No se propaga la fecha reciente de captura al historial ni se transfieren fechas entre programas. La fecha anterior conserva su edición existente, con una explicación explícita de su alcance. Cuando se necesite acreditar continuidad entre versiones de un plan se debe revisar el caso; no se genera una continuidad por nombre de carrera. Esta integración y la navegación adaptable son de frontend y no requieren SQL nuevo.
+
+## Selectores predefinidos en el modal «Ingreso al programa» (18/12/2026)
+
+- En `TabInscripcionesAlumno.tsx`, los campos de *Documento o antecedente revisado* (`evidencia`) y *Motivo del registro o corrección* (`motivo`) se unifican con el mismo componente de selectores predefinidos que utiliza Reinscripciones (`CampoSugeridoInscripcion` con `contexto="ingreso"`).
+- *Documento o antecedente revisado* reutiliza `OPCIONES_RESPALDO_INSCRIPCION` y *Motivo del registro o corrección* utiliza `OPCIONES_MOTIVO_INGRESO_PROGRAMA` (`src/inscripciones/dominio.ts`, todas las opciones con más de 10 caracteres para cumplir la validación SQL).
+- Si se abre un registro previo cuyo texto libre guardado no pertenece al catálogo, el `<select>` conserva temporalmente ese valor marcado como `(guardado)` para no perder información al consultar o guardar. No requiere cambios SQL.
+
+## Propuesta desde calificaciones y bloqueo condicional de fecha (20/12/2026)
+
+- Se incorporó `ProponerIngresoTrayectoria.tsx` dentro del modal «Ingreso al programa» reutilizando `ic_trayectorias` (`consultarHistorialInscripciones`) y la función pura `proponerIngresoProgramaDesdeHistorial` (`src/inscripciones/fechaPropuesta.ts`). Consulta el primer ciclo con materias calificadas del mismo alumno y plan, descarta empates, periodicidades mezcladas, fechas futuras o posteriores a una inscripción acreditada, y exige confirmación explícita antes de aplicar (sugiriendo `calidad = 'APROXIMADA'` y respaldo `'Historial de calificaciones revisado'` si el campo estaba vacío).
+- Se incorporó bloqueo condicional mediante `estadoBloqueoFechaIngresoPrograma` (`src/inscripciones/dominio.ts`): en registros nuevos (`revision === 0`) sin propuesta el campo permanece editable sin botón extra; cuando ya existe una fecha acreditada (`revision > 0`) o se aplica una propuesta desde calificaciones, el campo queda bloqueado con botón **Desbloquear** / **Bloquear** (restaurando la fecha protegida al volver a bloquear).
