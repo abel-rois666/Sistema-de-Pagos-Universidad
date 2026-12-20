@@ -16,6 +16,7 @@ import { academicosService } from '../../services/academicosService';
 import { useAppStore } from '../../store/useAppStore';
 import { lookupCP, getStateAbbr, STATE_MAPPING, ESTADOS_LIST, mapToLegacyCode } from '../../utils/geoUtils';
 import { calcularCURP, calcularDigitoVerificador, inferirDigito17 } from '../../utils/curpUtils';
+import { consultarCurpRenapo, ErrorConsultaCurp, mensajeErrorCurp, motivoErrorCurp, type EstadoConsultaCurp } from '../../services/consultaCurpRenapo';
 import { esSeleccionMediosValida, type MedioConocimientoEscuela } from '../../utils/medioConocimientoEscuela';
 import { formatGrado, normalizeGrado, opcionCatalogoGrado } from '../../utils/formatUtils';
 import ModalConfirmacion, { ModalConfirmacionProps } from '../ui/ModalConfirmacion';
@@ -439,7 +440,8 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
 
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [curpStatus, setCurpStatus] = useState<'idle' | 'ok' | 'error'>('idle');
+  const [curpStatus, setCurpStatus] = useState<EstadoConsultaCurp>('idle');
+  const curpError = mensajeErrorCurp(curpStatus);
   const [systemConfirmModal, setSystemConfirmModal] = useState<ModalConfirmacionProps>({ isOpen: false, title: '', message: '', onCancel: () => setSystemConfirmModal(prev => ({ ...prev, isOpen: false })) });
   
   const toTitleCase = (str: string) => {
@@ -697,40 +699,7 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
 
     await toast.promise(
       (async () => {
-        const HOST = 'curp-mexico1.p.rapidapi.com';
-        const res = await fetch(
-          `https://${HOST}/porCurp/${encodeURIComponent(curpInput)}`,
-          {
-            method: 'GET',
-            headers: {
-              'x-rapidapi-host': HOST,
-              'x-rapidapi-key': apiKey,
-              'Content-Type': 'application/json',
-            },
-            signal: AbortSignal.timeout(10000),
-          }
-        );
-
-        if (!res.ok) {
-          let body = '';
-          try { body = await res.text(); } catch { /* ignore */ }
-          throw new Error(`HTTP ${res.status}${body ? `: ${body.slice(0, 120)}` : ''}`);
-        }
-
-        const data = await res.json();
-
-        // ── Detectar error explícito de RENAPO ────────────────────────────
-        const esErrorRENAPO =
-          data?.error === true ||
-          (typeof data?.message === 'string' && data.message.toLowerCase().includes('no encontr')) ||
-          (typeof data?.status === 'string' && data.status.toLowerCase() === 'error');
-
-        if (esErrorRENAPO) throw new Error('no_encontrada');
-
-        // ── Extraer CURP oficial de la respuesta (distintas estructuras) ──
-        const curpOficial: string | undefined =
-          (data?.curp ?? data?.data?.curp ?? data?.result?.curp ?? data?.CURP)
-            ?.toString().toUpperCase();
+        const { curpOficial, ap1API, nombreAPI } = await consultarCurpRenapo(curpInput, apiKey);
 
         // ── RUTA 1: La API devuelve la CURP oficial → auto-rellenar campo ─
         if (curpOficial && curpOficial.length === 18) {
@@ -741,12 +710,6 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
         }
 
         // ── RUTA 2: Fallback — comparación demográfica ────────────────────
-        const ap1API: string =
-          data?.primerApellido ?? data?.apellidoPaterno ?? data?.primer_apellido ??
-          data?.data?.primerApellido ?? '';
-        const nombreAPI: string =
-          data?.nombres ?? data?.nombre ?? data?.data?.nombres ?? '';
-
         const ap1Local = normStr(alumno.apellido_paterno ?? '').slice(0, 5);
         const ap1Remote = normStr(ap1API).slice(0, 5);
         const coincideAp1 = !ap1API || ap1Local === ap1Remote;
@@ -759,8 +722,8 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
         const curpAPI16   = curpOficial ? curpOficial.slice(0, 16) : '';
         const coincideBase = !curpAPI16 || normStr(curpInput.slice(0, 16)) === normStr(curpAPI16);
 
-        if (curpAPI16 && !coincideBase) throw new Error('no_coincide');
-        if ((ap1API || nombreAPI) && !coincideAp1 && !coincideNom) throw new Error('no_coincide');
+        if (curpAPI16 && !coincideBase) throw new ErrorConsultaCurp('no_coincide');
+        if ((ap1API || nombreAPI) && !coincideAp1 && !coincideNom) throw new ErrorConsultaCurp('no_coincide');
 
         setCurpStatus('ok');
         return { _autoFilled: false, _curpOficial: curpInput, _demografico: true };
@@ -774,15 +737,9 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
             return 'CURP verificada por datos demográficos en RENAPO ✅';
           return 'CURP validada y certificada en RENAPO ✅';
         },
-        error: (err: Error) => {
-          if (err.message === 'no_encontrada')
-            return 'La CURP no existe en los registros oficiales de RENAPO';
-          if (err.message === 'no_coincide')
-            return 'Los datos de RENAPO no coinciden con los del alumno (revisa la homoclave o el nombre)';
-          return `Error de red: ${err.message}`;
-        },
+        error: (error: unknown) => mensajeErrorCurp(motivoErrorCurp(error)),
       }
-    ).catch(() => setCurpStatus('error'));
+    ).catch(error => setCurpStatus(motivoErrorCurp(error)));
   };
 
   /** Autocompleta los primeros 16 dígitos de la CURP con diagnóstico de campos faltantes */
@@ -1319,11 +1276,6 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
                 <ShieldCheck size={11} /> Verificada en RENAPO
               </span>
             )}
-            {curpStatus === 'error' && (
-              <span className="ml-2 inline-flex items-center gap-1 text-[10px] font-bold text-rose-500 dark:text-rose-400">
-                <ShieldX size={11} /> No encontrada
-              </span>
-            )}
           </label>
 
           {editing ? (
@@ -1348,7 +1300,7 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
                   className={`flex-1 px-3 py-2 rounded-[8px] bg-white dark:bg-[#181e25] border text-sm font-mono tracking-widest text-[#222222] dark:text-gray-100 outline-none focus:ring-2 transition-shadow uppercase ${
                     curpStatus === 'ok'
                       ? 'border-emerald-400 dark:border-emerald-600 focus:ring-emerald-400/30'
-                      : curpStatus === 'error'
+                      : curpError
                       ? 'border-rose-400 dark:border-rose-600 focus:ring-rose-400/30'
                       : 'border-[#e5e7eb] dark:border-[rgba(255,255,255,0.12)] focus:ring-[#3b82f6]'
                   }`}
@@ -1369,6 +1321,11 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
                   <span className="sm:hidden">RENAPO</span>
                 </button>
               </div>
+              {curpError && (
+                <p role="status" className="flex items-start gap-1 text-xs text-rose-700 dark:text-rose-400">
+                  <ShieldX size={12} className="mt-0.5 shrink-0" /> {curpError}
+                </p>
+              )}
 
               {/* Botón de autocalculo */}
               <button

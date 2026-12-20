@@ -28,6 +28,7 @@ import { validarPeriodicidadAcademicaPlanPago, tipoPeriodoPlanPago } from '../ut
 import { cargarPeriodicidadAcademicaAlumno } from '../services/asociacionPlanPagoService';
 import { getStateAbbr, ESTADOS_LIST, lookupCP, mapToLegacyCode } from '../utils/geoUtils';
 import { calcularCURPCompleta } from '../utils/curpUtils';
+import { consultarCurpRenapo, ErrorConsultaCurp, mensajeErrorCurp, motivoErrorCurp, type EstadoConsultaCurp } from '../services/consultaCurpRenapo';
 import { cargarProgramasVigentesPromocion, guardarPromocionAlumno } from '../services/promocionAlumnosService';
 import {
   calcularAccionPromocion, compararGrados, gradoCanonico, motivoNoPromocionTexto,
@@ -154,7 +155,8 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
   const [extrasCpLoading, setExtrasCpLoading] = useState(false);
   const [extrasCpError, setExtrasCpError] = useState<string | null>(null);
   const extrasCpAbortRef = useRef<AbortController | null>(null);
-  const [extrasCurpStatus, setExtrasCurpStatus] = useState<'idle' | 'ok' | 'error'>('idle');
+  const [extrasCurpStatus, setExtrasCurpStatus] = useState<EstadoConsultaCurp>('idle');
+  const extrasCurpError = mensajeErrorCurp(extrasCurpStatus);
 
   // Estado para el buscador GES 4
   const [terminoBusqueda, setTerminoBusqueda] = useState('');
@@ -497,28 +499,7 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
 
     await toast.promise(
       (async () => {
-        const HOST = 'curp-mexico1.p.rapidapi.com';
-        const res = await fetch(
-          `https://${HOST}/porCurp/${encodeURIComponent(curpInput)}`,
-          {
-            method: 'GET',
-            headers: { 'x-rapidapi-host': HOST, 'x-rapidapi-key': apiKey, 'Content-Type': 'application/json' },
-            signal: AbortSignal.timeout(10000),
-          }
-        );
-        if (!res.ok) {
-          let body = ''; try { body = await res.text(); } catch { /* ignore */ }
-          throw new Error(`HTTP ${res.status}${body ? `: ${body.slice(0, 120)}` : ''}`);
-        }
-        const data = await res.json();
-        const esErrorRENAPO =
-          data?.error === true ||
-          (typeof data?.message === 'string' && data.message.toLowerCase().includes('no encontr')) ||
-          (typeof data?.status === 'string' && data.status.toLowerCase() === 'error');
-        if (esErrorRENAPO) throw new Error('no_encontrada');
-
-        const curpOficial: string | undefined =
-          (data?.curp ?? data?.data?.curp ?? data?.result?.curp ?? data?.CURP)?.toString().toUpperCase();
+        const { curpOficial, ap1API, nombreAPI } = await consultarCurpRenapo(curpInput, apiKey);
 
         if (curpOficial && curpOficial.length === 18) {
           const fueActualizada = curpOficial !== curpInput;
@@ -528,8 +509,6 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
         }
 
         // Fallback: comparación demográfica
-        const ap1API: string = data?.primerApellido ?? data?.apellidoPaterno ?? data?.primer_apellido ?? data?.data?.primerApellido ?? '';
-        const nombreAPI: string = data?.nombres ?? data?.nombre ?? data?.data?.nombres ?? '';
         const curpAPI16 = curpOficial ? curpOficial.slice(0, 16) : '';
         const coincideBase = !curpAPI16 || normStr(curpInput.slice(0, 16)) === normStr(curpAPI16);
         const ap1Local  = normStr(editForm.apellido_paterno ?? '').slice(0, 5);
@@ -539,8 +518,8 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
         const nomRemote = normStr(nombreAPI).slice(0, 3);
         const coincideNom = !nombreAPI || nomLocal === nomRemote;
 
-        if (curpAPI16 && !coincideBase) throw new Error('no_coincide');
-        if ((ap1API || nombreAPI) && !coincideAp1 && !coincideNom) throw new Error('no_coincide');
+        if (curpAPI16 && !coincideBase) throw new ErrorConsultaCurp('no_coincide');
+        if ((ap1API || nombreAPI) && !coincideAp1 && !coincideNom) throw new ErrorConsultaCurp('no_coincide');
 
         setExtrasCurpStatus('ok');
         return { _autoFilled: false, _curpOficial: curpInput, _demografico: true };
@@ -552,14 +531,9 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
           if (result?._demografico) return 'CURP verificada por datos demográficos en RENAPO ✅';
           return 'CURP validada y certificada en RENAPO ✅';
         },
-        error: (err: Error) => {
-          setExtrasCurpStatus('error');
-          if (err.message === 'no_encontrada') return 'La CURP no existe en los registros de RENAPO';
-          if (err.message === 'no_coincide')   return 'Los datos de RENAPO no coinciden con el alumno';
-          return `Error de red: ${err.message}`;
-        },
+        error: (error: unknown) => mensajeErrorCurp(motivoErrorCurp(error)),
       }
-    ).catch(() => setExtrasCurpStatus('error'));
+    ).catch(error => setExtrasCurpStatus(motivoErrorCurp(error)));
   };
 
   /** Busca alumno en GES 4 usando el puente local */
@@ -1593,7 +1567,7 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
                                       setExtrasCurpStatus('idle');
                                     }}
                                     placeholder="18 CARACTERES"
-                                    className={`flex-1 border rounded-[8px] px-2 py-1.5 text-xs font-mono tracking-widest uppercase outline-none focus:ring-2 bg-white dark:bg-[#1c2228] text-gray-900 dark:text-gray-100 ${extrasCurpStatus === 'ok' ? 'border-emerald-400 focus:ring-emerald-400/30' : extrasCurpStatus === 'error' ? 'border-rose-400 focus:ring-rose-400/30' : newExtras.curp.length === 18 ? 'border-emerald-200 focus:ring-[#3b82f6]' : 'border-gray-300 dark:border-[rgba(255,255,255,0.08)] focus:ring-[#3b82f6]'}`} />
+                                    className={`flex-1 border rounded-[8px] px-2 py-1.5 text-xs font-mono tracking-widest uppercase outline-none focus:ring-2 bg-white dark:bg-[#1c2228] text-gray-900 dark:text-gray-100 ${extrasCurpStatus === 'ok' ? 'border-emerald-400 focus:ring-emerald-400/30' : extrasCurpError ? 'border-rose-400 focus:ring-rose-400/30' : newExtras.curp.length === 18 ? 'border-emerald-200 focus:ring-[#3b82f6]' : 'border-gray-300 dark:border-[rgba(255,255,255,0.08)] focus:ring-[#3b82f6]'}`} />
                                   <button type="button" onClick={extrasAutocompleteCURP}
                                     disabled={!editForm.apellido_paterno || !editForm.nombres || !newExtras.fecha_nacimiento || !newExtras.sexo || !newExtras.estado_nacimiento}
                                     title="Calcular CURP desde los datos del alumno"
@@ -1603,8 +1577,8 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
                                   <button type="button" onClick={extrasValidarCURP}
                                     disabled={newExtras.curp.length !== 18}
                                     title="Validar CURP en RENAPO vía API"
-                                    className={`flex items-center gap-1 px-2 py-1 text-[10px] font-semibold border rounded-[8px] transition-colors disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap ${extrasCurpStatus === 'ok' ? 'text-emerald-700 border-emerald-300 bg-emerald-50 dark:bg-emerald-900/20 dark:text-emerald-400' : extrasCurpStatus === 'error' ? 'text-rose-600 border-rose-300 bg-rose-50 dark:bg-rose-900/20 dark:text-rose-400' : 'text-[#45515e] dark:text-gray-300 border-gray-300 dark:border-[rgba(255,255,255,0.15)] hover:bg-gray-100 dark:hover:bg-gray-700'}`}>
-                                    {extrasCurpStatus === 'ok' ? <><ShieldCheck size={11} /> Verificada</> : extrasCurpStatus === 'error' ? <><ShieldX size={11} /> No encontrada</> : <><ShieldCheck size={11} /> RENAPO</>}
+                                    className={`flex items-center gap-1 px-2 py-1 text-[10px] font-semibold border rounded-[8px] transition-colors disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap ${extrasCurpStatus === 'ok' ? 'text-emerald-700 border-emerald-300 bg-emerald-50 dark:bg-emerald-900/20 dark:text-emerald-400' : extrasCurpError ? 'text-rose-600 border-rose-300 bg-rose-50 dark:bg-rose-900/20 dark:text-rose-400' : 'text-[#45515e] dark:text-gray-300 border-gray-300 dark:border-[rgba(255,255,255,0.15)] hover:bg-gray-100 dark:hover:bg-gray-700'}`}>
+                                    {extrasCurpStatus === 'ok' ? <><ShieldCheck size={11} /> Verificada</> : extrasCurpError ? <><ShieldX size={11} /> Reintentar</> : <><ShieldCheck size={11} /> RENAPO</>}
                                   </button>
                                 </div>
                                 {newExtras.curp.length > 0 && newExtras.curp.length < 18 && (
@@ -1613,8 +1587,8 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
                                 {extrasCurpStatus === 'ok' && (
                                   <p className="text-[10px] text-emerald-600 mt-0.5 pl-1 flex items-center gap-1"><ShieldCheck size={9} /> CURP verificada en RENAPO</p>
                                 )}
-                                {extrasCurpStatus === 'error' && (
-                                  <p className="text-[10px] text-rose-500 mt-0.5 pl-1 flex items-center gap-1"><ShieldX size={9} /> CURP no encontrada en RENAPO</p>
+                                {extrasCurpError && (
+                                  <p role="status" className="text-xs text-rose-700 dark:text-rose-400 mt-0.5 pl-1 flex items-start gap-1"><ShieldX size={12} className="mt-0.5 shrink-0" /> {extrasCurpError}</p>
                                 )}
                                 {extrasCurpStatus === 'idle' && newExtras.curp.length === 18 && (
                                   <p className="text-[10px] text-emerald-600 mt-0.5 pl-1 flex items-center gap-1"><CheckCircle size={9} /> CURP completa — pendiente de validar</p>
