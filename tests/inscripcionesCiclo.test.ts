@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {
   capturaInicial,
   esFechaInscripcion,
+  estadoBloqueoFechaIngresoPrograma,
+  estadoBloqueoPrimerIngreso,
   etiquetaGradoInscripcion,
   etiquetaGrupoInscripcion,
   etiquetaTurnoInscripcion,
@@ -11,6 +13,7 @@ import {
   gradoFiltroInscripcion,
   normalizarOrigenInscripcion,
   normalizarSeleccionMulti,
+  OPCIONES_MOTIVO_INGRESO_PROGRAMA,
   OPCIONES_MOTIVO_INSCRIPCION,
   OPCIONES_RESPALDO_INSCRIPCION,
   opcionesFiltrosInscripciones,
@@ -140,4 +143,71 @@ test('sincronizarPrimerIngreso autosincroniza primer ingreso nuevo y respeta des
  const acreditadoEnFicha=persona({ingreso_programa:{fecha:'2025-09-01',calidad:'DOCUMENTADA',ciclo_id:'2025-3',revision:1}});
  const sinRepetirEnCiclo={...capturaInicial(acreditadoEnFicha),tipo_ingreso:'PRIMER_INGRESO' as const,desde:'2025-09-01',fecha_primer_ingreso:'',grado_personal:'1',evidencia:'Ficha de inscripción',motivo:'Confirmación de nuevo ingreso'};
  assert.deepEqual(validarCapturaInscripcion(acreditadoEnFicha,sinRepetirEnCiclo,'2027-1'),[]);
+});
+test('estadoBloqueoPrimerIngreso protege fechas propuestas desde calificaciones y permite alternar bloqueo',()=>{
+ // Fecha propuesta sin fecha previa: queda bloqueada y muestra botón Desbloquear
+ const propuestaBloqueada=estadoBloqueoPrimerIngreso({lote:false,tipoIngreso:'REINGRESO',fechaPrevia:'',fechaPropuesta:'2025-09-01',desbloqueado:false});
+ assert.equal(propuestaBloqueada.fechaProtegida,'2025-09-01');
+ assert.equal(propuestaBloqueada.tieneFechaProtegida,true);
+ assert.equal(propuestaBloqueada.sincronizadoConCiclo,false);
+ assert.equal(propuestaBloqueada.bloqueado,true);
+ assert.equal(propuestaBloqueada.mostrarBoton,true);
+ // Al desbloquear, el campo queda editable y el botón Bloquear sigue visible
+ const propuestaDesbloqueada=estadoBloqueoPrimerIngreso({lote:false,tipoIngreso:'REINGRESO',fechaPrevia:'',fechaPropuesta:'2025-09-01',desbloqueado:true});
+ assert.equal(propuestaDesbloqueada.bloqueado,false);
+ assert.equal(propuestaDesbloqueada.mostrarBoton,true);
+ // Fecha previa de la ficha prevalece sobre propuesta
+ const conPrevia=estadoBloqueoPrimerIngreso({lote:false,tipoIngreso:'REINGRESO',fechaPrevia:'2024-09-01',fechaPropuesta:'2025-09-01',desbloqueado:false});
+ assert.equal(conPrevia.fechaProtegida,'2024-09-01');
+ assert.equal(conPrevia.bloqueado,true);
+ assert.equal(conPrevia.mostrarBoton,true);
+ // Primer ingreso sin fecha previa ni propuesta: autosincronizado y bloqueado
+ const primerIngresoSync=estadoBloqueoPrimerIngreso({lote:false,tipoIngreso:'PRIMER_INGRESO',fechaPrevia:'',fechaPropuesta:'',desbloqueado:false});
+ assert.equal(primerIngresoSync.sincronizadoConCiclo,true);
+ assert.equal(primerIngresoSync.bloqueado,true);
+ assert.equal(primerIngresoSync.mostrarBoton,true);
+ // Reingreso sin fecha previa ni propuesta: editable y sin botón de bloqueo
+ const vacio=estadoBloqueoPrimerIngreso({lote:false,tipoIngreso:'REINGRESO',fechaPrevia:'',fechaPropuesta:'',desbloqueado:false});
+ assert.equal(vacio.bloqueado,false);
+ assert.equal(vacio.mostrarBoton,false);
+ // Modo lote nunca bloquea ni muestra botón
+ const enLote=estadoBloqueoPrimerIngreso({lote:true,tipoIngreso:'PRIMER_INGRESO',fechaPrevia:'2024-09-01',fechaPropuesta:'2025-09-01',desbloqueado:false});
+ assert.equal(enLote.bloqueado,false);
+ assert.equal(enLote.mostrarBoton,false);
+});
+test('el catálogo de motivos para ingreso al programa no tiene duplicados y cumple el mínimo SQL',()=>{
+ assert.ok(OPCIONES_MOTIVO_INGRESO_PROGRAMA.length>=4);
+ assert.equal(new Set(OPCIONES_MOTIVO_INGRESO_PROGRAMA).size,OPCIONES_MOTIVO_INGRESO_PROGRAMA.length);
+ for(const motivo of OPCIONES_MOTIVO_INGRESO_PROGRAMA){
+  assert.ok(motivo.trim().length>=10,`Motivo menor a 10 caracteres: ${motivo}`);
+ }
+});
+test('estadoBloqueoFechaIngresoPrograma aplica bloqueo condicional en Trayectoria',()=>{
+ // Registro nuevo sin propuesta: editable y sin botón
+ const nuevo=estadoBloqueoFechaIngresoPrograma({revision:0,fechaGuardada:'',fechaPropuesta:'',desbloqueado:false});
+ assert.equal(nuevo.bloqueado,false);
+ assert.equal(nuevo.mostrarBoton,false);
+ // Registro nuevo tras aplicar propuesta desde calificaciones: bloqueado con botón Desbloquear
+ const nuevoPropuesto=estadoBloqueoFechaIngresoPrograma({revision:0,fechaGuardada:'',fechaPropuesta:'2024-10-01',desbloqueado:false});
+ assert.equal(nuevoPropuesto.bloqueado,true);
+ assert.equal(nuevoPropuesto.mostrarBoton,true);
+ assert.equal(nuevoPropuesto.fechaProtegida,'2024-10-01');
+ // Desbloqueo y re-bloqueo
+ const desbloqueado=estadoBloqueoFechaIngresoPrograma({revision:0,fechaGuardada:'',fechaPropuesta:'2024-10-01',desbloqueado:true});
+ assert.equal(desbloqueado.bloqueado,false);
+ assert.equal(desbloqueado.mostrarBoton,true);
+ // Registro existente acreditado con fecha guardada: inicia bloqueado
+ const existente=estadoBloqueoFechaIngresoPrograma({revision:2,fechaGuardada:'2023-09-01',fechaPropuesta:'',desbloqueado:false});
+ assert.equal(existente.tieneGuardada,true);
+ assert.equal(existente.bloqueado,true);
+ assert.equal(existente.mostrarBoton,true);
+ assert.equal(existente.fechaProtegida,'2023-09-01');
+ // Registro existente sin fecha guardada: editable y sin botón
+ const existenteSinFecha=estadoBloqueoFechaIngresoPrograma({revision:1,fechaGuardada:'',fechaPropuesta:'',desbloqueado:false});
+ assert.equal(existenteSinFecha.bloqueado,false);
+ assert.equal(existenteSinFecha.mostrarBoton,false);
+ // Si en un registro existente se aplica nueva propuesta, prevalece la propuesta
+ const reemplazo=estadoBloqueoFechaIngresoPrograma({revision:2,fechaGuardada:'2023-09-01',fechaPropuesta:'2024-10-01',desbloqueado:false});
+ assert.equal(reemplazo.fechaProtegida,'2024-10-01');
+ assert.equal(reemplazo.bloqueado,true);
 });

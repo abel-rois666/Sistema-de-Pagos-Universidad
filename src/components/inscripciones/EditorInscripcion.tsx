@@ -7,7 +7,7 @@ import ProponerFechaInscripcion from './ProponerFechaInscripcion';
 import CampoSugeridoInscripcion from './CampoSugeridoInscripcion';
 import ModalConfirmacion from '../ui/ModalConfirmacion';
 import type { CandidatoInscripcion, CapturaInscripcion } from '../../inscripciones/types';
-import { capturaInicial, normalizarOrigenInscripcion, sincronizarPrimerIngreso, validarCapturaInscripcion } from '../../inscripciones/dominio';
+import { capturaInicial, estadoBloqueoPrimerIngreso, normalizarOrigenInscripcion, sincronizarPrimerIngreso, validarCapturaInscripcion } from '../../inscripciones/dominio';
 import { normalizarReferenciaHistorial } from '../../inscripciones/historial';
 import type { CicloEscolar } from '../../types';
 import SelectorCicloModulo from '../ui/SelectorCicloModulo';
@@ -27,19 +27,31 @@ export default function EditorInscripcion({filas,ciclo,cicloId,ciclos=[],captura
     return sincronizarPrimerIngreso(inicial,false,Boolean(ingresoFicha?.fecha||filas[0].inscripcion?.fecha_primer_ingreso));
   });
   const [primerIngresoDesbloqueado,setPrimerIngresoDesbloqueado]=useState(false);
+  const [fechaPropuestaIngreso,setFechaPropuestaIngreso]=useState('');
   const [dirty,setDirty]=useState(Boolean(capturasIniciales)),[busy,setBusy]=useState(false),[confirmar,setConfirmar]=useState(false),[salir,setSalir]=useState(false);
   const [accion,setAccion]=useState<'CONFIRMAR'|'PREPARAR'>('CONFIRMAR'),[revisionManual,setRevisionManual]=useState(false);
   const destino=ciclos.find(c=>c.id===cicloId);
   const origenes=ciclos.filter(c=>c.id!==cicloId&&c.fecha_inicio&&destino?.fecha_inicio&&c.fecha_inicio<destino.fecha_inicio&&c.tipo_periodo?.trim().toUpperCase()===destino.tipo_periodo?.trim().toUpperCase());
-  const sincronizadoConCiclo=!lote&&datos.tipo_ingreso==='PRIMER_INGRESO'&&!tieneIngresoPrevio&&!primerIngresoDesbloqueado;
-  const primerIngresoBloqueado=!lote&&((tieneIngresoPrevio&&!primerIngresoDesbloqueado)||sincronizadoConCiclo);
+  const {
+    fechaProtegida,
+    tieneFechaProtegida,
+    sincronizadoConCiclo,
+    bloqueado: primerIngresoBloqueado,
+    mostrarBoton: mostrarBotonBloqueo,
+  }=estadoBloqueoPrimerIngreso({
+    lote,
+    tipoIngreso: datos.tipo_ingreso,
+    fechaPrevia,
+    fechaPropuesta: fechaPropuestaIngreso,
+    desbloqueado: primerIngresoDesbloqueado,
+  });
   const cambioIngresoAcreditado=!lote&&acreditadoEnFicha&&primerIngresoDesbloqueado&&datos.fecha_primer_ingreso!==ingresoFicha?.fecha;
   const actualizar=(v:Partial<DatosComunes>)=>{
     setDirty(true);
     setDatos(d=>{
       const siguiente={...d,...v};
       if(lote)return siguiente;
-      const sync=sincronizarPrimerIngreso(siguiente as CapturaInscripcion,primerIngresoDesbloqueado,tieneIngresoPrevio);
+      const sync=sincronizarPrimerIngreso(siguiente as CapturaInscripcion,primerIngresoDesbloqueado,tieneFechaProtegida);
       return {...siguiente,fecha_primer_ingreso:sync.fecha_primer_ingreso};
     });
   };
@@ -48,7 +60,7 @@ export default function EditorInscripcion({filas,ciclo,cicloId,ciclos=[],captura
     if(primerIngresoDesbloqueado){
       setPrimerIngresoDesbloqueado(false);
       setDatos(d=>{
-        if(tieneIngresoPrevio)return {...d,fecha_primer_ingreso:fechaPrevia};
+        if(tieneFechaProtegida)return {...d,fecha_primer_ingreso:fechaProtegida};
         const sync=sincronizarPrimerIngreso(d as CapturaInscripcion,false,false);
         return {...d,fecha_primer_ingreso:sync.fecha_primer_ingreso};
       });
@@ -98,17 +110,32 @@ export default function EditorInscripcion({filas,ciclo,cicloId,ciclos=[],captura
             <ProponerFechaInscripcion filas={datos.ciclo_origen_id==='__NINGUNO__'?preparadas.map(f=>({...f,captura:{...f.captura,ciclo_origen_id:'__NINGUNO__'}})):preparadas} destino={destino} habilitado={permitirFechaPropuesta} ocupado={busy||revisionManual} onAplicar={nuevas=>{
               setDirty(true);
               if(lote)setFechasAplicadas(prev=>({...prev,...Object.fromEntries(Object.entries(nuevas).map(([id,v])=>[id,{desde:v.desde,fecha_primer_ingreso:v.fecha_primer_ingreso,ciclo_origen_id:v.ciclo_origen_id,referencia:v.referencia}]))}));
-              else {const v=nuevas[filas[0].alumno_programa_id];if(v){if(v.fecha_primer_ingreso&&v.fecha_primer_ingreso!==v.desde)setPrimerIngresoDesbloqueado(true);actualizar({desde:v.desde,fecha_primer_ingreso:v.fecha_primer_ingreso,ciclo_origen_id:v.ciclo_origen_id,referencia:v.referencia});}}
+              else {
+                const v=nuevas[filas[0].alumno_programa_id];
+                if(v){
+                  const siguientePropuesta=v.fecha_primer_ingreso||'';
+                  if(siguientePropuesta){
+                    setFechaPropuestaIngreso(siguientePropuesta);
+                    setPrimerIngresoDesbloqueado(false);
+                  }
+                  setDatos(d=>{
+                    const siguiente={...d,desde:v.desde,fecha_primer_ingreso:v.fecha_primer_ingreso,ciclo_origen_id:v.ciclo_origen_id,referencia:v.referencia};
+                    const sync=sincronizarPrimerIngreso(siguiente as CapturaInscripcion,siguientePropuesta?false:primerIngresoDesbloqueado,Boolean(fechaPrevia||siguientePropuesta));
+                    return {...siguiente,fecha_primer_ingreso:sync.fecha_primer_ingreso};
+                  });
+                }
+              }
             }}/>
           </div>
           <div className="ic-grid ic-editor-grid">
             <CampoConAyuda etiqueta={datos.tipo_ingreso==='PRIMER_INGRESO'&&!(!lote&&filas[0].ingreso_programa?.ciclo_id===cicloId&&['DOCUMENTADA','APROXIMADA'].includes(filas[0].ingreso_programa.calidad))?'Primer ingreso a este programa *':'Primer ingreso a este programa (opcional)'} ayuda={ayuda.primero}>
-              <div className={!lote&&(primerIngresoBloqueado||primerIngresoDesbloqueado)?'ic-campo-bloqueable':undefined}>
+              <div className={mostrarBotonBloqueo?'ic-campo-bloqueable':undefined}>
                 <input type="date" value={datos.fecha_primer_ingreso} disabled={primerIngresoBloqueado} onChange={e=>actualizar({fecha_primer_ingreso:e.target.value})}/>
-                {!lote&&(primerIngresoBloqueado||primerIngresoDesbloqueado)&&<button type="button" className="ic-desbloquear-btn" onClick={alternarBloqueoPrimerIngreso} aria-label={primerIngresoBloqueado?'Desbloquear fecha de primer ingreso':'Bloquear fecha de primer ingreso'}>{primerIngresoBloqueado?<><LockOpen size={14} aria-hidden="true"/>Desbloquear</>:<><Lock size={14} aria-hidden="true"/>Bloquear</>}</button>}
+                {mostrarBotonBloqueo&&<button type="button" className="ic-desbloquear-btn" onClick={alternarBloqueoPrimerIngreso} aria-label={primerIngresoBloqueado?'Desbloquear fecha de primer ingreso':'Bloquear fecha de primer ingreso'}>{primerIngresoBloqueado?<><LockOpen size={14} aria-hidden="true"/>Desbloquear</>:<><Lock size={14} aria-hidden="true"/>Bloquear</>}</button>}
               </div>
               {sincronizadoConCiclo&&<small className="ic-req-contextual">Sincronizado con la fecha de inscripción de este ciclo.</small>}
               {!sincronizadoConCiclo&&primerIngresoBloqueado&&tieneIngresoPrevio&&<small>Fecha ya registrada (bloqueada para evitar cambios accidentales).</small>}
+              {!sincronizadoConCiclo&&primerIngresoBloqueado&&!tieneIngresoPrevio&&Boolean(fechaPropuestaIngreso)&&<small>Fecha propuesta desde calificaciones (bloqueada para evitar cambios accidentales).</small>}
               {cambioIngresoAcreditado&&ingresoUnicoActivo&&<small className="ic-req-contextual">Al guardar se actualizará el registro único del programa con bitácora.</small>}
             </CampoConAyuda>
             {datos.tipo_ingreso!=='PRIMER_INGRESO'&&onPreparar&&<div className="ic-origen"><div className="ic-origen-acciones"><SelectorCicloModulo className="ic-origen-selector" ciclos={origenes} cicloId={datos.ciclo_origen_id==='__NINGUNO__'?'':datos.ciclo_origen_id||''} onChange={id=>actualizar({ciclo_origen_id:id})} label="Ciclo anterior de origen" ayuda={ayuda.origen}/><button type="button" onClick={()=>actualizar({ciclo_origen_id:'__NINGUNO__'})}>Sin ciclo de origen</button></div></div>}

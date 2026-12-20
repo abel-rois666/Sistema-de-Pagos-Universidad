@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { capturaInicial, validarCapturaInscripcion } from '../src/inscripciones/dominio';
 import { normalizarReferenciaHistorial, type HistorialInscripcion } from '../src/inscripciones/historial';
-import { aplicarFechaInscripcion, conservarReferenciaFecha, fechaInscripcionPropuesta, proponerFechaInscripcion } from '../src/inscripciones/fechaPropuesta';
+import { aplicarFechaInscripcion, conservarReferenciaFecha, fechaInscripcionPropuesta, proponerFechaInscripcion, proponerIngresoProgramaDesdeHistorial } from '../src/inscripciones/fechaPropuesta';
 import type { CandidatoInscripcion } from '../src/inscripciones/types';
 const c:CandidatoInscripcion={alumno_programa_id:'ap',alumno_id:'a',plan_id:'p',matricula:'PRUEBA',nombre:'Persona ficticia',programa:'Plan',tipo_periodo:'CUATRIMESTRAL',modalidad:'ESCOLARIZADA',grado_sugerido:'3',total_periodos:10,estatus_programa:'ACTIVO',historico:false,compatible:true,grupos:['G'],fuentes:['Grupo'],inscripcion:null};
 const d={id:'cuat',nombre:'2027-1',tipo_periodo:'Cuatrimestral',fecha_inicio:'2026-10-21'};
@@ -99,4 +99,28 @@ test('primer ingreso sin día exacto requiere acreditar el mismo ciclo, no un ho
  assert.deepEqual(validarCapturaInscripcion(candidato,v,'cuat'),[]);
  assert.ok(validarCapturaInscripcion(candidato,v,'sem').length);
  assert.ok(validarCapturaInscripcion({...candidato,ingreso_programa:{...candidato.ingreso_programa,calidad:'PENDIENTE'}},v,'cuat').length);
+});
+test('proponerIngresoProgramaDesdeHistorial devuelve el primer ciclo cursado y valida integridad',()=>{
+ const prog={alumno_programa_id:'ap',alumno_id:'a',plan_id:'p',tipo_periodo:'CUATRIMESTRAL'};
+ const ok=proponerIngresoProgramaDesdeHistorial(prog,historia(),[],'2026-12-20');
+ assert.equal(ok.ciclo?.id,'viejo');
+ assert.equal(ok.fecha,'2024-10-01');
+ assert.equal(ok.materias,1);
+ // Empate en fecha más antigua
+ const empate=historia();
+ empate.ciclos.push({...empate.ciclos[0],id:'otro-viejo'});
+ assert.equal(proponerIngresoProgramaDesdeHistorial(prog,empate,[],'2026-12-20').ciclo,null);
+ // Periodicidad mezclada
+ const mixto=historia();
+ mixto.ciclos[0].tipo_periodo='Semestral';
+ assert.equal(proponerIngresoProgramaDesdeHistorial(prog,mixto,[],'2026-12-20').fecha,null);
+ // Identidad distinta
+ assert.equal(proponerIngresoProgramaDesdeHistorial(prog,{...historia(),plan_id:'otro'},[],'2026-12-20').fecha,null);
+ assert.equal(proponerIngresoProgramaDesdeHistorial(prog,{...historia(),alumno_programa_id:'otro'},[],'2026-12-20').fecha,null);
+ // Inscripción acreditada anterior a la propuesta
+ assert.equal(proponerIngresoProgramaDesdeHistorial(prog,historia(),[{estado:'CONFIRMADA',desde:'2024-09-01'}],'2026-12-20').fecha,null);
+ // Fecha futura
+ const futuro=historia();
+ futuro.ciclos=[{...futuro.ciclos[0],fecha_inicio:'2027-01-10'}];
+ assert.equal(proponerIngresoProgramaDesdeHistorial(prog,futuro,[],'2026-12-20').fecha,null);
 });

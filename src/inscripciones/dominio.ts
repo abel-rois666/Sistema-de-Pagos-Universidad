@@ -22,6 +22,14 @@ export const OPCIONES_MOTIVO_INSCRIPCION = [
   'Regularización del historial académico',
 ] as const;
 
+export const OPCIONES_MOTIVO_INGRESO_PROGRAMA = [
+  'Acreditación inicial de ingreso al programa',
+  'Confirmación de nuevo ingreso',
+  'Corrección de captura de datos',
+  'Corrección de fecha o ciclo de ingreso',
+  'Regularización del historial académico',
+] as const;
+
 export const SIN_GRADO_FILTRO = '__SIN_GRADO__';
 export const SIN_GRUPO_FILTRO = '__SIN_GRUPO__';
 export const SIN_TURNO_FILTRO = '__SIN_TURNO__';
@@ -70,6 +78,58 @@ export function sincronizarPrimerIngreso(captura:CapturaInscripcion,desbloqueado
     return {...captura,fecha_primer_ingreso:captura.desde};
   }
   return captura;
+}
+
+export function estadoBloqueoPrimerIngreso({
+  lote,
+  tipoIngreso,
+  fechaPrevia,
+  fechaPropuesta,
+  desbloqueado,
+}: {
+  lote: boolean;
+  tipoIngreso: CapturaInscripcion['tipo_ingreso'] | '';
+  fechaPrevia: string;
+  fechaPropuesta: string;
+  desbloqueado: boolean;
+}) {
+  const fechaProtegida = lote ? '' : (fechaPrevia || fechaPropuesta || '');
+  const tieneFechaProtegida = Boolean(fechaProtegida);
+  const sincronizadoConCiclo = !lote && tipoIngreso === 'PRIMER_INGRESO' && !tieneFechaProtegida && !desbloqueado;
+  const bloqueado = !lote && ((tieneFechaProtegida && !desbloqueado) || sincronizadoConCiclo);
+  const mostrarBoton = !lote && (bloqueado || desbloqueado);
+  return {
+    fechaProtegida,
+    tieneFechaProtegida,
+    sincronizadoConCiclo,
+    bloqueado,
+    mostrarBoton,
+  };
+}
+
+export function estadoBloqueoFechaIngresoPrograma({
+  revision,
+  fechaGuardada,
+  fechaPropuesta,
+  desbloqueado,
+}: {
+  revision: number;
+  fechaGuardada: string;
+  fechaPropuesta: string;
+  desbloqueado: boolean;
+}) {
+  const tieneGuardada = revision > 0 && Boolean(fechaGuardada);
+  const fechaProtegida = fechaPropuesta || (tieneGuardada ? fechaGuardada : '');
+  const tieneFechaProtegida = Boolean(fechaProtegida);
+  const bloqueado = tieneFechaProtegida && !desbloqueado;
+  const mostrarBoton = tieneFechaProtegida;
+  return {
+    fechaProtegida,
+    tieneGuardada,
+    tieneFechaProtegida,
+    bloqueado,
+    mostrarBoton,
+  };
 }
 export function validarCapturaInscripcion(c:CandidatoInscripcion,v:CapturaInscripcion,cicloId?:string):string[] {
   const errores:string[]=[];

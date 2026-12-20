@@ -1,11 +1,40 @@
 import type { CicloEscolar } from '../types';
-import { esFechaInscripcion } from './dominio';
+import { esFechaInscripcion, fechaInstitucionalInscripciones } from './dominio';
 import type { CicloHistorialInscripcion, HistorialInscripcion } from './historial';
-import type { CandidatoInscripcion, CapturaInscripcion, ReferenciaHistorialInscripcion } from './types';
+import type { CandidatoInscripcion, CapturaInscripcion, InscripcionCiclo, ReferenciaHistorialInscripcion } from './types';
 
 export type DestinoFechaInscripcion=Pick<CicloEscolar,'id'|'nombre'|'tipo_periodo'|'fecha_inicio'>;
 export type PropuestaFechaInscripcion={fecha:string|null;cicloFecha:CicloHistorialInscripcion|null;origen:CicloHistorialInscripcion|null;motivo:string;motivoOrigen:string;materias:number};
+export type PropuestaIngresoPrograma={ciclo:CicloHistorialInscripcion|null;fecha:string|null;materias:number;motivo:string};
 const periodo=(v:string)=>v.trim().toUpperCase();
+
+/** Propone el primer ciclo cursado y su fecha de inicio para acreditar el ingreso maestro en Trayectoria. */
+export function proponerIngresoProgramaDesdeHistorial(
+  programa:{alumno_programa_id:string;alumno_id:string;plan_id:string;tipo_periodo:string},
+  h:HistorialInscripcion,
+  inscripcionesAcreditadas:readonly Pick<InscripcionCiclo,'estado'|'desde'>[]=[],
+  hoy=fechaInstitucionalInscripciones(),
+):PropuestaIngresoPrograma {
+  const no=(motivo:string):PropuestaIngresoPrograma=>({ciclo:null,fecha:null,materias:0,motivo});
+  if(h.alumno_programa_id!==programa.alumno_programa_id)return no('El historial no corresponde al programa consultado.');
+  if((h.alumno_id&&h.alumno_id!==programa.alumno_id)||(h.plan_id&&h.plan_id!==programa.plan_id))return no('El historial no corresponde al mismo alumno y plan de estudio.');
+  const notas=h.ciclos.filter(x=>x.materias.length>0);
+  if(!notas.length)return no('No hay materias con calificaciones registradas en este programa.');
+  if(notas.some(x=>periodo(x.tipo_periodo)!==periodo(programa.tipo_periodo)))return no('Hay calificaciones asociadas a otra periodicidad. Revisa sus ciclos.');
+  if(notas.some(x=>!x.fecha_inicio||!esFechaInscripcion(x.fecha_inicio)||x.materias.some(m=>m.registros<1)))return no('Faltan fechas válidas o calificaciones verificables para ordenar el historial.');
+  if(new Set(notas.map(x=>x.id)).size!==notas.length)return no('Hay ciclos duplicados en la trayectoria; vuelve a consultar.');
+  const ordenados=[...notas].sort((a,b)=>a.fecha_inicio!.localeCompare(b.fecha_inicio!)||a.id.localeCompare(b.id));
+  const primero=ordenados[0];
+  if(ordenados.filter(x=>x.fecha_inicio===primero.fecha_inicio).length!==1)return no('Dos ciclos comparten la fecha más antigua; revisa manualmente el ingreso.');
+  if(primero.fecha_inicio!>hoy)return no('El primer ciclo con calificaciones inicia en una fecha futura; revisa sus fechas antes de acreditar.');
+  if(inscripcionesAcreditadas.some(i=>i.estado!=='CANCELADA'&&esFechaInscripcion(i.desde)&&i.desde<primero.fecha_inicio!))return no('Existe una inscripción acreditada anterior al primer ciclo con calificaciones; revisa la discrepancia manualmente.');
+  return {
+    ciclo:primero,
+    fecha:primero.fecha_inicio!,
+    materias:primero.materias.length,
+    motivo:'Primer ciclo con calificaciones registradas en este programa. La fecha corresponde al inicio del ciclo y es aproximada.',
+  };
+}
 
 /** Propone por separado inicio histórico y último ciclo anterior con calificaciones. */
 export function proponerFechaInscripcion(c:CandidatoInscripcion,v:CapturaInscripcion,h:HistorialInscripcion,d?:DestinoFechaInscripcion):PropuestaFechaInscripcion {
