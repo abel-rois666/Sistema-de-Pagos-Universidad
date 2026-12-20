@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 import { createClient } from '@supabase/supabase-js';
+import { NOMBRE_APLICACION } from '../app/identidad';
 import type { PaymentPlan, Alumno, CicloEscolar, Recibo, ReciboDetalle } from '../types';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://placeholder-url.supabase.co';
@@ -519,7 +520,7 @@ export const getAppConfig = async (): Promise<import('../types').AppConfig> => {
   };
 
   const defaults: import('../types').AppConfig = {
-    title: 'Sistema de Control de Pagos',
+    title: NOMBRE_APLICACION,
     logoUrl: '',
     selloUrl: '',
     directorNombre: 'LIC. ARTURO RODRIGUEZ ISLAS',

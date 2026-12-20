@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { FileText, User, BarChart3, Users, GraduationCap, Calendar, AlertCircle, Wallet, ChevronDown, TrendingDown, ClipboardList, FileCheck2 } from 'lucide-react';
 
 import { puedeAccederRuta } from '../app/capacidades';
+import { NOMBRE_APLICACION } from '../app/identidad';
 import { useAppStore } from '../store/useAppStore';
 import { useDashboardStats } from '../hooks/useDashboardStats';
 import { useCicloModulo } from '../hooks/useCicloModulo';
@@ -179,7 +180,7 @@ export default function Dashboard() {
           <div className="tablero-marca">
             {appConfig?.logoUrl ? <img src={appConfig.logoUrl} alt="" className="h-5 w-auto grayscale"/>
               : <div className="w-5 h-5 bg-[#181e25] dark:bg-[#3b82f6] rounded-[4px] flex items-center justify-center text-white text-[10px] font-semibold">U</div>}
-            <span>{appConfig?.title || 'Sistema de Control de Pagos'}</span>
+            <span>{appConfig?.title || NOMBRE_APLICACION}</span>
           </div>
           <div className="tablero-pie-datos">
             <span className="tablero-pie-ciclo"><Calendar size={11} aria-hidden="true"/>Ciclo activo: <strong>{activeCiclo?.nombre || '—'}</strong></span>

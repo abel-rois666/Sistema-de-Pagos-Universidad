@@ -7,6 +7,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { supabase, getAppConfig, fetchAllSupabase } from '../../lib/supabase';
 import { ChevronRight, FileSpreadsheet, AlertTriangle, ChevronLeft, Settings, Save, ChevronDown, ChevronUp, ShieldCheck, ShieldAlert } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { consultarCurpRenapo, ErrorConsultaCurp, mensajeErrorCurp, motivoErrorCurp } from '../../services/consultaCurpRenapo';
 import { generarLayoutTitulacionDGAIR, TitulacionAlumnoData, TIPOS_ANTECEDENTE_CATALOGO, generateFolioControl, prepararDatosLayoutTitulacion } from '../../utils/titulacionExportUtils';
 import type { AppConfig, Empleado } from '../../types';
 import { getEntidadInfo, OPCIONES_ENTIDAD_ANTECEDENTE } from '../../titulacion/layoutTitulacion';
@@ -297,27 +298,12 @@ export default function WizardLayoutTitulacion() {
 
     await toast.promise(
       (async () => {
-        const HOST = 'curp-mexico1.p.rapidapi.com';
-        const res = await fetch(`https://${HOST}/porCurp/${encodeURIComponent(curpInput)}`, {
-          method: 'GET',
-          headers: { 'x-rapidapi-host': HOST, 'x-rapidapi-key': apiKey, 'Content-Type': 'application/json' },
-          signal: AbortSignal.timeout(10000),
-        });
-
-        if (!res.ok) throw new Error('HTTP Error');
-        const data = await res.json();
-        const esErrorRENAPO = data?.error === true || (typeof data?.message === 'string' && data.message.toLowerCase().includes('no encontr'));
-        if (esErrorRENAPO) throw new Error('no_encontrada');
-
-        const curpOficial = (data?.curp ?? data?.data?.curp ?? data?.result?.curp ?? data?.CURP)?.toString().toUpperCase();
+        const { curpOficial, ap1API, nombreAPI } = await consultarCurpRenapo(curpInput, apiKey);
 
         if (curpOficial && curpOficial.length === 18) {
           setQueue(prev => prev.map(q => q.alumno.uid === uid ? { ...q, alumno: { ...q.alumno, curp: curpOficial, doc_curp: 'APROBADO' } } : q));
           return;
         }
-
-        const ap1API = data?.primerApellido ?? data?.apellidoPaterno ?? data?.data?.primerApellido ?? '';
-        const nombreAPI = data?.nombres ?? data?.nombre ?? data?.data?.nombres ?? '';
 
         const ap1Local = normStr(item.alumno.apellido_paterno ?? '').slice(0, 5);
         const ap1Remote = normStr(ap1API).slice(0, 5);
@@ -325,17 +311,17 @@ export default function WizardLayoutTitulacion() {
         const nomRemote = normStr(nombreAPI).slice(0, 3);
 
         const coincideBase = !curpOficial || normStr(curpInput.slice(0, 16)) === normStr(curpOficial.slice(0, 16));
-        if (curpOficial && !coincideBase) throw new Error('no_coincide');
-        if ((ap1API || nombreAPI) && ap1Local !== ap1Remote && nomLocal !== nomRemote) throw new Error('no_coincide');
+        if (curpOficial && !coincideBase) throw new ErrorConsultaCurp('no_coincide');
+        if ((ap1API || nombreAPI) && ap1Local !== ap1Remote && nomLocal !== nomRemote) throw new ErrorConsultaCurp('no_coincide');
 
         setQueue(prev => prev.map(q => q.alumno.uid === uid ? { ...q, alumno: { ...q.alumno, doc_curp: 'APROBADO' } } : q));
       })(),
       {
         loading: 'Consultando RENAPO...',
         success: 'CURP verificada correctamente',
-        error: (err: any) => err.message === 'no_encontrada' ? 'CURP no existe en RENAPO' : 'Los datos no coinciden'
+        error: (error: unknown) => mensajeErrorCurp(motivoErrorCurp(error)),
       }
-    );
+    ).catch(() => undefined);
   };
 
   const handleExportar = async () => {

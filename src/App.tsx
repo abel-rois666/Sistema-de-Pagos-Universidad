@@ -1,9 +1,9 @@
 import RecursosHumanosRuta from './app/RecursosHumanosRuta';
-import { rutaInicialUsuario, usaInicioFinanciero } from './app/inicioUsuario';
+import { destinoAlRestaurarSesion, rutaInicialUsuario, usaInicioFinanciero } from './app/inicioUsuario';
 import InicioArea from './app/InicioArea';
 import HerramientasEscolares from './components/certificacion/HerramientasEscolares';
 import AccesoRuta from './app/AccesoRuta';
-import { puedeAccederRuta, ROL_COORDINACION_ACADEMICA } from './app/capacidades';
+import { normalizarRuta, ROL_COORDINACION_ACADEMICA } from './app/capacidades';
 import PaginaNoEncontrada from './app/PaginaNoEncontrada';
 import notificar from 'react-hot-toast';
 import LimiteError from './app/LimiteError';
@@ -15,7 +15,7 @@ import { supabase, savePlan } from './lib/supabase';
 import { PaymentPlan, CatalogoItem, Catalogos } from './types';
 
 import { useAppStore } from './store/useAppStore';
-import { esRutaRevisionDocumento, leerRevisionDocumento } from './titulacion/documentos/navegacion';
+import { leerRevisionDocumento } from './titulacion/documentos/navegacion';
 const PlanPagos = lazy(() => import('./components/PlanPagos'));
 const FichaAlumno = lazy(() => import('./components/FichaAlumno'));
 const Estadisticas = lazy(() => import('./components/Estadisticas'));
@@ -119,7 +119,7 @@ export default function App() {
   const navigate = useNavigate();
   const location = useLocation();
   const navState = (location.state || {}) as any;
-  const revisionDocumento = location.pathname === '/ficha-alumno' && currentUser?.rol === 'ADMINISTRADOR'
+  const revisionDocumento = normalizarRuta(location.pathname) === '/ficha-alumno' && currentUser?.rol === 'ADMINISTRADOR'
     ? leerRevisionDocumento(location.search) : null;
   const [selectedAlumnoId, setSelectedAlumnoId] = useState<string | null>(navState.alumnoId || null);
 
@@ -165,10 +165,8 @@ export default function App() {
           }
           const u = perfil as Usuario;
           setCurrentUser(u);
-          const abrirRevision = esRutaRevisionDocumento(location.pathname, location.search)
-            && puedeAccederRuta(u.rol, location.pathname)
-            && (location.pathname !== '/ficha-alumno' || u.rol === 'ADMINISTRADOR');
-          if (!abrirRevision) navigate(rutaInicialUsuario(u.rol), { replace: true });
+          const destino = destinoAlRestaurarSesion(u.rol, location.pathname, location.search);
+          if (destino) navigate(destino, { replace: true });
           // Aplicar tema guardado
           if (u.preferencia_tema) {
             const root = window.document.documentElement;
@@ -246,7 +244,7 @@ export default function App() {
   };
   // Guard para rol DOCENTE (Debe ir antes de los early returns por las reglas de Hooks)
   useEffect(() => {
-    if (currentUser?.rol === 'DOCENTE' && location.pathname !== '/calificaciones') {
+    if (currentUser?.rol === 'DOCENTE' && normalizarRuta(location.pathname) !== '/calificaciones') {
       navigate('/calificaciones', { replace: true });
     }
   }, [currentUser, location.pathname, navigate]);
@@ -260,10 +258,8 @@ export default function App() {
   if (!currentUser) {
     return <Login connectionError={authConnectionError} onLogin={(u) => {
       setCurrentUser(u);
-      const abrirRevision = esRutaRevisionDocumento(location.pathname, location.search)
-        && puedeAccederRuta(u.rol, location.pathname)
-        && (location.pathname !== '/ficha-alumno' || u.rol === 'ADMINISTRADOR');
-      if (!abrirRevision) navigate(rutaInicialUsuario(u.rol), { replace: true });
+      const destino = destinoAlRestaurarSesion(u.rol, location.pathname, location.search);
+      if (destino) navigate(destino, { replace: true });
 
       // Aplicar tema del usuario recién autenticado
       if (u.preferencia_tema) {

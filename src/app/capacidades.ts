@@ -30,8 +30,19 @@ const rutas: Record<string, readonly string[]> = {
 };
 
 export function puedeCobrar(rol?: string | null): boolean { return ROLES_COBRO.includes(rol as typeof ROLES_COBRO[number]); }
+export function normalizarRuta(ruta: string): string {
+  const pathname = ruta.split('?')[0];
+  let decodificada = pathname;
+  try {
+    decodificada = pathname.split('/').map(segmento => decodeURIComponent(segmento).replace(/\//g, '%2F')).join('/');
+  } catch {
+    // El router conserva la ruta original si contiene escapes inválidos.
+  }
+  return decodificada.replace(/\/+$/, '').toLowerCase() || '/';
+}
+
 export function puedeAccederRuta(rol: string | null | undefined, ruta: string): boolean {
-  const path = ruta.split('?')[0].replace(/\/$/, '') || '/';
+  const path = normalizarRuta(ruta);
   if (path === '#' || path === '/dashboard' || path === '/') return Boolean(rol);
   const clave = Object.keys(rutas).sort((a,b)=>b.length-a.length).find(p => path === p || path.startsWith(p+'/'));
   // Una ruta desconocida muestra el 404, no un módulo de otro rol.
