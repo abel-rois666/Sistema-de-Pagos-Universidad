@@ -2,7 +2,13 @@
 
 ## Estado y alcance
 
-Implementación local en `/estadistica-911`, dentro de Control Escolar para Administración y Control Escolar; los revisores de las otras áreas tienen acceso propio. No se ha instalado SQL ni consultado directamente el proyecto desplegado desde esta tarea. El usuario aportó el preflight básico descrito más abajo. No se han publicado cambios ni enviado archivos al portal.
+La ruta `/estadistica-911` está disponible en la interfaz para Administración y Coordinación de Control Escolar. La migración `20261220110000_restringir_acceso_estadistica_911.sql` lleva la misma restricción a Supabase. Se reportó su aplicación en producción. La verificación de permisos se realizó en PostgreSQL local con datos ficticios.
+
+### Restricción de acceso
+
+La migración requiere el módulo base instalado y su bucket privado. Restringe las consultas y operaciones del módulo a sesiones de Administración y Coordinación de Control Escolar. Administración conserva las fuentes nominales de personal y Control Escolar conserva las académicas y el agregado de personal. Las cargas de evidencia siguen exigiendo la carpeta de la cuenta autenticada. Las políticas restrictivas se limitan a `estadistica-911` en Storage. La migración conserva los expedientes y adjuntos existentes.
+
+Para repetir la prueba con datos ficticios, usar `psql -X -h 127.0.0.1 -d cuom_911_prueba -f supabase/tests/acceso_estadistica_911.sql` contra una instancia local desechable y una base vacía de ese nombre. El ensayo instala las migraciones del módulo y prueba ambos perfiles autorizados, cinco perfiles excluidos, identidad desconocida, sesión ausente y acceso anónimo. También prueba lecturas, RPC y archivos de otro bucket, y revierte los datos del ensayo.
 
 El expediente contiene 16 instancias: nueve Carrera, tres Posgrado y una de Escuela, Institución, Infraestructura y Tecnología. Las identidades proceden de los TXT suministrados para `09PSU0509Q` y `09MSU0509T`. Los ceros que traían esas descargas **no son respuestas importadas**. Los datos protegidos se conservan, incluido `CV_CONTROL=1`: el responsable debe resolver cualquier discrepancia con el portal antes de cerrar.
 
@@ -94,7 +100,7 @@ Las inscripciones se guardan por alumno-programa-ciclo exacto y vigencia; los ev
 
 La cobertura de cada población se acredita explícitamente. Sin cobertura o características necesarias, el resultado es pendiente. Cero solo procede de una población acreditada vacía o de una declaración explícita. Las características temporales se leen a la referencia de cada población; la edad de egresados/titulados se calcula al evento. El país de nacimiento no se confunde con nacionalidad ni residencia. El catálogo de países suministrado es extranjero: **MX** es la marca interna explícita de México; las demás claves se conservan como las del catálogo, no como ISO inventado.
 
-Recursos Humanos concilia identidades entre empleados/docentes y acredita función principal, sexo, vigencia y administración central. Las coincidencias por RFC solo son propuestas; no se exporta RFC. El agregado de personal cuenta una identidad confirmada una sola vez y bloquea directorios repetidos o cobertura pendiente. Jornada, grado académico y demás condiciones no comprobadas requieren captura complementaria.
+Administración concilia identidades entre empleados y docentes en el 911 y acredita función principal, sexo, vigencia y administración central. Las coincidencias por RFC solo son propuestas; no se exporta RFC. El agregado de personal cuenta una identidad confirmada una sola vez y bloquea directorios repetidos o cobertura pendiente. Jornada, grado académico y demás condiciones no comprobadas requieren captura complementaria.
 
 ## Respuestas, revisión y versiones
 
@@ -118,7 +124,7 @@ Todos los formatos usan las respuestas y poblaciones guardadas, sin recalcular d
 
 ## Permisos y datos privados
 
-Administración configura, homologa, cierra y reabre. Control Escolar prepara fuentes académicas y respalda alumnos. Coordinación Académica, RH y Finanzas editan/revisan sus secciones; las revisiones de otra área se rechazan en SQL. Solo Administración/Control Escolar acceden al respaldo individual. Los complementos laborales están restringidos a Administración/RH; otros responsables reciben únicamente el agregado autorizado.
+Administración configura, homologa, cierra y reabre. Control Escolar prepara fuentes académicas y respalda alumnos. Ambos perfiles acceden al respaldo académico individual. Administración conserva los complementos laborales nominales y Control Escolar consulta el agregado de personal. Esta restricción en la base de datos requiere aplicar la migración de acceso.
 
 Todas las tablas nuevas tienen RLS y carecen de escrituras directas autenticadas; los cambios pasan por funciones controladas. Las evidencias se guardan en bucket privado, con áreas de lectura académica, personal y financiera. No se conceden UPDATE/DELETE a archivos para conservar referencias históricas. Los archivos originales oficiales públicos no son evidencias personales.
 

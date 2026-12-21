@@ -28,10 +28,13 @@ import GuiaUso911 from './GuiaUso911';
 import AyudaContextual, { CampoConAyuda } from '../ui/AyudaContextual';
 import { AYUDAS_911 as ayuda } from './ayudas911';
 export default function Estadistica911() {
+  const rol = useAppStore(s => s.currentUser?.rol) || '';
+  return ROLES911.includes(rol) ? <Expediente911 rol={rol} /> : <p>Sin permiso para Estadística 911.</p>;
+}
+
+function Expediente911({ rol }: { rol: string }) {
   const h = useEstadistica911();
-  const currentUser = useAppStore(s => s.currentUser),
-    ciclos = useAppStore(s => s.ciclos);
-  const rol = currentUser?.rol || '';
+  const ciclos = useAppStore(s => s.ciclos);
   const academico = ['ADMINISTRADOR', 'COORDINADOR CONTROL ESCOLAR'].includes(rol);
   const [tab, setTab] = useState('expediente'),
     [planes, setPlanes] = useState<any[]>([]),
@@ -65,7 +68,6 @@ export default function Estadistica911() {
   const reglasPendientes = useMemo(() => h.exp && h.fuentes ? pendientesReglas911(h.exp, h.fuentes.reglas) : [], [h.exp?.instancias, h.fuentes]);
   const editable = Boolean(h.exp?.estado === 'BORRADOR' && !snapshot && !h.busy && (!h.exp.id || h.respaldoListo));
   const puedeEditar = (q: string) => editable && (!h.exp?.config.guiaVersion||h.exp.config.ofertaConfirmada===true) && (academico || rol === 'COORDINADOR RECURSOS HUMANOS' && q === 'escuela' || rol === 'COORDINADOR FINANCIERO' && q === 'institucion' || rol === 'COORDINADOR ACADEMICO' && ['carrera', 'posgrado', 'tecnologia', 'infraestructura'].includes(q));
-  if (!ROLES911.includes(rol)) return <p>Sin permiso para Estadística 911.</p>;
   const errores = h.exp && h.fuentes ? [...diagnosticoCierre911(h.exp, h.fuentes.fuentes), ...reglasPendientes.filter(r => !excepcionAcreditada911(h.exp?.excepciones?.[r.clave])).map(r => r.clave + ': ' + r.mensaje)] : [];
   return <div className="s911"><header className="s911-hero"><div><p className="s911-eyebrow">CONTROL ESCOLAR / EXPEDIENTE ANUAL</p><h1>Estadística educativa <b>911</b></h1><p>2026–2027 · Escuela 09PSU0509Q · Institución 09MSU0509T</p></div><div className="s911-hero-seal"><ShieldCheck size={27} /><span>Cifras con respaldo<small>Captura · revisión · cierre</small></span></div></header>
  {h.error && <div className="s911-warning" role="alert"><strong>Instalación / conexión pendiente</strong><p>{h.error}</p><p>La preparación del SQL y el catálogo está en el repositorio. Este módulo no instala migraciones automáticamente.</p></div>}

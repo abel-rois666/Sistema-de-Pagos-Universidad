@@ -21,7 +21,7 @@ test('el catálogo móvil y lateral conserva los permisos de cada rol y sus enla
   }
   assert.deepEqual(menuAplicacion('CAJERO').map(i=>i.path),['/']);
   assert.deepEqual(menuAplicacion('DOCENTE').map(i=>i.path),['/calificaciones']);
-  assert.equal(menuAplicacion('COORDINADOR FINANCIERO').some(i=>i.path==='/estadistica-911'),true);
+  assert.deepEqual(menuAplicacion('COORDINADOR FINANCIERO').map(i=>i.path),['/']);
 });
 test('la sección activa cubre subrutas, configuración y destinos secundarios sin prefijos falsos',()=>{
   const menu=menuAplicacion('ADMINISTRADOR');

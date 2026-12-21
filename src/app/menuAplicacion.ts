@@ -61,8 +61,6 @@ export function menuAplicacion(rol: string): ElementoMenu[] {
     {name:'Usuarios',path:'/usuarios',icon:'alumnos'},
     {name:'Generales',path:'/configuracion-app',icon:'configuracion'},
   ]});
-  if (['COORDINADOR RECURSOS HUMANOS','COORDINADOR FINANCIERO'].includes(rol))
-    items.push({name:'Estadística 911',shortName:'911',path:'/estadistica-911',icon:'documento'});
   return items.map(i=>({...i,...(i.children?{children:i.children.filter(h=>puedeAccederRuta(rol,h.path))}:{})}))
     .filter(i=>i.children?i.children.length>0:puedeAccederRuta(rol,i.path));
 }

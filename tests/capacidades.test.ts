@@ -79,8 +79,18 @@ test('Coordinación Académica reúne el padrón y sus funciones previas en Cont
   }
   assert.deepEqual(tareasInicio(rol, undefined, '911'), []);
   assert.deepEqual(tareasInicio(rol, 'academico'), []);
-  for (const otroRol of ['ADMINISTRADOR', 'COORDINADOR CONTROL ESCOLAR', 'COORDINADOR FINANCIERO', 'COORDINADOR RECURSOS HUMANOS']) {
+});
+
+test('Estadística 911 se limita a Administración y Coordinación de Control Escolar', () => {
+  for (const otroRol of ['ADMINISTRADOR', 'COORDINADOR CONTROL ESCOLAR']) {
     assert.equal(puedeAccederRuta(otroRol, '/estadistica-911'), true);
     assert.equal(tareasInicio(otroRol, undefined, '911')[0]?.ruta, '/estadistica-911');
+  }
+  for (const otroRol of ['COORDINADOR ACADEMICO','COORDINADOR FINANCIERO','COORDINADOR RECURSOS HUMANOS','CAJERO','DOCENTE']) {
+    assert.equal(puedeAccederRuta(otroRol, '/estadistica-911'), false);
+    assert.equal(puedeAccederRuta(otroRol, '/estadistica-911/historico'), false);
+    assert.deepEqual(tareasInicio(otroRol, undefined, '911'), []);
+    const menu = menuAplicacion(otroRol).flatMap(item => [item, ...(item.children || [])]);
+    assert.ok(menu.every(item => item.path !== '/estadistica-911'));
   }
 });
