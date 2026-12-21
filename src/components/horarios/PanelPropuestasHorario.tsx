@@ -1,5 +1,6 @@
 import { CheckCircle2, Clock3, Users } from 'lucide-react';
 import type { PropuestaHorario } from '../../horarios/evaluacionHorario';
+import DiferenciasPropuestasHorario from './DiferenciasPropuestasHorario';
 
 interface Props {
   propuestas: PropuestaHorario[];
@@ -26,6 +27,7 @@ export default function PanelPropuestasHorario({ propuestas, seleccionada, busqu
       Se evaluaron {solucionesEvaluadas.toLocaleString('es-MX')} horarios completos. Las propuestas mostradas cumplen las restricciones obligatorias.
       {!busquedaExhaustiva && ' Se alcanzó el límite de búsqueda; podría existir otra mejor.'}
     </p>
+    {propuestas[1] && <DiferenciasPropuestasHorario recomendada={propuestas[0]} alternativa={propuestas[1]}/>}
     <div className="mt-4 grid gap-3 lg:grid-cols-2">
       {propuestas.map((propuesta, indice) => {
         const m = propuesta.metricas;

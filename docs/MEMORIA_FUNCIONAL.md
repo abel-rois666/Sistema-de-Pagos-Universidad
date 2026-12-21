@@ -355,6 +355,8 @@ La acción «Ver detalles» queda a la vista en cada fila de Grupos. «Más» re
 
 ## Generador de horarios académicos
 
+**Comparación y retorno.** Si la búsqueda ofrece una alternativa, la revisión compara sus indicadores contra la recomendada y permite desplegar las materias con cambios de horario o docente. Las cifras corresponden a las propuestas originales. Al abrir una o varias incidencias, «Restaurar selección anterior» recupera el tipo de vista y la selección vigentes antes de la primera incidencia, incluido el alcance de descargas. Cambiar de propuesta, reemplazar el borrador o invalidar el horario termina esa revisión.
+
 **Preparación plegable.** Los bloques de grupos, modo y materias se abren de forma independiente y conservan sus valores al replegarse. El filtro «Solo pendientes» muestra las materias incluidas afectadas por bloqueos de generación del modo actual, sin cambiar su inclusión ni los cálculos. El acceso desde Generar abre el bloque de materias, activa el filtro y mueve el foco al bloque.
 
 **Revisión y descargas.** En «Solo seleccionados», la búsqueda de grupos o de docentes y vacantes acota las opciones visibles y conserva todas las selecciones. Los enlaces de una incidencia abren el grupo o docente correspondiente como selección única, lo que también actualiza el alcance de descarga. «Ver horarios incluidos» muestra los títulos calculados para la cuadrícula y las exportaciones antes de descargar.

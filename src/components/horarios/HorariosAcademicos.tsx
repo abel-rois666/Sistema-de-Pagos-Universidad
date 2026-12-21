@@ -32,7 +32,7 @@ import type { ResultadoAsignacionAutomatica, DetalleAsignacionAutomatica } from 
 import type { ResultadoOptimizacionHorario } from '../../horarios/optimizacionHorario';
 import type { PropuestaHorario } from '../../horarios/evaluacionHorario';
 import { useBusquedaHorario } from '../../hooks/useBusquedaHorario';
-import { seccionesCuadriculaHorario, type OpcionesPresentacionHorario } from '../../horarios/cuadricula';
+import { opcionesVistaHorario, seccionesCuadriculaHorario, type OpcionesPresentacionHorario } from '../../horarios/cuadricula';
 import { ordenarGruposHorario } from '../../horarios/ordenGruposHorario';
 import { aplicarHorasPresencialesMasivas } from '../../horarios/horasMasivas';
 import { revisarAjusteManual } from '../../horarios/ajusteManual';
@@ -107,6 +107,7 @@ export default function HorariosAcademicos() {
   const [incidencias, setIncidencias] = useState<IncidenciaHorario[]>([]);
   const [autorizacionesJornada, setAutorizacionesJornada] = useState<AutorizacionJornada[]>([]);
   const [vista, setVista] = useState<VistaHorario>({ tipo: 'grupos' });
+  const [vistaAntesDeIncidencia, setVistaAntesDeIncidencia] = useState<VistaHorario | null>(null);
   const [opcionesPresentacion, setOpcionesPresentacion] = useState<OpcionesPresentacionHorario>({
     mostrarAsincronas: true, mostrarHorasGrupo: true,
   });
@@ -167,6 +168,7 @@ export default function HorariosAcademicos() {
   }, [etapaVisible, vistaPublicada]);
 
   const limpiarPropuestas = () => { setPropuestas([]); setPropuestaSeleccionada(0);
+    setVistaAntesDeIncidencia(null);
     setResumenBusqueda({ exhaustiva: false, soluciones: 0 }); };
 
   const ciclosOrdenados = useMemo(() => [...ciclos].sort((a, b) =>
@@ -580,6 +582,7 @@ export default function HorariosAcademicos() {
       && borrador.cargas.some(carga => carga.docenteId === item.id));
     if (!grupo && !docente) return null;
     const abrirHorario = (tipo: VistaHorario['tipo'], id: string) => {
+      setVistaAntesDeIncidencia(anterior => anterior ?? vista);
       setVista({ tipo, ids: [id] });
       setAjusteActivo(false);
       irAEtapa('revisar', 'revision-horario');
@@ -591,6 +594,14 @@ export default function HorariosAcademicos() {
       {docente && <button type="button" className="min-h-8 text-xs font-semibold underline"
         onClick={() => abrirHorario('docentes', docente.id)}>Ver solo a {docente.nombre}</button>}
     </div>;
+  };
+  const restaurarVistaAnterior = () => {
+    if (!vistaAntesDeIncidencia || !entradaVista) return;
+    const { tipo, ids } = vistaAntesDeIncidencia;
+    const disponibles = new Set(opcionesVistaHorario(entradaVista, tipo, sesiones).map(opcion => opcion.id));
+    setVista(ids ? { tipo, ids: ids.filter(id => disponibles.has(id)) } : { tipo });
+    setVistaAntesDeIncidencia(null);
+    irAEtapa('revisar', 'revision-horario');
   };
   const autorizarJornada = (incidencia: IncidenciaHorario, motivo: string) => {
     if (!borrador || !esJornadaDocenteAutorizable(incidencia, borrador, sesiones)
@@ -613,6 +624,7 @@ export default function HorariosAcademicos() {
   const aplicarPropuesta = (propuesta: PropuestaHorario, indice: number,
     baseEntrada = entrada!, fijas = cargasFijas) => {
     const agrupada = agruparVacantes(propuesta.entrada, propuesta.sesiones);
+    setVistaAntesDeIncidencia(null);
     const asignadas = new Map(agrupada.entrada.cargas.map(carga => [carga.id, carga]));
     const siguiente = { ...baseEntrada, cargas: baseEntrada.cargas.map(carga => asignadas.get(carga.id) || carga) };
     setEntrada(siguiente); setEntradaOriginal(siguiente);
@@ -938,6 +950,7 @@ export default function HorariosAcademicos() {
       setCargaEnEdicion(null); setCambioLocalPendiente(null); setAsignacionPendiente(null);
       setComparacionPoliticas({}); entradaComparacion.current = null;
       setVista({ tipo: 'grupos' }); setBorradorActivoId(guardado.id);
+      setVistaAntesDeIncidencia(null);
       setSoloGuardarCopia(recuperado.cambiado || !recuperado.sesionesCompatibles || errores.length > 0);
       setNombreBorradorActivo(guardado.nombre);
       setFirmaBorradorGuardado(firmaContenidoBorrador(guardado.contenido));
@@ -1244,6 +1257,10 @@ export default function HorariosAcademicos() {
               Mostrar columna HORAS en materias del grupo</label>}
           </div>
           <SelectorVistaHorario entrada={entradaVista!} sesiones={sesiones} vista={vista} onCambiar={setVista}/>
+          {!vistaPublicada && vistaAntesDeIncidencia && <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--ui-borde)] bg-[var(--ui-suave)] p-3">
+            <p className="text-sm ui-texto-secundario">Selección anterior guardada al abrir una incidencia.</p>
+            <button type="button" className="ui-boton ui-boton-secundario" onClick={restaurarVistaAnterior}>Restaurar selección anterior</button>
+          </div>}
           <section aria-labelledby="alcance-descarga-horario" className="mt-4 space-y-2 rounded-xl border border-[var(--ui-borde)] bg-[var(--ui-suave)] p-3">
             <h3 id="alcance-descarga-horario" className="text-sm font-bold">Descargas de la selección</h3>
             <p role="status" className="text-sm ui-texto-secundario">{seccionesVista.length
