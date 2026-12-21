@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { motion } from 'motion/react';
-import { Lock, User, LogIn, Loader2, AlertCircle } from 'lucide-react';
+import { Lock, User, LogIn, Loader2, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { supabase, getAppConfig } from '../lib/supabase';
 import { isAuthRetryableFetchError } from '@supabase/supabase-js';
-import type { Usuario } from '../types';
+import { NOMBRE_APLICACION } from '../app/identidad';
+import type { AppConfig, Usuario } from '../types';
+import './login.css';
 
 interface LoginProps {
   onLogin: (user: Usuario) => void;
@@ -15,14 +16,12 @@ export default function Login({ onLogin, connectionError }: LoginProps) {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [logoUrl, setLogoUrl] = useState<string | null>(null);
+  const [mostrarContrasena, setMostrarContrasena] = useState(false);
+  const [identidad, setIdentidad] = useState<Pick<AppConfig, 'title' | 'logoUrl'> | null>(null);
+  const escudo = `${import.meta.env.BASE_URL}favicon.png`;
 
   useEffect(() => {
-    getAppConfig().then(config => {
-      if (config && config.logoUrl) {
-        setLogoUrl(config.logoUrl);
-      }
-    }).catch(error => console.warn('No se pudo cargar el logo:', error));
+    getAppConfig().then(setIdentidad).catch(error => console.warn('No se pudo cargar la identidad:', error));
   }, []);
 
   useEffect(() => {
@@ -107,128 +106,86 @@ export default function Login({ onLogin, connectionError }: LoginProps) {
   };
 
   return (
-    <div className="relative min-h-screen flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8 overflow-hidden transition-colors duration-300 bg-white dark:bg-[#181e25]"
-         style={{ fontFamily: 'var(--font-ui)' }}>
+    <main className="acceso">
+      <div className="acceso-marco">
+        <header className="acceso-identidad">
+          <div className="acceso-escudo animate-float">
+            <img
+              src={identidad?.logoUrl || escudo}
+              alt=""
+              onError={event => {
+                const imagen = event.currentTarget;
+                if (imagen.getAttribute('src') !== escudo) imagen.src = escudo;
+              }}
+            />
+          </div>
+          <h1>{identidad?.title || NOMBRE_APLICACION}</h1>
+          <p>Sistema Integral de Gestión Institucional</p>
+        </header>
 
-      {/* Background Decorators — conservamos blobs pero con tintes MiniMax blue */}
-      <div className="absolute -left-40 top-1/4 w-96 h-96 bg-[#3b82f6]/10 dark:bg-[#3b82f6]/5 rounded-full blur-3xl pointer-events-none z-0" />
-      <div className="absolute -right-40 bottom-1/4 w-96 h-96 bg-[#1456f0]/10 dark:bg-[#1456f0]/5 rounded-full blur-3xl pointer-events-none z-0" />
-
-      {/* Main Content Container */}
-      <div className="relative z-10 sm:mx-auto sm:w-full sm:max-w-md">
-        {/* Logo / Ícono */}
-        <motion.div
-          initial={{ opacity: 0, y: -20, scale: 0.9 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: 0.5, ease: "easeOut" }}
-          className="flex justify-center mb-8 relative"
-        >
-          <div className="absolute inset-0 bg-[#1456f0]/15 dark:bg-[#3b82f6]/15 blur-xl rounded-full scale-110 animate-pulse pointer-events-none" />
-          
-          {logoUrl ? (
-            <div className="animate-float relative z-10 flex items-center justify-center">
-              <img 
-                src={logoUrl}
-                alt="Logo Universidad" 
-                className="h-24 w-auto object-contain drop-shadow-xl"
-              />
-            </div>
-          ) : (
-            <div className="animate-float w-20 h-20 bg-[#181e25] dark:bg-[#1456f0] rounded-[20px] flex items-center justify-center shadow-[var(--shadow-brand)] relative z-10">
-              <span className="text-white font-semibold text-4xl tracking-tighter" style={{ fontFamily: 'var(--font-display)' }}>U</span>
-            </div>
-          )}
-        </motion.div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.1, ease: "easeOut" }}
-        >
-          <h2 className="text-center text-[32px] font-semibold text-[#222222] dark:text-white tracking-tight leading-[1.10]"
-              style={{ fontFamily: 'var(--font-display)' }}>
-            Bienvenido al Sistema de Pagos
-          </h2>
-          <p className="mt-3 text-center text-base font-normal ui-texto-secundario max-w-sm mx-auto leading-[1.50]">
-            Inicia sesión para gestionar alumnos y pagos
-          </p>
-        </motion.div>
-      </div>
-
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, delay: 0.2, ease: "easeOut" }}
-        className="mt-8 sm:mx-auto sm:w-full sm:max-w-md relative z-10"
-      >
-        <div className="glass-card py-8 px-4 sm:rounded-[24px] sm:px-10 transition-colors duration-300">
-          <form className="space-y-6" onSubmit={handleLogin}>
-            <div>
-              <label htmlFor="username" className="block text-[13px] font-semibold ui-texto-secundario mb-1.5">
-                Nombre de Usuario
-              </label>
-              <div className="relative rounded-[8px]">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none ui-texto-tenue">
-                  <User size={17} />
-                </div>
+        <section className="acceso-panel" aria-labelledby="acceso-titulo">
+          <h2 id="acceso-titulo">Iniciar sesión</h2>
+          <form onSubmit={handleLogin} aria-busy={loading}>
+            <div className="acceso-campo">
+              <label htmlFor="username">Usuario o correo</label>
+              <div className="acceso-control">
+                <User size={18} className="acceso-icono-campo" aria-hidden="true" />
                 <input
                   id="username"
                   name="username"
                   type="text"
                   required
                   autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
                   value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  className="ui-campo block w-full pl-10 py-2"
-                  placeholder="usuario"
+                  onChange={event => setUsername(event.target.value)}
+                  className="ui-campo"
                 />
               </div>
             </div>
 
-            <div>
-              <label htmlFor="password" className="block text-[13px] font-semibold ui-texto-secundario mb-1.5">
-                Contraseña
-              </label>
-              <div className="relative rounded-[8px]">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none ui-texto-tenue">
-                  <Lock size={17} />
-                </div>
+            <div className="acceso-campo">
+              <label htmlFor="password">Contraseña</label>
+              <div className="acceso-control acceso-control-contrasena">
+                <Lock size={18} className="acceso-icono-campo" aria-hidden="true" />
                 <input
                   id="password"
                   name="password"
-                  type="password"
+                  type={mostrarContrasena ? 'text' : 'password'}
                   required
                   autoComplete="current-password"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="ui-campo block w-full pl-10 py-2"
-                  placeholder="••••••••"
+                  onChange={event => setPassword(event.target.value)}
+                  className="ui-campo"
                 />
+                <button
+                  type="button"
+                  className="acceso-mostrar"
+                  aria-controls="password"
+                  aria-label={mostrarContrasena ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                  title={mostrarContrasena ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                  onClick={() => setMostrarContrasena(visible => !visible)}
+                >
+                  {mostrarContrasena ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
+                </button>
               </div>
             </div>
 
             {error && (
-              <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} className="rounded-[8px] bg-red-50 dark:bg-red-900/20 p-4 border border-red-200 dark:border-red-800/40">
-                <div className="flex items-center gap-3">
-                  <AlertCircle className="text-red-500 dark:text-red-400 shrink-0" size={17} />
-                  <h3 className="text-sm font-medium text-red-700 dark:text-red-300">{error}</h3>
-                </div>
-              </motion.div>
+              <p className="acceso-error" role="alert">
+                <AlertCircle size={18} aria-hidden="true" />
+                <span>{error}</span>
+              </p>
             )}
 
-            <div>
-              <button
-                type="submit"
-                disabled={loading}
-                className="ui-boton ui-boton-primario w-full"
-              >
-                {loading ? <Loader2 size={18} className="animate-spin" /> : <LogIn size={18} />}
-                {loading ? 'Verificando...' : 'Iniciar sesión'}
-              </button>
-            </div>
+            <button type="submit" disabled={loading} className="ui-boton ui-boton-primario acceso-enviar">
+              {loading ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : <LogIn size={18} aria-hidden="true" />}
+              {loading ? 'Verificando…' : 'Iniciar sesión'}
+            </button>
           </form>
-        </div>
-      </motion.div>
-    </div>
+        </section>
+      </div>
+    </main>
   );
 }
