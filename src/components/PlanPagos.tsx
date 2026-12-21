@@ -779,7 +779,7 @@ export default function PlanPagos({ initialAlumnoId, initialPlanId, origenComuni
           onVolver={onBack} volverTexto={origenComunicados?'Volver a Comunicados':'Volver al Inicio'}
           hayPlanesDelPeriodo={planesConsulta.length>0}
           buscador={planesConsulta.length > 0 && <><label className="w-full max-w-md text-sm font-semibold text-gray-800 dark:text-gray-200">Buscar alumno o plan en este periodo
-          <input className="mt-1 h-[42px] w-full rounded-lg border border-gray-300 bg-white px-3 text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />
+          <input aria-keyshortcuts="Control+K Meta+K" className="mt-1 h-[42px] w-full rounded-lg border border-gray-300 bg-white px-3 text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />
         </label>
         {buscarPlanesPago(planesConsulta, alumnos, ciclos, searchTerm).slice(0,30).map(p => <button key={p.id} className="text-left text-blue-700 dark:text-blue-300" onClick={() => setSelectedPlanId(p.id)}>{p.nombre_alumno} · {describirPlan(p, ciclos)}</button>)}</>}/>
 

@@ -376,7 +376,7 @@ export default function TabReportesAlumno({ alumno, onCapturaChange }: TabReport
                 >
                   <div className="ra-busqueda-input-wrap">
                     <Search size={16} aria-hidden="true" />
-                    <input
+                    <input aria-keyshortcuts="Control+K Meta+K"
                       id={inputBusquedaId}
                       type="search"
                       className="ra-control"

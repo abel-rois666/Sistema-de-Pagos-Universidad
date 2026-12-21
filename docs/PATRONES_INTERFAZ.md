@@ -65,6 +65,8 @@ Referencias: [CampoConAyuda y AyudaContextual](../src/components/ui/AyudaContext
 - Priorizar variables y estilos compartidos sobre colores aislados. [El tema de los módulos escolares](../src/components/ui/temaModulosEscolares.css) conecta Inscripciones y 911 con las superficies neutras, el azul de marca y las fuentes de la aplicación.
 - Un fondo `hover` del tema claro necesita su equivalente oscuro: declarar solo el fondo oscuro de reposo no evita que el estado hover lo sustituya. En filtros y campos, usar superficies oscuras ligeramente más claras, texto legible y borde perceptible; distinguir selección y foco de teclado del paso del cursor. Aplicar también a opciones desplegadas, sugerencias y campos dentro de modales. Excluir controles deshabilitados o de solo lectura de los cambios que sugieren edición.
 
+- En buscadores de pantalla usar `Buscador`, `type="search"` o `aria-keyshortcuts="Control+K Meta+K"` en el campo de búsqueda personalizado. El atajo compartido enfoca y recorre campos visibles habilitados dentro del diálogo activo o de la pantalla. Mantener las etiquetas de los campos y el foco visible en ambos temas.
+
 ## Avisos, confirmaciones y captura
 
 - No usar `window.alert`, `window.confirm` ni `window.prompt`, tampoco sus llamadas abreviadas `alert()`, `confirm()` o `prompt()`, para los flujos de la aplicación. Usar componentes propios que respeten el tema, la accesibilidad y el contexto de la pantalla.
@@ -121,6 +123,6 @@ En escritorio usar tablas con acciones accesibles incluso al consultar columnas 
 
 El directorio de Inicio agrupa tareas operativas por área con icono, nombre y contador, y muestra un solo panel a la vez. La búsqueda localiza tareas en todas las áreas autorizadas; distingue ausencia de coincidencias de falta de permisos. En escritorio los accesos compactos se distribuyen en dos columnas; en móvil en una, con las áreas en una cuadrícula de dos columnas y sin navegación horizontal obligatoria. Las herramientas de configuración o saneamiento conservan su menú especializado y no forman parte de este directorio operativo.
 
-En Inicio, el panel presenta primero seis accesos con revelado progresivo de los restantes mediante un contador real. La búsqueda abarca también las funciones ocultas y muestra todas las coincidencias. Ctrl+K/Cmd+K enfoca la búsqueda si no hay un diálogo modal; el indicador del atajo se omite en móvil. Mantener visibles el área seleccionada, las cantidades y la acción para contraer sin depender solo del color.
+En Inicio, el panel presenta primero seis accesos y permite desplegar los restantes mediante un contador real. La búsqueda abarca también las funciones ocultas y muestra todas las coincidencias. El indicador del atajo se omite en móvil. Mantener distinguibles el área seleccionada, las cantidades y la acción para contraer mediante texto y estados de foco o selección.
 
 Los accesos Inicio de un área no se marcan por coincidencia de prefijo con todas sus subrutas. El submenú lateral selecciona un solo destino, permite etiquetas multilínea y conserva el icono sin comprimirlo. Cuando el mismo inicio ya existe como hijo, el panel móvil no añade otro enlace equivalente. Los destinos iniciales por perfil se aplican al login explícito, sin redirigir toda navegación con una sesión vigente.

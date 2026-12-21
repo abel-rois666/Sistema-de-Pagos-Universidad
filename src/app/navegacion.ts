@@ -1,7 +1,8 @@
-import { ROLES_ACADEMICOS, ROLES_CONSULTA_ESCOLAR, ROLES_ESCOLARES, ROLES_REPORTE_PAGOS } from './capacidades';
+import { ROLES_ACADEMICOS, ROLES_CONSULTA_ESCOLAR, ROLES_ESCOLARES, ROLES_REPORTE_PAGOS, ROLES_REPORTES_ACADEMICOS } from './capacidades';
 import { ROLES911 } from '../estadistica911/types';
 
-export interface TareaArea { titulo: string; descripcion: string; ruta: string; roles: readonly string[]; area: 'escolar' | 'academico' | 'finanzas' | 'rh' }
+export interface TareaArea { titulo: string; descripcion: string; ruta: string; roles: readonly string[]; area: 'escolar' | 'academico' | 'finanzas' | 'rh' | 'configuracion' }
+const administracion = ['ADMINISTRADOR'];
 const escolar = ROLES_ESCOLARES;
 const academico = ROLES_ACADEMICOS;
 const finanzas = ['ADMINISTRADOR', 'COORDINADOR FINANCIERO', 'CAJERO'];
@@ -20,7 +21,7 @@ export const tareasAreas: readonly TareaArea[] = [
   { titulo: 'Estadística 911', descripcion: 'Preparar y revisar el expediente estadístico anual.', ruta: '/estadistica-911', area: 'escolar', roles: ROLES911 },
   { titulo: 'Docentes', descripcion: 'Consultar fichas, disponibilidad, expedientes de asignatura y horas docentes.', ruta: '/docentes', area: 'academico', roles: academico },
   { titulo: 'Horarios', descripcion: 'Configurar, generar y publicar horarios.', ruta: '/horarios', area: 'academico', roles: academico },
-  { titulo: 'Reportes académicos', descripcion: 'Registrar y consultar reportes de inasistencias, rendimiento, incidentes y Actas de Hechos.', ruta: '/reportes-academicos', area: 'academico', roles: academico },
+  { titulo: 'Reportes académicos', descripcion: 'Registrar y consultar reportes de inasistencias, rendimiento, incidentes y Actas de Hechos.', ruta: '/reportes-academicos', area: 'academico', roles: ROLES_REPORTES_ACADEMICOS },
   { titulo: 'Pagos y adeudos por alumno', descripcion: 'Consultar planes, pagos y adeudos por ciclo y exportar el reporte.', ruta: '/pagos-adeudos-alumnos', area: 'finanzas', roles: ROLES_REPORTE_PAGOS },
   { titulo: 'Resumen financiero', descripcion: 'Consultar indicadores y operaciones financieras.', ruta: '/', area: 'finanzas', roles: finanzas },
   { titulo: 'Planes de pago', descripcion: 'Consultar todos los planes y su estado.', ruta: '/plan-pagos', area: 'finanzas', roles: finanzas },
@@ -34,8 +35,15 @@ export const tareasAreas: readonly TareaArea[] = [
   { titulo: 'Listado general de alumnos', descripcion: 'Elegir columnas, filtrar alumnos y exportar el listado.', ruta: '/reportes-escolares?vista=general', area: 'escolar', roles: escolar },
   { titulo: 'Reporte de egresados', descripcion: 'Consultar egreso, titulación y seguimiento de certificados.', ruta: '/reportes-escolares?vista=egresados', area: 'escolar', roles: escolar },
   { titulo: 'Generador de boletas', descripcion: 'Preparar boletas por ciclo con firma, sello y acuse opcionales.', ruta: '/reportes-escolares?vista=boletas', area: 'escolar', roles: escolar },
-  { titulo: 'Ficha del alumno', descripcion: 'Buscar un alumno y consultar su información y seguimiento.', ruta: '/ficha-alumno', area: 'finanzas', roles: finanzas },
+  { titulo: 'Documentos académicos', descripcion: 'Generar constancias de estudios e historiales académicos.', ruta: '/reportes-escolares?vista=documentos-academicos', area: 'escolar', roles: escolar },
+  { titulo: 'Documentos de titulación', descripcion: 'Generar la representación de títulos, diplomas y actas.', ruta: '/reportes-escolares?vista=documentos-titulacion', area: 'escolar', roles: escolar },
+  { titulo: 'Ficha del alumno', descripcion: 'Buscar un alumno y consultar su información y seguimiento.', ruta: '/ficha-alumno', area: 'finanzas', roles: [...finanzas, 'COORDINADOR CONTROL ESCOLAR'] },
   { titulo: 'Estadísticas financieras', descripcion: 'Consultar indicadores de ingresos y pagos.', ruta: '/estadisticas', area: 'finanzas', roles: finanzas },
   { titulo: 'Deudores', descripcion: 'Revisar alumnos con adeudos y su seguimiento.', ruta: '/deudores', area: 'finanzas', roles: finanzas },
   { titulo: 'Cobertura de planes de pago', descripcion: 'Revisar cobertura, clasificación y observaciones de los planes.', ruta: '/cobertura-planes-pago', area: 'finanzas', roles: ['ADMINISTRADOR','COORDINADOR FINANCIERO'] },
+  { titulo: 'Catálogos', descripcion: 'Gestionar los catálogos de la aplicación.', ruta: '/catalogos', area: 'configuracion', roles: administracion },
+  { titulo: 'Plantillas', descripcion: 'Administrar las plantillas de documentos.', ruta: '/plantillas', area: 'configuracion', roles: administracion },
+  { titulo: 'Ciclos escolares', descripcion: 'Gestionar los periodos escolares.', ruta: '/ciclos', area: 'configuracion', roles: administracion },
+  { titulo: 'Usuarios', descripcion: 'Gestionar cuentas y perfiles.', ruta: '/usuarios', area: 'configuracion', roles: administracion },
+  { titulo: 'Configuración general', descripcion: 'Administrar los datos institucionales y las preferencias generales.', ruta: '/configuracion-app', area: 'configuracion', roles: administracion },
 ];

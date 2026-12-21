@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef, useState } from 'react';
-import { ChevronRight, Search, X, GraduationCap, BookOpen, Wallet, Briefcase } from 'lucide-react';
+import { useId, useRef, useState } from 'react';
+import { ChevronRight, Search, X, GraduationCap, BookOpen, Wallet, Briefcase, Settings } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import type { TareaArea } from './navegacion';
 import { AREAS_INICIO, tareasInicio, areaPreferidaInicio } from './inicioCatalogo';
@@ -8,7 +8,7 @@ import { NOMBRE_APLICACION } from './identidad';
 import PanelFuncionesInicio from './PanelFuncionesInicio';
 import './inicioArea.css';
 
-const iconos = { escolar: GraduationCap, academico: BookOpen, finanzas: Wallet, rh: Briefcase };
+const iconos = { escolar: GraduationCap, academico: BookOpen, finanzas: Wallet, rh: Briefcase, configuracion: Settings };
 
 export default function InicioArea({ area }: { area?: TareaArea['area'] }) {
   const rol = useAppStore(s => s.currentUser?.rol);
@@ -19,25 +19,12 @@ export default function InicioArea({ area }: { area?: TareaArea['area'] }) {
   const [ampliada, setAmpliada] = useState<string | null>(null);
   const entrada = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    const enfocar = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.altKey || !(event.ctrlKey || event.metaKey) ||
-          event.key.toLowerCase() !== 'k' || document.querySelector('[role="dialog"][aria-modal="true"]')) return;
-      event.preventDefault();
-      entrada.current?.focus();
-      entrada.current?.select();
-    };
-
-    window.addEventListener('keydown', enfocar);
-    return () => window.removeEventListener('keydown', enfocar);
-  }, []);
-
   const disponibles = AREAS_INICIO.filter(a => (!area || a.id === area) && tareasInicio(rol, a.id).length > 0);
   const activa = disponibles.find(a => a.id === (elegida || areaPreferidaInicio(rol))) || disponibles[0];
   const buscando = Boolean(busqueda.trim());
   const resultados = tareasInicio(rol, area, busqueda);
   const mostrar = buscando
-    ? disponibles.filter(a => resultados.some(t => t.area === a.id))
+    ? disponibles.filter(a => area ? resultados.length > 0 : resultados.some(t => t.area === a.id))
     : activa ? [activa] : [];
   const titulo = area ? AREAS_INICIO.find(a => a.id === area)?.titulo : tituloAplicacion;
 
@@ -58,7 +45,7 @@ export default function InicioArea({ area }: { area?: TareaArea['area'] }) {
               ref={entrada}
               id={id}
               type="search"
-              aria-keyshortcuts="Control+k Meta+k"
+              aria-keyshortcuts="Control+K Meta+K"
               placeholder={area === 'rh' ? 'Personal, evaluaciones o planes de acción…' : 'Alumnos, boletas, recibos, docentes…'}
               value={busqueda}
               onChange={event => setBusqueda(event.target.value)}
@@ -110,7 +97,7 @@ export default function InicioArea({ area }: { area?: TareaArea['area'] }) {
             descripcion={rol === ROL_COORDINACION_ACADEMICA && a.id === 'escolar'
               ? 'Alumnos, planes de estudio, horarios y seguimiento académico.'
               : a.descripcion}
-            tareas={buscando ? resultados.filter(t => t.area === a.id) : tareasInicio(rol, a.id)}
+            tareas={buscando ? (area ? resultados : resultados.filter(t => t.area === a.id)) : tareasInicio(rol, a.id)}
             buscando={buscando}
             ampliada={ampliada === a.id}
             onAlternar={() => setAmpliada(valor => valor === a.id ? null : a.id)}

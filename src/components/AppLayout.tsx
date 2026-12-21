@@ -21,12 +21,14 @@ import { playNotificationSound } from '../utils/notificationSound';
 import { menuAplicacion, menuActivo, destinoActivoMenu } from '../app/menuAplicacion';
 import IconoMenu from './navegacion/IconoMenu';
 import NavegacionMovil from './navegacion/NavegacionMovil';
+import { useAtajoBuscadores } from '../hooks/useAtajoBuscadores';
 
 interface AppLayoutProps {
   children: React.ReactNode;
 }
 
 export default function AppLayout({ children }: AppLayoutProps) {
+  useAtajoBuscadores();
   const solicitarSalida = useProteccionCaptura();
   const { currentUser, appConfig, setCurrentUser } = useAppStore();
   const navigate = useNavigate();

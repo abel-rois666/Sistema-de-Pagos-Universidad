@@ -18,6 +18,7 @@ export default function Buscador({ etiqueta, placeholder, valor, onChange, class
     <div className="ui-buscador-control" data-disabled={disabled || undefined}>
       {consultando ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Search size={16} aria-hidden="true" />}
       <input id={id} ref={input} value={valor} placeholder={placeholder} disabled={disabled}
+        aria-keyshortcuts="Control+K Meta+K"
         aria-busy={consultando}
         onChange={evento => onChange(evento.target.value)} />
       {valor && <button type="button" aria-label="Limpiar búsqueda" disabled={disabled} onClick={() => {

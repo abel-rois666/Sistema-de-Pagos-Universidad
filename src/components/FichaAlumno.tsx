@@ -105,7 +105,7 @@ export default function FichaAlumno({
     <div className="relative w-full max-w-lg">
       <div className="bg-white dark:bg-[#1c2228] border border-[#e5e7eb] dark:border-[rgba(255,255,255,0.12)] rounded-[8px] p-3 flex items-center gap-3 shadow-[var(--shadow-subtle)] focus-within:border-[#3b82f6] dark:focus-within:border-[#3b82f6] transition-colors">
         <Search size={20} className="text-[#8e8e93] flex-shrink-0" />
-        <input
+        <input aria-keyshortcuts="Control+K Meta+K"
           type="text"
           className="ui-placeholder w-full bg-transparent outline-none text-base text-[#222222] dark:text-gray-100"
           style={{ fontFamily: 'var(--font-ui)' }}

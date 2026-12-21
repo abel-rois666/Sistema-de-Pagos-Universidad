@@ -156,7 +156,7 @@ export default function BuscadorRecibo({ id, etiqueta, placeholder, valor, texto
   return (
     <div className="recibo-buscador">
       {mostrarLupa && !textoSeleccionado && consulta === null && <Search size={16} aria-hidden="true" />}
-      <input id={id} ref={entrada} type="text" role="combobox" aria-label={etiqueta}
+      <input aria-keyshortcuts="Control+K Meta+K" id={id} ref={entrada} type="text" role="combobox" aria-label={etiqueta}
         aria-autocomplete="list" aria-expanded={listaVisible} aria-controls={listaVisible ? listaId : undefined}
         aria-activedescendant={listaVisible && indiceActivo >= 0 ? `${listaId}-${indiceActivo}` : undefined}
         autoComplete="off" disabled={disabled} placeholder={placeholder}

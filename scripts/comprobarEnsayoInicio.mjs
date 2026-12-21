@@ -21,8 +21,11 @@ try{for(const ancho of [390,820,1440])for(const oscuro of [false,true]){
  await p.keyboard.press('Control+k');assert.equal(await p.getByLabel('Buscar una tarea',{exact:true}).evaluate(e=>e===document.activeElement),true);
  await p.keyboard.press('Tab');assert.equal(await p.getByRole('button',{name:/Control Escolar/}).evaluate(e=>e===document.activeElement&&getComputedStyle(e).outlineWidth==='2px'),true);
  const tarjetaFinanzas=p.getByRole('button',{name:/Control Financiero/});await tarjetaFinanzas.hover();assert.equal(await p.getByRole('button',{name:/Control Escolar/}).getAttribute('aria-pressed'),'true');
- await p.getByRole('button',{name:'Mostrar 8 funciones más',exact:true}).click();assert.equal(await p.getByRole('link').count(),14);
- await p.getByRole('button',{name:'Mostrar menos funciones',exact:true}).click();assert.equal(await p.getByRole('link').count(),6);assert.equal(await p.getByRole('link',{name:/Herramientas administrativas/}).count(),0);
+ await p.getByRole('button',{name:'Mostrar 14 funciones más',exact:true}).click();assert.equal(await p.getByRole('link').count(),20);
+ await p.getByRole('link',{name:/Herramientas administrativas/}).waitFor();
+ await p.getByRole('button',{name:'Mostrar menos funciones',exact:true}).click();assert.equal(await p.getByRole('link').count(),6);
+ await p.getByRole('button',{name:'Configuración',exact:true}).click();
+ await p.getByRole('link',{name:/Configuración general/}).waitFor();
  await p.getByRole('button',{name:/Control Financiero/}).click();await p.getByRole('link',{name:/Consultar recibos/}).waitFor();assert.equal(await p.getByRole('link',{name:/Gestión de alumnos/}).count(),0);
  await p.getByLabel('Buscar una tarea',{exact:true}).fill('boletas');await p.getByRole('link',{name:/Generador de boletas/}).waitFor();
  await p.getByLabel('Buscar una tarea',{exact:true}).fill('xyz inexistente');await p.getByRole('heading',{name:'Sin coincidencias'}).waitFor();
@@ -51,5 +54,16 @@ try{for(const ancho of [390,820,1440])for(const oscuro of [false,true]){
  await contrasena.fill('prueba-ficticia');
  await p.getByRole('button',{name:'Iniciar sesión',exact:true}).click();
  await p.getByRole('alert').getByText('Usuario o contraseña incorrectos.').waitFor();
+ if(ancho===1440&&!oscuro){
+  await p.goto('https://ensayo.invalid/scripts/ensayoInicio.html?atajos');
+  await p.getByLabel('Buscar en página',{exact:true}).waitFor();
+  const enfocado=async nombre=>assert.ok(await p.getByLabel(nombre,{exact:true}).evaluate(e=>e===document.activeElement));
+  await p.keyboard.press('Control+k');await enfocado('Buscar en página');
+  await p.keyboard.press('Control+k');await enfocado('Buscar en segundo listado');
+  await p.keyboard.press('Control+k');await enfocado('Buscar en página');
+  await p.getByRole('button',{name:'Abrir diálogo'}).click();
+  await p.keyboard.press('Control+k');await enfocado('Buscar en Concepto');
+  await p.keyboard.press('Control+k');await enfocado('Buscar en Concepto');
+ }
  await p.close();
 }assert.deepEqual(errores,[]);console.log('Inicio y login: foco, búsqueda, contraseña, animación, errores y adaptación 390/820/1440 en ambos temas, sin red real.');}finally{await browser.close();}

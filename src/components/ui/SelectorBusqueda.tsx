@@ -53,11 +53,12 @@ export default function SelectorBusqueda({ id, value, opciones, onChange, etique
   useEffect(() => { panel.current?.querySelector(`[data-indice="${activo}"]`)?.scrollIntoView({ block: 'nearest' }); }, [activo, busqueda, abierto]);
   return <>
     <button id={id} ref={boton} type="button" className="selector-busqueda-control" aria-label={etiqueta} aria-describedby={`${id}-valor`} aria-haspopup="listbox" aria-expanded={abierto} aria-controls={abierto ? listaId : undefined}
+      data-atajo-buscador aria-keyshortcuts="Control+K Meta+K"
       disabled={disabled} onClick={() => abierto ? cerrar() : abrir()} onKeyDown={e => { if (['ArrowDown', 'ArrowUp'].includes(e.key)) { e.preventDefault(); abrir(); } }}>
       <span id={`${id}-valor`}>{opciones.find(o => o.value === value)?.label || placeholder}</span><ChevronDown size={16} aria-hidden="true"/>
     </button>
     {abierto && createPortal(<div ref={panel} className="selector-busqueda-panel" data-selector-busqueda-panel="true" style={posicion}>
-      <div className="selector-busqueda-buscar"><Search size={15} aria-hidden="true"/><input ref={entrada} role="combobox" aria-label={`Buscar en ${etiqueta}`} aria-autocomplete="list" aria-expanded="true" aria-controls={listaId}
+      <div className="selector-busqueda-buscar"><Search size={15} aria-hidden="true"/><input aria-keyshortcuts="Control+K Meta+K" ref={entrada} role="combobox" aria-label={`Buscar en ${etiqueta}`} aria-autocomplete="list" aria-expanded="true" aria-controls={listaId}
         aria-activedescendant={filtradas[activo] ? `${uid}-${activo}` : undefined} placeholder="Buscar…" value={busqueda}
         onChange={e => { setBusqueda(e.target.value); setActivo(0); }} onKeyDown={e => {
           if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setActivo(a => Math.max(0, Math.min(filtradas.length - 1, a + (e.key === 'ArrowDown' ? 1 : -1)))); }

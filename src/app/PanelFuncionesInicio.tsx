@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight,ChevronDown,FileText,Users,UserPlus,Calendar,BookOpen,Wallet,GraduationCap,Clock,ClipboardList,BarChart3,Briefcase } from 'lucide-react';
+import { ArrowRight,ChevronDown,FileText,Users,UserPlus,Calendar,BookOpen,Wallet,GraduationCap,Clock,ClipboardList,BarChart3,Briefcase,Settings } from 'lucide-react';
 import type { TareaArea } from './navegacion';
 import { AREAS_INICIO } from './inicioCatalogo';
-const iconosArea={escolar:GraduationCap,academico:BookOpen,finanzas:Wallet,rh:Briefcase};
+const iconosArea={escolar:GraduationCap,academico:BookOpen,finanzas:Wallet,rh:Briefcase,configuracion:Settings};
 function iconoTarea(ruta:string){
  if(ruta.includes('inscripciones')||ruta.includes('prospectos'))return UserPlus;
  if(ruta.includes('alumnos')||ruta.includes('grupos')||ruta.includes('docentes'))return Users;

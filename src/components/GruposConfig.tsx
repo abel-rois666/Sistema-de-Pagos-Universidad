@@ -296,7 +296,7 @@ export default function GruposConfig() {
                 <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
                   <Search size={18} className="text-gray-400" />
                 </div>
-                <input
+                <input aria-keyshortcuts="Control+K Meta+K"
                   id="grupos-buscar"
                   type="text"
                   placeholder="Buscar por código, plan o licenciatura..."

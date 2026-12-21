@@ -895,7 +895,7 @@ export const WizardBoletas: React.FC<{ onBack: () => void }> = ({ onBack }) => {
               <h3 className="text-xl font-bold text-gray-900 dark:text-white">Búsqueda individual</h3>
             </div>
             <div className="flex gap-2">
-              <input
+              <input aria-keyshortcuts="Control+K Meta+K"
                 type="text"
                 aria-label="Buscar alumno por nombre o matrícula"
                 placeholder="Nombre o matrícula…"
@@ -969,7 +969,7 @@ export const WizardBoletas: React.FC<{ onBack: () => void }> = ({ onBack }) => {
                         className="absolute top-full left-0 right-0 mt-2 bg-white dark:bg-[#252d36] rounded-xl shadow-xl border border-gray-100 dark:border-gray-700 z-50 flex flex-col"
                       >
                         <div className="p-2 border-b border-gray-100 dark:border-gray-700 shrink-0">
-                          <input
+                          <input aria-keyshortcuts="Control+K Meta+K"
                             type="text"
                             placeholder="Buscar ciclo..."
                             autoFocus

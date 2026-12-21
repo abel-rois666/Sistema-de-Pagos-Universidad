@@ -300,7 +300,7 @@ function StateSelector({ label, value, editing, onChange, colSpan }: StateSelect
 
       {editing ? (
         <div className="relative">
-          <input
+          <input aria-keyshortcuts="Control+K Meta+K"
             ref={inputRef}
             type="text"
             value={open ? query : (displayName || '')}
@@ -988,7 +988,7 @@ export default function TabDatosGenerales({ alumno, isAdmin, onAlumnoUpdated, on
               <label htmlFor="ficha-busqueda-legado" className="mb-2 flex items-center gap-2 text-sm font-semibold ui-enlace">
                 <Search size={14} /> Sincronización con el sistema legado
               </label>
-              <input 
+              <input aria-keyshortcuts="Control+K Meta+K"
                 type="text" 
                 id="ficha-busqueda-legado"
                 value={terminoBusqueda}

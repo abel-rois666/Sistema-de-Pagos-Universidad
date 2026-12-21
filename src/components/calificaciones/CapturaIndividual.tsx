@@ -235,7 +235,7 @@ export default function CapturaIndividual({ cicloId: cicloSugeridoId, refreshKey
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
               <Search size={18} className="text-gray-400" />
             </div>
-            <input
+            <input aria-keyshortcuts="Control+K Meta+K"
               type="text"
               placeholder="Buscar alumno por nombre o matrícula..."
               value={searchTerm}

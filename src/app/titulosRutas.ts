@@ -21,6 +21,8 @@ const titulosReportes: Record<string, string> = {
   general: 'Listado general de alumnos',
   egresados: 'Reporte de egresados',
   boletas: 'Generador de boletas',
+  'documentos-academicos': 'Documentos académicos',
+  'documentos-titulacion': 'Documentos de titulación',
 };
 
 export function tituloRuta(ruta: string, rol?: string | null): string {

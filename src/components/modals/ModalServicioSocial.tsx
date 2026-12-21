@@ -166,7 +166,7 @@ export default function ModalServicioSocial({ alumnoId, registro, empresasCatalo
   const art91Complete = reqConstancia && reqComprobantes && reqInforme;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+    <div role="dialog" aria-modal="true" aria-labelledby="servicio-social-titulo" className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
       <div className="bg-white dark:bg-[#1c2228] rounded-[24px] w-full max-w-lg shadow-2xl border border-[#f2f3f5] dark:border-[rgba(255,255,255,0.08)] overflow-hidden">
 
         {/* Header */}
@@ -174,7 +174,7 @@ export default function ModalServicioSocial({ alumnoId, registro, empresasCatalo
           <div className="flex items-center gap-3">
             <div className="p-2 bg-purple-100 dark:bg-purple-900/40 rounded-[8px] text-purple-600 dark:text-purple-400"><Briefcase size={18} /></div>
             <div>
-              <h2 className="font-semibold text-[#222222] dark:text-white text-base">{isEdit ? 'Editar Servicio Social' : 'Nuevo Registro de Servicio Social'}</h2>
+              <h2 id="servicio-social-titulo" className="font-semibold text-[#222222] dark:text-white text-base">{isEdit ? 'Editar Servicio Social' : 'Nuevo Registro de Servicio Social'}</h2>
               <p className="text-xs text-[#8e8e93]">Selecciona la variante legal que aplica</p>
             </div>
           </div>
@@ -203,7 +203,7 @@ export default function ModalServicioSocial({ alumnoId, registro, empresasCatalo
               <label className={LABEL}>Nombre de Institución / Empresa *</label>
               <div className={`flex items-center gap-2 border ${errors.empresa ? 'border-red-400' : 'border-[#e5e7eb] dark:border-[rgba(255,255,255,0.12)]'} rounded-[8px] px-3 py-2 bg-white dark:bg-[#181e25] focus-within:ring-2 focus-within:ring-purple-500 transition-shadow`}>
                 <Search size={15} className="text-gray-400 shrink-0" />
-                <input type="text" className="flex-1 bg-transparent outline-none text-sm text-[#222222] dark:text-gray-100 placeholder:text-gray-400"
+                <input aria-keyshortcuts="Control+K Meta+K" type="text" className="flex-1 bg-transparent outline-none text-sm text-[#222222] dark:text-gray-100 placeholder:text-gray-400"
                   placeholder="Buscar o escribir..." value={busqueda}
                   onChange={e => { setBusqueda(e.target.value); setEmpresa(e.target.value); setShowSuggestions(true); }}
                   onFocus={() => setShowSuggestions(true)} autoComplete="off" />

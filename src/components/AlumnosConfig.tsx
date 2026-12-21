@@ -1210,7 +1210,7 @@ export default function AlumnosConfig({ onBack, onViewFicha }: AlumnosConfigProp
                     </label>
                     <div className="flex gap-2">
                       <div className="relative flex-1">
-                        <input
+                        <input aria-keyshortcuts="Control+K Meta+K"
                           type="text"
                           value={terminoBusqueda}
                           onChange={(e) => setTerminoBusqueda(e.target.value)}

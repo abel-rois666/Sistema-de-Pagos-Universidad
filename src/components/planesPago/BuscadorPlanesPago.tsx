@@ -25,6 +25,7 @@ export default function BuscadorPlanesPago({ planes, alumnos, ciclos, value, onC
     <div className="planes-buscador-campo">
       <Search size={17} aria-hidden="true" />
       <input id={id} ref={campo} value={value} placeholder="Nombre, matrícula o folio…" autoComplete="off"
+        aria-keyshortcuts="Control+K Meta+K"
         role="combobox" aria-autocomplete="list" aria-expanded={abierto} aria-controls={abierto ? `${id}-lista` : undefined}
         aria-activedescendant={abierto && activo >= 0 && visibles[activo] ? `${id}-${activo}` : undefined}
         onFocus={() => setAbierto(true)} onChange={e => { onChange(e.target.value); setActivo(-1); setLimite(30); setAbierto(true); }}

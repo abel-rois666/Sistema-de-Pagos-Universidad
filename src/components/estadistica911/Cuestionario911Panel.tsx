@@ -134,7 +134,7 @@ export default function Cuestionario911Panel({
                   confirmada: e.target.checked
                 }
               })} />Confirmo la equivalencia de la oferta oficial, modalidad y planes internos</label></fieldset>}</div></details>
- <div className="s911-toolbar"><label>Buscar variable<input placeholder="V177, matrícula, egresados…" value={busqueda} onChange={e => {
+ <div className="s911-toolbar"><label>Buscar variable<input aria-keyshortcuts="Control+K Meta+K" placeholder="V177, matrícula, egresados…" value={busqueda} onChange={e => {
             setBusqueda(e.target.value);
             setPagina(0);
           }} /></label><label>Mostrar<select value={filtro} onChange={e => {
