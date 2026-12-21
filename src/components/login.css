@@ -13,7 +13,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1.04fr) minmax(0, 1fr);
   width: min(100%, 1040px);
-  min-height: 500px;
+  min-height: 540px;
   overflow: hidden;
   border: 1px solid var(--ui-borde);
   border-radius: 24px;
@@ -22,6 +22,9 @@
 }
 
 .acceso-identidad {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -31,10 +34,28 @@
   min-width: 0;
   padding: clamp(32px, 6vw, 66px);
   background:
-    radial-gradient(ellipse at 12% 3%, #376cc644, transparent 58%),
-    linear-gradient(145deg, #112754, #162f61 58%, #20447e);
+    radial-gradient(ellipse at 16% 10%, #376cc633, transparent 65%),
+    linear-gradient(145deg, #132e61, #10254c 60%, #0e1f41);
   color: #fff;
 }
+
+.acceso-identidad::before,
+.acceso-identidad::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 48%;
+  aspect-ratio: 1;
+  background:
+    linear-gradient(40deg, transparent 49%, #b0c8fd22 49.5% 50%, transparent 50.5%),
+    linear-gradient(129deg, transparent 49%, #b0c8fd1a 49.5% 50%, transparent 50.5%),
+    linear-gradient(78deg, transparent 49%, #b0c8fd1a 49.5% 50%, transparent 50.5%);
+  mask-image: radial-gradient(ellipse, #000, transparent 72%);
+  pointer-events: none;
+}
+
+.acceso-identidad::before { top: -10%; right: -10%; }
+.acceso-identidad::after { bottom: -12%; left: -10%; transform: rotate(25deg); }
 
 .acceso-marca {
   position: relative;
@@ -57,14 +78,17 @@
 .acceso-escudo {
   display: grid;
   place-items: center;
-  width: clamp(96px, 10vw, 122px);
+  width: clamp(106px, 12vw, 142px);
   aspect-ratio: 1;
   padding: 13px;
   border: 1px solid #dce5f2;
   border-radius: 50%;
   overflow: hidden;
   background: #fff;
-  box-shadow: 0 10px 23px #06102b56;
+  box-shadow:
+    0 0 0 7px #122958,
+    0 0 0 9px #d9e6ff80,
+    0 12px 26px #06102b57;
 }
 
 .acceso-escudo img {
@@ -81,7 +105,18 @@
   overflow-wrap: anywhere;
 }
 
-.acceso-identidad p { color: #d9e6ff; font-size: 16px; line-height: 1.5; }
+.acceso-titulo-siglas { display: block; font-size: 1.18em; font-weight: 720; }
+.acceso-titulo-gestion { display: block; margin-top: 5px; font-size: .72em; font-weight: 500; }
+.acceso-identidad p {
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 4px;
+  padding-top: 13px;
+  border-top: 1px solid #b0c8fd50;
+  color: #d9e6ff;
+  font-size: 16px;
+  line-height: 1.5;
+}
 .acceso-panel { display: grid; align-content: center; min-width: 0; padding: clamp(26px, 5.5vw, 64px); }
 .acceso-panel h2 { margin-bottom: 28px; font: 650 29px/1.2 var(--font-display); letter-spacing: -.025em; }
 .acceso-panel form { display: grid; gap: 20px; }
@@ -133,8 +168,9 @@
   .acceso-marco { grid-template-columns: 1fr; max-width: 490px; min-height: 0; border-radius: 18px; }
   .acceso-identidad { padding: 30px 20px 26px; }
   .acceso-identidad h1 { font-size: clamp(30px, 8vw, 40px); }
-  .acceso-identidad p { font-size: 14px; }
-  .acceso-marca { margin-bottom: 8px; }
+  .acceso-titulo-siglas, .acceso-titulo-gestion { display: inline; margin-top: 0; font: inherit; }
+  .acceso-identidad p { font-size: 14px; padding-top: 8px; }
+  .acceso-marca { margin-bottom: 12px; }
   .acceso-escudo { width: 88px; padding: 10px; }
   .acceso-panel { padding: 26px clamp(19px, 6vw, 36px) 32px; }
   .acceso-panel h2 { margin-bottom: 20px; font-size: 24px; }

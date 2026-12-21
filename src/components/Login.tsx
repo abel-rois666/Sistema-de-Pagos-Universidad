@@ -19,6 +19,7 @@ export default function Login({ onLogin, connectionError }: LoginProps) {
   const [error, setError] = useState('');
   const [mostrarContrasena, setMostrarContrasena] = useState(false);
   const [identidad, setIdentidad] = useState<Pick<AppConfig, 'title' | 'logoUrl'> | null>(null);
+  const titulo = identidad?.title || NOMBRE_APLICACION;
 
   useEffect(() => {
     getAppConfig().then(setIdentidad).catch(error => console.warn('No se pudo cargar la identidad:', error));
@@ -121,7 +122,14 @@ export default function Login({ onLogin, connectionError }: LoginProps) {
               />
             </div>
           </div>
-          <h1>{identidad?.title || NOMBRE_APLICACION}</h1>
+          <h1>
+            {titulo === 'CUOM Gestión' ? (
+              <>
+                <span className="acceso-titulo-siglas">CUOM</span>{' '}
+                <span className="acceso-titulo-gestion">Gestión</span>
+              </>
+            ) : titulo}
+          </h1>
           <p>Sistema Integral de Gestión Institucional</p>
         </header>
 
