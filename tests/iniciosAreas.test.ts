@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { construirBreadcrumbRuta } from '../src/app/breadcrumbRuta';
 import { destinoAlRestaurarSesion, rutaInicialUsuario, usaInicioFinanciero } from '../src/app/inicioUsuario';
 import { puedeAccederRuta } from '../src/app/capacidades';
 import { rutaRevisionDocumento } from '../src/titulacion/documentos/navegacion';
@@ -53,4 +54,114 @@ test('la raíz y los enlaces restringidos conservan el destino de cada perfil', 
   const busqueda = enlace.slice(enlace.indexOf('?'));
   assert.equal(destinoAlRestaurarSesion('ADMINISTRADOR', '/ficha-alumno', busqueda), null);
   assert.equal(destinoAlRestaurarSesion('COORDINADOR CONTROL ESCOLAR', '/ficha-alumno', busqueda), '/control-escolar');
+});
+
+test('construirBreadcrumbRuta ofrece regreso universal y conserva jerarquía por perfil', () => {
+  // Administrador
+  assert.deepEqual(construirBreadcrumbRuta('/dashboard', 'ADMINISTRADOR'), { pasos: [{ etiqueta: 'Inicio' }] });
+  assert.deepEqual(construirBreadcrumbRuta('/alumnos', 'ADMINISTRADOR'), {
+    pasos: [
+      { etiqueta: 'Inicio', ruta: '/dashboard' },
+      { etiqueta: 'Control Escolar', ruta: '/control-escolar' },
+      { etiqueta: 'Gestión de alumnos' },
+    ],
+    regresoMovil: { etiqueta: 'Inicio', ruta: '/dashboard' },
+  });
+  assert.deepEqual(construirBreadcrumbRuta('/docentes', 'ADMINISTRADOR'), {
+    pasos: [
+      { etiqueta: 'Inicio', ruta: '/dashboard' },
+      { etiqueta: 'Control Académico', ruta: '/control-academico' },
+      { etiqueta: 'Docentes' },
+    ],
+    regresoMovil: { etiqueta: 'Inicio', ruta: '/dashboard' },
+  });
+  assert.deepEqual(construirBreadcrumbRuta('/deudores', 'ADMINISTRADOR'), {
+    pasos: [
+      { etiqueta: 'Inicio', ruta: '/dashboard' },
+      { etiqueta: 'Control Financiero', ruta: '/' },
+      { etiqueta: 'Deudores' },
+    ],
+    regresoMovil: { etiqueta: 'Inicio', ruta: '/dashboard' },
+  });
+  assert.deepEqual(construirBreadcrumbRuta('/rh/planes', 'ADMINISTRADOR'), {
+    pasos: [
+      { etiqueta: 'Inicio', ruta: '/dashboard' },
+      { etiqueta: 'Recursos Humanos', ruta: '/rh' },
+      { etiqueta: 'Planes de acción NOM-035' },
+    ],
+    regresoMovil: { etiqueta: 'Inicio', ruta: '/dashboard' },
+  });
+  assert.deepEqual(construirBreadcrumbRuta('/usuarios', 'ADMINISTRADOR'), {
+    pasos: [
+      { etiqueta: 'Inicio', ruta: '/dashboard' },
+      { etiqueta: 'Configuración' },
+      { etiqueta: 'Usuarios' },
+    ],
+    regresoMovil: { etiqueta: 'Inicio', ruta: '/dashboard' },
+  });
+  assert.deepEqual(construirBreadcrumbRuta('/control-escolar', 'ADMINISTRADOR'), {
+    pasos: [
+      { etiqueta: 'Inicio', ruta: '/dashboard' },
+      { etiqueta: 'Control Escolar' },
+    ],
+    regresoMovil: { etiqueta: 'Inicio', ruta: '/dashboard' },
+  });
+  assert.deepEqual(construirBreadcrumbRuta('/', 'ADMINISTRADOR'), {
+    pasos: [
+      { etiqueta: 'Inicio', ruta: '/dashboard' },
+      { etiqueta: 'Control Financiero' },
+    ],
+    regresoMovil: { etiqueta: 'Inicio', ruta: '/dashboard' },
+  });
+
+  // Coordinaciones
+  assert.deepEqual(construirBreadcrumbRuta('/control-escolar', 'COORDINADOR CONTROL ESCOLAR'), {
+    pasos: [{ etiqueta: 'Control Escolar' }],
+  });
+  assert.deepEqual(construirBreadcrumbRuta('/inscripciones', 'COORDINADOR CONTROL ESCOLAR'), {
+    pasos: [
+      { etiqueta: 'Control Escolar', ruta: '/control-escolar' },
+      { etiqueta: 'Inscripciones por ciclo' },
+    ],
+    regresoMovil: { etiqueta: 'Control Escolar', ruta: '/control-escolar' },
+  });
+  assert.deepEqual(construirBreadcrumbRuta('/horarios', 'COORDINADOR ACADEMICO'), {
+    pasos: [
+      { etiqueta: 'Control Escolar', ruta: '/control-escolar' },
+      { etiqueta: 'Horarios' },
+    ],
+    regresoMovil: { etiqueta: 'Control Escolar', ruta: '/control-escolar' },
+  });
+  for (const rol of ['COORDINADOR FINANCIERO', 'CAJERO']) {
+    assert.deepEqual(construirBreadcrumbRuta('/', rol), { pasos: [{ etiqueta: 'Control Financiero' }] });
+    assert.deepEqual(construirBreadcrumbRuta('/control-ingresos/consultar', rol), {
+      pasos: [
+        { etiqueta: 'Control Financiero', ruta: '/' },
+        { etiqueta: 'Control de ingresos' },
+      ],
+      regresoMovil: { etiqueta: 'Control Financiero', ruta: '/' },
+    });
+  }
+  assert.deepEqual(construirBreadcrumbRuta('/rh', 'COORDINADOR RECURSOS HUMANOS'), {
+    pasos: [{ etiqueta: 'Recursos Humanos' }],
+  });
+  assert.deepEqual(construirBreadcrumbRuta('/rh/evaluacion', 'COORDINADOR RECURSOS HUMANOS'), {
+    pasos: [
+      { etiqueta: 'Recursos Humanos', ruta: '/rh' },
+      { etiqueta: 'Evaluación NOM-035' },
+    ],
+    regresoMovil: { etiqueta: 'Recursos Humanos', ruta: '/rh' },
+  });
+  assert.deepEqual(construirBreadcrumbRuta('/estadistica-911', 'COORDINADOR RECURSOS HUMANOS'), {
+    pasos: [
+      { etiqueta: 'Recursos Humanos', ruta: '/rh' },
+      { etiqueta: 'Estadística 911' },
+    ],
+    regresoMovil: { etiqueta: 'Recursos Humanos', ruta: '/rh' },
+  });
+
+  // Docente
+  assert.deepEqual(construirBreadcrumbRuta('/calificaciones', 'DOCENTE'), {
+    pasos: [{ etiqueta: 'Calificaciones' }],
+  });
 });

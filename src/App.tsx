@@ -293,7 +293,7 @@ export default function App() {
                 onDeletePlan={(planId) => setPlans(prev => prev.filter(p => p.id !== planId))}
                 onBack={() => {
                   setSelectedAlumnoId(null); navigate(navState.fromComunicados ? '/comunicados'
-                    : navState.fromCoverageReport ? '/cobertura-planes-pago' : '/', navState.fromCoverageReport
+                    : navState.fromCoverageReport ? '/cobertura-planes-pago' : rutaInicialUsuario(currentUser.rol), navState.fromCoverageReport
                     ? { state: { coverageFilters: navState.coverageFilters } } : undefined);
                 }}
                 onGoToPagos={(aId, cIdx, pId) => navigate('/control-ingresos', { state: { alumnoId: aId, conceptoIdx: cIdx, initialPlanId: pId, view: 'registrar', fromPlan: true, fromFicha: navState.fromFicha, fromAlumnos: navState.fromAlumnos } })}
@@ -327,14 +327,14 @@ export default function App() {
               />
             </PageWrapper>
           } />
-          <Route path="/estadisticas" element={<PageWrapper keyStr="estadisticas"><Estadisticas onBack={() => navigate('/')} /></PageWrapper>} />
+          <Route path="/estadisticas" element={<PageWrapper keyStr="estadisticas"><Estadisticas onBack={() => navigate(rutaInicialUsuario(currentUser.rol))} /></PageWrapper>} />
           <Route path="/pagos-adeudos-alumnos" element={<PageWrapper keyStr="pagos-adeudos-alumnos"><PagosAdeudosAlumnos /></PageWrapper>} />
           <Route path="/cobertura-planes-pago" element={
             currentUser.rol === 'ADMINISTRADOR' || currentUser.rol === 'COORDINADOR FINANCIERO'
               ? <PageWrapper keyStr="cobertura-planes-pago"><CoberturaPlanesPago /></PageWrapper>
               : <Navigate to={rutaInicialUsuario(currentUser.rol)} replace />
           } />
-          <Route path="/deudores" element={<PageWrapper keyStr="deudores"><Deudores onBack={() => navigate('/')} onNavigateToAlumno={(alumnoId) => { setSelectedAlumnoId(alumnoId); navigate('/ficha-alumno', { state: { alumnoId } }); }} /></PageWrapper>} />
+          <Route path="/deudores" element={<PageWrapper keyStr="deudores"><Deudores onBack={() => navigate(rutaInicialUsuario(currentUser.rol))} onNavigateToAlumno={(alumnoId) => { setSelectedAlumnoId(alumnoId); navigate('/ficha-alumno', { state: { alumnoId } }); }} /></PageWrapper>} />
           <Route path="/ciclos" element={<PageWrapper keyStr="ciclos"><CiclosConfig onBack={() => navigate(rutaInicialUsuario(currentUser.rol))} /></PageWrapper>} />
           <Route path="/alumnos" element={
             <PageWrapper keyStr="alumnos">
@@ -375,7 +375,7 @@ export default function App() {
           <Route path="/control-ingresos/*" element={
             <PageWrapper keyStr={`control_ingresos_${navState.alumnoId || ''}_${navState.conceptoIdx || ''}_${navState.searchTerm || ''}`}>
               <ControlIngresos key={`ci_${navState.alumnoId || ''}_${navState.conceptoIdx || ''}_${navState.searchTerm || ''}`}
-                onBack={() => navigate('/')}
+                onBack={() => navigate(rutaInicialUsuario(currentUser.rol))}
                 onBackToPlan={navState.fromPlan && navState.alumnoId
                   ? () => navigate('/plan-pagos', { state: { alumnoId: navState.alumnoId, fromFicha: navState.fromFicha, fromAlumnos: navState.fromAlumnos } })
                   : undefined}
@@ -429,7 +429,7 @@ export default function App() {
           <Route path="/rh/planes" element={<PageWrapper keyStr="rh"><RecursosHumanosRuta seccion="planes" /></PageWrapper>} />
           <Route path="/rh/evaluacion" element={
             <PageWrapper keyStr="rh_eval">
-              <EvaluacionNom035 onBack={() => navigate('/rh')} />
+              <EvaluacionNom035 onBack={() => navigate(rutaInicialUsuario(currentUser.rol))} />
             </PageWrapper>
           } />
           <Route path="*" element={<PaginaNoEncontrada />} />

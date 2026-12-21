@@ -1,9 +1,10 @@
-import { tituloRuta } from '../app/titulosRutas';
+import { construirBreadcrumbRuta } from '../app/breadcrumbRuta';
 import { NOMBRE_APLICACION } from '../app/identidad';
 import React, { useState, useEffect, useCallback } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import {
+  ArrowLeft,
   LogOut,
   ChevronLeft,
   ChevronRight,
@@ -102,6 +103,9 @@ export default function AppLayout({ children }: AppLayoutProps) {
   const menuItems = menuAplicacion(currentUser.rol);
   const seccionActiva = menuActivo(menuItems,location.pathname);
   const isActive = (path:string) => seccionActiva?.path === path;
+  const breadcrumb = construirBreadcrumbRuta(location.pathname + location.search, currentUser.rol);
+  const tieneRegreso = breadcrumb.pasos.length > 1 && Boolean(breadcrumb.regresoMovil);
+  const pasoActual = breadcrumb.pasos[breadcrumb.pasos.length - 1];
 
   const handleLogout = async () => {
     const { error } = await supabase.auth.signOut();
@@ -282,11 +286,51 @@ export default function AppLayout({ children }: AppLayoutProps) {
         <header className="h-16 sm:h-[72px] bg-white/80 dark:bg-[#181e25]/80 backdrop-blur-md border-b border-[#f2f3f5] dark:border-[rgba(255,255,255,0.06)] flex items-center justify-between gap-3 px-4 sm:px-6 z-40 shrink-0 shadow-[var(--shadow-subtle)]">
           
           {/* Breadcrumb o Título Contextual */}
-          <div className="flex min-w-0 items-center gap-3">
-             <div className="sm:hidden shrink-0">{appConfig?.logoUrl?<img src={appConfig.logoUrl} alt="Institución" className="h-7 w-7 object-contain"/>:<span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 text-sm font-bold text-blue-600 dark:bg-blue-900/30 dark:text-blue-300">U</span>}</div>
-             <h2 className="truncate text-base sm:text-lg font-semibold text-[#222222] dark:text-gray-100" style={{ fontFamily: 'var(--font-display)' }}>
-                {tituloRuta(location.pathname + location.search, currentUser.rol)}
-             </h2>
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+             {tieneRegreso && breadcrumb.regresoMovil ? (
+               <button
+                 type="button"
+                 aria-label={`Volver a ${breadcrumb.regresoMovil.etiqueta}`}
+                 title={`Volver a ${breadcrumb.regresoMovil.etiqueta}`}
+                 onClick={() => solicitarSalida(() => navigate(breadcrumb.regresoMovil!.ruta))}
+                 className="sm:hidden inline-flex items-center justify-center min-h-[36px] min-w-[36px] -ml-1 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-[#1456f0] dark:hover:text-blue-400 focus-visible:outline-2 focus-visible:outline-[#1456f0] shrink-0 transition-colors"
+               >
+                 <ArrowLeft size={18} aria-hidden="true" />
+               </button>
+             ) : (
+               <div className="sm:hidden shrink-0">{appConfig?.logoUrl?<img src={appConfig.logoUrl} alt="Institución" className="h-7 w-7 object-contain"/>:<span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 text-sm font-bold text-blue-600 dark:bg-blue-900/30 dark:text-blue-300">U</span>}</div>
+             )}
+             <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+               {tieneRegreso && (
+                 <nav aria-label="Ruta de navegación" className="hidden sm:flex items-center gap-1.5 shrink-0 text-sm">
+                   {breadcrumb.pasos.slice(0, -1).map((paso, idx) => (
+                     <span key={`${paso.etiqueta}-${idx}`} className="flex items-center gap-1.5">
+                       {paso.ruta ? (
+                         <button
+                           type="button"
+                           onClick={() => solicitarSalida(() => navigate(paso.ruta!))}
+                           className="rounded px-1.5 py-0.5 font-medium text-gray-600 dark:text-gray-300 hover:text-[#1456f0] dark:hover:text-blue-400 hover:bg-gray-100 dark:hover:bg-gray-800 focus-visible:outline-2 focus-visible:outline-[#1456f0] whitespace-nowrap transition-colors"
+                         >
+                           {paso.etiqueta}
+                         </button>
+                       ) : (
+                         <span className="px-1 font-medium text-gray-500 dark:text-gray-400 whitespace-nowrap">
+                           {paso.etiqueta}
+                         </span>
+                       )}
+                       <ChevronRight size={14} aria-hidden="true" className="text-gray-400 dark:text-gray-500 shrink-0" />
+                     </span>
+                   ))}
+                 </nav>
+               )}
+               <h2
+                 aria-current={tieneRegreso ? 'page' : undefined}
+                 className="truncate text-base sm:text-lg font-semibold text-[#222222] dark:text-gray-100"
+                 style={{ fontFamily: 'var(--font-display)' }}
+               >
+                 {pasoActual.etiqueta}
+               </h2>
+             </div>
           </div>
 
           {/* Acciones de la barra superior */}
