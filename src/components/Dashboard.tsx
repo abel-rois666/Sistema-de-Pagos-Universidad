@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
-import { FileText, User, BarChart3, Users, GraduationCap, Calendar, AlertCircle, Wallet, ChevronDown, TrendingDown, ClipboardList, FileCheck2 } from 'lucide-react';
+import { FileText, User, BarChart3, Users, GraduationCap, AlertCircle, Wallet, ChevronDown, TrendingDown, ClipboardList, FileCheck2 } from 'lucide-react';
 
 import { puedeAccederRuta } from '../app/capacidades';
 import { NOMBRE_APLICACION } from '../app/identidad';
@@ -58,34 +58,34 @@ export default function Dashboard() {
     }
   };
 
-  const dayNames = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
-  const now = new Date();
-  const dateStr = `${dayNames[now.getDay()]}, ${now.toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' })}`;
+  const dateStr = new Date().toLocaleDateString('es-MX', {
+    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+  });
   
   const statCards = [
     {
-      label: 'Alumnos Activos',
-      value: totalActivos.toLocaleString(),
+      label: 'Alumnos activos',
+      value: totalActivos.toLocaleString('es-MX'),
       icon: <GraduationCap size={22} />,
-      sub: 'del ciclo activo',
+      sub: 'En el padrón',
     },
     {
-      label: 'Adeudo del Ciclo',
-      value: `$${totalAdeudoCiclo.toLocaleString()}`,
+      label: 'Adeudo del ciclo',
+      value: totalAdeudoCiclo.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' }),
       icon: <TrendingDown size={22} />,
-      sub: 'vencido hasta hoy',
+      sub: 'Vencido hasta hoy',
     },
     {
-      label: 'Alumnos Deudores',
-      value: totalDeudores.toLocaleString(),
+      label: 'Alumnos deudores',
+      value: totalDeudores.toLocaleString('es-MX'),
       icon: <AlertCircle size={22} />,
-      sub: 'con pagos vencidos a hoy',
+      sub: 'Con pagos vencidos',
     },
     {
-      label: 'Planes del Ciclo',
-      value: filteredPlans.length.toLocaleString(),
+      label: 'Planes del ciclo',
+      value: filteredPlans.length.toLocaleString('es-MX'),
       icon: <ClipboardList size={22} />,
-      sub: 'registrados',
+      sub: 'Registrados',
     },
   ];
 
@@ -102,30 +102,33 @@ export default function Dashboard() {
       </AnimatePresence>
       <div className="tablero-contenido">
 
-        <section className="tablero-panel tablero-resumen" aria-label="Resumen financiero">
-          <header className="tablero-saludo">
-            <div className="tablero-bienvenida">
-              <h2 style={{ fontFamily: 'var(--font-display)' }}>👋 ¡Hola, {currentUser.username}!</h2>
-              <p>{dateStr}<span className="tablero-fecha-separador" aria-hidden="true">·</span>
-                <span>Ciclo: <strong>{activeCiclo?.nombre || '—'}</strong></span></p>
-            </div>
-            <div className="tablero-controles">
-              <SelectorCicloModulo ciclos={ciclos} cicloId={activeCicloId || ''}
-                label="Ciclo del tablero" onChange={setCicloModuloId}/>
-              {currentUser.rol === 'ADMINISTRADOR' && <button type="button" onClick={() => setShowImport(true)} className="tablero-importar">
-                <FileText size={16} aria-hidden="true"/>Importar CSV
-              </button>}
-            </div>
-          </header>
-          {currentUser.rol !== 'CAJERO' && <div className="tablero-estadisticas">
+        <header className="tablero-saludo">
+          <div className="tablero-bienvenida">
+            <h1>Control Financiero</h1>
+            <p>{dateStr}</p>
+          </div>
+          <div className="tablero-controles">
+            <SelectorCicloModulo ciclos={ciclos} cicloId={activeCicloId || ''}
+              label="Ciclo del tablero" onChange={setCicloModuloId}/>
+            {currentUser.rol === 'ADMINISTRADOR' && <button type="button" onClick={() => setShowImport(true)} className="tablero-importar">
+              <FileText size={16} aria-hidden="true"/>Importar CSV
+            </button>}
+          </div>
+        </header>
+        {currentUser.rol !== 'CAJERO' && (
+          <dl className="tablero-estadisticas" aria-label="Resumen financiero">
             {statCards.map(card => <div key={card.label} className="tablero-estadistica">
-              <span className="tablero-icono" aria-hidden="true">{card.icon}</span>
-              <div className="tablero-estadistica-valor">{card.value}</div>
-              <div className="tablero-estadistica-etiqueta">{card.label}</div>
-              <div className="tablero-estadistica-ayuda">{card.sub}</div>
+              <dt className="tablero-estadistica-etiqueta">
+                <span className="tablero-icono" aria-hidden="true">{card.icon}</span>
+                {card.label}
+              </dt>
+              <dd>
+                <div className="tablero-estadistica-valor">{card.value}</div>
+                <div className="tablero-estadistica-ayuda">{card.sub}</div>
+              </dd>
             </div>)}
-          </div>}
-        </section>
+          </dl>
+        )}
 
         <section className="tablero-panel" aria-labelledby="tablero-operaciones-titulo">
           <button type="button" onClick={() => setSectionOperaciones(p => !p)} className="tablero-encabezado tablero-desplegar"
@@ -183,7 +186,6 @@ export default function Dashboard() {
             <span>{appConfig?.title || NOMBRE_APLICACION}</span>
           </div>
           <div className="tablero-pie-datos">
-            <span className="tablero-pie-ciclo"><Calendar size={11} aria-hidden="true"/>Ciclo activo: <strong>{activeCiclo?.nombre || '—'}</strong></span>
             <span>v1.0.0 &nbsp;&middot;&nbsp; &copy; {new Date().getFullYear()}</span>
           </div>
         </footer>

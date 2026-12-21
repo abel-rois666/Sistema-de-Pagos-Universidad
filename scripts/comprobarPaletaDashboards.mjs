@@ -12,10 +12,10 @@ const rgb=c=>c.match(/[\d.]+/g).slice(0,3).map(Number);
 const lum=c=>rgb(c).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;}).reduce((t,v,i)=>t+v*[.2126,.7152,.0722][i],0);
 const contraste=(a,b)=>{const x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);};
 const casos=[
-  ['financiero','COORDINADOR FINANCIERO','/financiero'],['caja','CAJERO','/financiero'],
-  ['financiero-admin','ADMINISTRADOR','/financiero'],['escolar','ADMINISTRADOR','/control-escolar'],
+  ['financiero','COORDINADOR FINANCIERO','/'],['caja','CAJERO','/'],
+  ['financiero-admin','ADMINISTRADOR','/'],['escolar','ADMINISTRADOR','/control-escolar'],
   ['academico','ADMINISTRADOR','/control-academico'],['rh','COORDINADOR RECURSOS HUMANOS','/rh'],
-  ['reportes','ADMINISTRADOR','/reportes-escolares'],
+  ['reportes','ADMINISTRADOR','/reportes-escolares'],['inicio','ADMINISTRADOR','/dashboard'],
 ];
 const elegidos=casos.filter(c=>!process.env.DASHBOARD_CASO||c[0]===process.env.DASHBOARD_CASO||(process.env.DASHBOARD_CASO==='finanzas'&&(c[0].startsWith('financiero')||c[0]==='caja')));
 const anchos=(process.env.DASHBOARD_ANCHOS||'390,820,1440').split(',').map(Number);
@@ -26,7 +26,7 @@ for(const [nombre,rol,ruta] of elegidos)for(const width of anchos)for(const dark
   await p.route('**/*',async r=>{
     const u=new URL(r.request().url());if(u.hostname!=='ensayo.invalid')return r.abort();
     const f=path.resolve(raiz,'.'+u.pathname);if(!f.startsWith(raiz+path.sep))return r.abort();
-    try{await r.fulfill({body:await readFile(f),contentType:f.endsWith('.js')?'text/javascript':f.endsWith('.css')?'text/css':'text/html'});}catch{await r.fulfill({status:404,body:''});}
+    try{await r.fulfill({body:await readFile(f),contentType:f.endsWith('.js')?'text/javascript':f.endsWith('.css')?'text/css':f.endsWith('.jpg')?'image/jpeg':'text/html'});}catch{await r.fulfill({status:404,body:''});}
   });
   await p.goto(`https://ensayo.invalid/scripts/ensayoIniciosAreas.html?rol=${encodeURIComponent(rol)}&ruta=${encodeURIComponent(ruta)}${dark?'&oscuro':''}${process.env.DASHBOARD_EXTENSO?'&extenso':''}`);
   const tablero=p.locator('.paleta-dashboard');await tablero.waitFor();
@@ -78,7 +78,7 @@ for(const [nombre,rol,ruta] of elegidos)for(const width of anchos)for(const dark
     await ciclo.click();await p.getByRole('option',{name:'2027-1 · Cuatrimestral',exact:true}).click();
     await operaciones.focus();await p.keyboard.press('Tab');await p.keyboard.press('Shift+Tab');assert.equal(await operaciones.evaluate(e=>e.matches(':focus-visible')&&getComputedStyle(e).outlineWidth==='2px'),true);
   }
-  await tablero.locator('h1,h2').first().click();await p.mouse.move(0,0);await p.waitForTimeout(180);await p.screenshot({path:`.tmp-dashboard-capturas/${nombre}-${width}-${dark?'oscuro':'claro'}.png`,fullPage:true});
+  await tablero.locator('h1,h2').first().click();await p.mouse.move(width-5,5);await p.waitForTimeout(180);await p.screenshot({path:`.tmp-dashboard-capturas/${nombre}-${width}-${dark?'oscuro':'claro'}.png`,fullPage:true});
   if(nombre.startsWith('financiero')||nombre==='caja'){
     await tablero.getByRole('button',{name:rol==='CAJERO'?'Registrar Cobro':'Control de Ingresos',exact:false}).click();
     await p.getByRole('heading',{name:'Pantalla ficticia: /control-ingresos',exact:true}).waitFor();
