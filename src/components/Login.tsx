@@ -3,6 +3,7 @@ import { Lock, User, LogIn, Loader2, AlertCircle, Eye, EyeOff } from 'lucide-rea
 import { supabase, getAppConfig } from '../lib/supabase';
 import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { NOMBRE_APLICACION } from '../app/identidad';
+import escudoInstitucional from '../titulacion/documentos/assets/escudo-cuom.jpg';
 import type { AppConfig, Usuario } from '../types';
 import './login.css';
 
@@ -18,7 +19,6 @@ export default function Login({ onLogin, connectionError }: LoginProps) {
   const [error, setError] = useState('');
   const [mostrarContrasena, setMostrarContrasena] = useState(false);
   const [identidad, setIdentidad] = useState<Pick<AppConfig, 'title' | 'logoUrl'> | null>(null);
-  const escudo = `${import.meta.env.BASE_URL}favicon.png`;
 
   useEffect(() => {
     getAppConfig().then(setIdentidad).catch(error => console.warn('No se pudo cargar la identidad:', error));
@@ -109,15 +109,17 @@ export default function Login({ onLogin, connectionError }: LoginProps) {
     <main className="acceso">
       <div className="acceso-marco">
         <header className="acceso-identidad">
-          <div className="acceso-escudo animate-float">
-            <img
-              src={identidad?.logoUrl || escudo}
-              alt=""
-              onError={event => {
-                const imagen = event.currentTarget;
-                if (imagen.getAttribute('src') !== escudo) imagen.src = escudo;
-              }}
-            />
+          <div className="acceso-marca">
+            <div className="acceso-escudo animate-float">
+              <img
+                src={identidad?.logoUrl || escudoInstitucional}
+                alt=""
+                onError={event => {
+                  const imagen = event.currentTarget;
+                  if (imagen.getAttribute('src') !== escudoInstitucional) imagen.src = escudoInstitucional;
+                }}
+              />
+            </div>
           </div>
           <h1>{identidad?.title || NOMBRE_APLICACION}</h1>
           <p>Sistema Integral de Gestión Institucional</p>
