@@ -547,6 +547,28 @@ export default function HorariosAcademicos() {
     incidencia.grupoId && `Grupo: ${entrada?.grupos.find(g => g.id === incidencia.grupoId)?.codigo || incidencia.grupoId}`,
     incidencia.cargaId && `Materia: ${entrada?.cargas.find(c => c.id === incidencia.cargaId)?.asignatura || incidencia.cargaId}`,
   ].filter(Boolean).join(' · ');
+  const enlacesIncidencia = (incidencia: IncidenciaHorario) => {
+    if (!generado || vistaPublicada || !borrador) return null;
+    const carga = borrador.cargas.find(item => item.id === incidencia.cargaId);
+    const grupoId = incidencia.grupoId || carga?.grupoId;
+    const docenteId = incidencia.docenteId || carga?.docenteId;
+    const grupo = borrador.grupos.find(item => item.id === grupoId);
+    const docente = borrador.docentes.find(item => item.id === docenteId
+      && borrador.cargas.some(carga => carga.docenteId === item.id));
+    if (!grupo && !docente) return null;
+    const abrirHorario = (tipo: VistaHorario['tipo'], id: string) => {
+      setVista({ tipo, ids: [id] });
+      setAjusteActivo(false);
+      irAEtapa('revisar', 'revision-horario');
+      document.getElementById('revision-horario')?.scrollIntoView({ block: 'start' });
+    };
+    return <div className="mt-1 flex flex-wrap gap-x-4">
+      {grupo && <button type="button" className="min-h-8 text-xs font-semibold underline"
+        onClick={() => abrirHorario('grupos', grupo.id)}>Ver solo el grupo {grupo.codigo}</button>}
+      {docente && <button type="button" className="min-h-8 text-xs font-semibold underline"
+        onClick={() => abrirHorario('docentes', docente.id)}>Ver solo a {docente.nombre}</button>}
+    </div>;
+  };
   const autorizarJornada = (incidencia: IncidenciaHorario, motivo: string) => {
     if (!borrador || !esJornadaDocenteAutorizable(incidencia, borrador, sesiones)
       || motivo.trim().length < 10 || motivo.trim().length > 500) return;
@@ -1117,7 +1139,10 @@ export default function HorariosAcademicos() {
             <p>Las sesiones y ajustes siguen en el borrador. Puedes revisarlos y exportarlos; la publicación permanecerá bloqueada hasta corregirlos.</p>
             {bloqueosBorrador.some(incidencia => incidencia.codigo === 'HORAS_INCOMPLETAS')
               && <p>Para cada materia sin horas, usa «Revisar asignación en este borrador» y después «Reacomodar esta materia». Puedes cambiar de docente o elegir una vacante para el borrador; las materias con vacante deben asignarse a un docente activo antes de publicar.</p>}
-            {bloqueosBorrador.slice(0, 8).map((incidencia, indice) => <p key={`${incidencia.codigo}-${indice}`}>• {incidencia.mensaje}</p>)}
+            {bloqueosBorrador.slice(0, 8).map((incidencia, indice) => <div key={`${incidencia.codigo}-${indice}`}>
+              <p>{incidencia.mensaje}</p>
+              {enlacesIncidencia(incidencia)}
+            </div>)}
             {bloqueosBorrador.length > 8 && <p>…y {bloqueosBorrador.length - 8} más.</p>}
           </div>}
           {mostrarGuiaDesbloqueo && <div id="guia-horario" tabIndex={-1}><GuiaDesbloqueoHorario
@@ -1143,6 +1168,7 @@ export default function HorariosAcademicos() {
               : 'bg-red-50 text-red-800 dark:bg-red-950/30 dark:text-red-300'}`}>
               {contextoIncidencia(i) && <p className="font-bold">{contextoIncidencia(i)}</p>}
               <p>{i.mensaje}</p>
+              {enlacesIncidencia(i)}
               {autorizable && <AutorizacionJornadaDocente docente={entrada?.docentes.find(d => d.id === i.docenteId)?.nombre || i.docenteId}
                 dia={i.dia} autorizacion={autorizacion} bloqueado={guardando || generandoAutomatico}
                 onAutorizar={motivo => autorizarJornada(i, motivo)}
@@ -1174,16 +1200,6 @@ export default function HorariosAcademicos() {
               {horarioAjustado && <p className="mt-1 text-xs font-bold text-amber-700 dark:text-amber-300">Borrador con ajustes</p>}
               <p className="text-sm text-slate-500 dark:text-slate-400">Una hoja por horario: grupos en horizontal y docentes en vertical (A4 o A3 si hay mucho contenido). El PDF reúne la selección; el ZIP incluye un PDF por horario.</p>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <button disabled={exportando || !seccionesVista.length} onClick={() => void exportar('pdf')}
-                className="inline-flex items-center gap-2 rounded-lg border border-blue-300 px-3 py-2 text-sm font-semibold text-blue-700 disabled:opacity-50 dark:border-blue-800 dark:text-blue-300"><Download size={15}/> PDF único</button>
-              <button disabled={exportando || !seccionesVista.length} onClick={() => void exportar('zip')}
-                className="inline-flex items-center gap-2 rounded-lg border border-blue-300 px-3 py-2 text-sm font-semibold text-blue-700 disabled:opacity-50 dark:border-blue-800 dark:text-blue-300"><Download size={15}/> ZIP · PDF individuales</button>
-              <button disabled={exportando || !seccionesVista.length} onClick={() => void exportar('docx')}
-                className="inline-flex items-center gap-2 rounded-lg border border-blue-300 px-3 py-2 text-sm font-semibold text-blue-700 disabled:opacity-50 dark:border-blue-800 dark:text-blue-300"><FileText size={15}/> Word</button>
-              {vista.tipo === 'docentes' && <button disabled={exportando || !seccionesVista.length} onClick={() => void exportar('xlsx')}
-                className="inline-flex items-center gap-2 rounded-lg border border-emerald-300 px-3 py-2 text-sm font-semibold text-emerald-700 disabled:opacity-50 dark:border-emerald-800 dark:text-emerald-300"><FileSpreadsheet size={15}/> Excel (.xlsx)</button>}
-            </div>
           </div>
           <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-700">
             <label className="inline-flex cursor-pointer items-center gap-2"><input type="checkbox" checked={opcionesPresentacion.mostrarAsincronas}
@@ -1195,6 +1211,28 @@ export default function HorariosAcademicos() {
               Mostrar columna HORAS en materias del grupo</label>}
           </div>
           <SelectorVistaHorario entrada={entradaVista!} sesiones={sesiones} vista={vista} onCambiar={setVista}/>
+          <section aria-labelledby="alcance-descarga-horario" className="mt-4 space-y-2 rounded-xl border border-[var(--ui-borde)] bg-[var(--ui-suave)] p-3">
+            <h3 id="alcance-descarga-horario" className="text-sm font-bold">Descargas de la selección</h3>
+            <p role="status" className="text-sm ui-texto-secundario">{seccionesVista.length
+              ? `${seccionesVista.length} ${seccionesVista.length === 1 ? 'horario incluido' : 'horarios incluidos'} · ${vista.tipo === 'grupos' ? 'Grupos' : 'Docentes y vacantes'}`
+              : 'Selecciona al menos un horario para descargar.'}</p>
+            {seccionesVista.length > 0 && <details className="text-sm">
+              <summary className="cursor-pointer font-semibold">Ver horarios incluidos</summary>
+              <ul className="mt-2 max-h-40 list-disc space-y-1 overflow-y-auto pl-5">
+                {seccionesVista.map(seccion => <li key={seccion.id}>{seccion.titulo}</li>)}
+              </ul>
+            </details>}
+            <div className="flex flex-wrap gap-2">
+              <button disabled={exportando || !seccionesVista.length} onClick={() => void exportar('pdf')}
+                className="inline-flex items-center gap-2 rounded-lg border border-blue-300 px-3 py-2 text-sm font-semibold text-blue-700 disabled:opacity-50 dark:border-blue-800 dark:text-blue-300"><Download size={15}/> PDF único</button>
+              <button disabled={exportando || !seccionesVista.length} onClick={() => void exportar('zip')}
+                className="inline-flex items-center gap-2 rounded-lg border border-blue-300 px-3 py-2 text-sm font-semibold text-blue-700 disabled:opacity-50 dark:border-blue-800 dark:text-blue-300"><Download size={15}/> ZIP · PDF individuales</button>
+              <button disabled={exportando || !seccionesVista.length} onClick={() => void exportar('docx')}
+                className="inline-flex items-center gap-2 rounded-lg border border-blue-300 px-3 py-2 text-sm font-semibold text-blue-700 disabled:opacity-50 dark:border-blue-800 dark:text-blue-300"><FileText size={15}/> Word</button>
+              {vista.tipo === 'docentes' && <button disabled={exportando || !seccionesVista.length} onClick={() => void exportar('xlsx')}
+                className="inline-flex items-center gap-2 rounded-lg border border-emerald-300 px-3 py-2 text-sm font-semibold text-emerald-700 disabled:opacity-50 dark:border-emerald-800 dark:text-emerald-300"><FileSpreadsheet size={15}/> Excel (.xlsx)</button>}
+            </div>
+          </section>
           {vistaPublicada && !!datos?.publicado?.excepcionesJornada.length && <div className="mt-4 rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200">
             <p className="font-bold">Jornadas docentes autorizadas en esta versión ({datos.publicado.excepcionesJornada.length})</p>
             <ul className="mt-2 space-y-2">{datos.publicado.excepcionesJornada.map((item, indice) => <li key={`${item.docente_id}-${item.dia}-${indice}`}>

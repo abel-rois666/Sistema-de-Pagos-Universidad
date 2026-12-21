@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { opcionesVistaHorario, type VistaHorario } from '../../horarios/cuadricula';
 import type { EntradaHorario, SesionHorario } from '../../horarios/types';
+import Buscador from '../ui/Buscador';
 
 interface Props {
   entrada: EntradaHorario;
@@ -8,9 +10,15 @@ interface Props {
   onCambiar: (vista: VistaHorario) => void;
 }
 
+const normalizar = (texto: string) => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es');
+
 export default function SelectorVistaHorario({ entrada, sesiones, vista, onCambiar }: Props) {
+  const [busqueda, setBusqueda] = useState<Partial<Record<VistaHorario['tipo'], string>>>({});
   const opciones = opcionesVistaHorario(entrada, vista.tipo, sesiones);
   const seleccionados = new Set(vista.ids || []);
+  const filtro = busqueda[vista.tipo] || '';
+  const termino = normalizar(filtro.trim());
+  const visibles = opciones.filter(opcion => normalizar(opcion.nombre).includes(termino));
 
   return <div className="mt-4 space-y-3 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
     <div className="flex flex-wrap items-end gap-3">
@@ -33,8 +41,14 @@ export default function SelectorVistaHorario({ entrada, sesiones, vista, onCambi
     </div>
     {vista.tipo === 'docentes' && <p className="text-xs text-slate-500 dark:text-slate-400">Las materias sin docente aparecen por licenciatura. Si sus horas se empalman, se abre otra vacante.</p>}
     {vista.ids && <div className="space-y-2">
-      <p className="text-xs text-slate-500 dark:text-slate-400">La vista previa y los formatos de descarga disponibles usarán la misma selección.</p>
-      <div className="flex flex-wrap gap-2">{opciones.map(opcion => <label key={opcion.id}
+      <Buscador className="max-w-sm" etiqueta={vista.tipo === 'grupos' ? 'Buscar grupo' : 'Buscar docente o vacante'}
+        placeholder={vista.tipo === 'grupos' ? 'Código de grupo' : 'Nombre del docente o de la vacante'}
+        valor={filtro} onChange={valor => setBusqueda(actual => ({ ...actual, [vista.tipo]: valor }))}/>
+      {termino && <p role="status" className="text-xs ui-texto-secundario">
+        {visibles.length ? `${visibles.length} de ${opciones.length} opciones · La búsqueda conserva tus selecciones.`
+          : 'Sin coincidencias. Se conservan las selecciones anteriores.'}
+      </p>}
+      <div className="flex max-h-60 flex-wrap content-start gap-2 overflow-y-auto p-1">{visibles.map(opcion => <label key={opcion.id}
         className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-xs ${seleccionados.has(opcion.id)
           ? 'border-blue-400 bg-blue-50 text-blue-800 dark:border-blue-700 dark:bg-blue-950/30 dark:text-blue-200'
           : opcion.clase === 'vacantes'
