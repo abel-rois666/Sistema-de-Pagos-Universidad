@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, CheckCircle2, Download, FileSpreadsheet, FileText, Loader2, RefreshCw, Save, WandSparkles, X } from 'lucide-react';
+import { CalendarDays, CheckCircle2, Download, FileSpreadsheet, FileText, Loader2, RefreshCw, WandSparkles, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAppStore } from '../../store/useAppStore';
 import { useCicloModulo } from '../../hooks/useCicloModulo';
 import { formatCicloEscolar } from '../../utils/formatUtils';
 import ModalConfirmacion from '../ui/ModalConfirmacion';
 import PanelCargasHorario from './PanelCargasHorario';
+import SeleccionGruposHorario from './SeleccionGruposHorario';
 import CuadriculaHorario from './CuadriculaHorario';
 import SelectorVistaHorario from './SelectorVistaHorario';
 import RepartoHorasMixto from './RepartoHorasMixto';
@@ -136,6 +137,7 @@ export default function HorariosAcademicos() {
   const [abrirBorradorPendiente, setAbrirBorradorPendiente] = useState<BorradorHorarioGuardado | null>(null);
   const [eliminarBorradorPendiente, setEliminarBorradorPendiente] = useState<BorradorHorarioGuardado | null>(null);
   const [confirmarAbrirPublicada, setConfirmarAbrirPublicada] = useState(false);
+  const [confirmarPublicacion, setConfirmarPublicacion] = useState(false);
 
   const limpiarPropuestas = () => { setPropuestas([]); setPropuestaSeleccionada(0);
     setResumenBusqueda({ exhaustiva: false, soluciones: 0 }); };
@@ -946,7 +948,7 @@ export default function HorariosAcademicos() {
           onAbrir={guardado => { if (borradorSinGuardar) setAbrirBorradorPendiente(guardado); else abrirBorrador(guardado); }}
           onEliminar={setEliminarBorradorPendiente} onActualizar={() => void actualizarBorradores()}/>
         <div className="grid gap-3 sm:grid-cols-3"><div className="rounded-xl bg-[#182c4e] p-5 text-white"><p className="text-xs uppercase tracking-wider text-blue-200">Grupos incluidos</p><p className="mt-1 text-3xl font-bold">{grupos.length}<span className="text-base font-normal text-blue-200"> / {entrada.grupos.length}</span></p></div><div className="rounded-xl bg-[#1456f0] p-5 text-white"><p className="text-xs uppercase tracking-wider text-blue-100">Materias incluidas</p><p className="mt-1 text-3xl font-bold">{cargas.length}</p></div><div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-[#1c2228]"><p className="text-xs uppercase tracking-wider ui-texto-secundario">Horario publicado</p><p className="mt-1 text-xl font-bold">{datos.publicado ? `Versión ${datos.publicado.version}` : 'Aún no hay'}</p>{datos.publicado && <button disabled={generandoAutomatico || guardando || exportando} onClick={abrirPublicada} className="mt-2 text-xs font-semibold text-blue-700 underline dark:text-blue-300">Ver versión publicada</button>}</div></div>
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-[#1c2228]"><div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-lg font-bold">1. Incluye u omite grupos</h2><p className="text-sm text-slate-500 dark:text-slate-400">Desmarca los grupos que no quieras en este borrador. Para publicar se requieren todos los grupos y materias no complementarias.</p>{generado && !vistaPublicada && <p className="mt-2 text-sm text-blue-700 dark:text-blue-300">Marca un grupo omitido o pulsa «Completar todos»: se buscarán solo sus horas y se conservarán los ajustes existentes. Si faltan datos de una materia, se incluirá el grupo para que puedas revisarla en el paso 2.</p>}</div><div className="flex gap-2 text-xs"><button disabled={generandoAutomatico || guardando || ocupadoBorradores || ubicacionesPendientes} onClick={() => cambiarGrupos(entrada.grupos.map(g => g.id))} className="rounded-lg border px-3 py-1.5 dark:border-slate-600">{generado && !vistaPublicada ? 'Completar todos' : 'Incluir todos'}</button><button disabled={generandoAutomatico || guardando || ocupadoBorradores} onClick={() => cambiarGrupos([])} className="rounded-lg border px-3 py-1.5 dark:border-slate-600">Omitir todos</button></div></div>
+        <section id="seleccion-grupos-horario" tabIndex={-1} className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-[#1c2228]"><div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-lg font-bold">1. Selecciona grupos</h2><p className="text-sm text-slate-500 dark:text-slate-400">Elige los grupos del borrador. Las acciones de inclusión y omisión aplican a todo el ciclo.</p>{generado && !vistaPublicada && <p className="mt-2 text-sm text-blue-700 dark:text-blue-300">Marca un grupo omitido o pulsa «Completar todos»: se buscarán solo sus horas y se conservarán los ajustes existentes. Si faltan datos de una materia, se incluirá el grupo para que puedas revisarla en el paso 2.</p>}</div><div className="flex gap-2 text-xs"><button disabled={generandoAutomatico || guardando || ocupadoBorradores || ubicacionesPendientes} onClick={() => cambiarGrupos(entrada.grupos.map(g => g.id))} className="rounded-lg border px-3 py-1.5 dark:border-slate-600">{generado && !vistaPublicada ? 'Completar todos' : 'Incluir todos'}</button><button disabled={generandoAutomatico || guardando || ocupadoBorradores} onClick={() => cambiarGrupos([])} className="rounded-lg border px-3 py-1.5 dark:border-slate-600">Omitir todos</button></div></div>
           {errorComplecion && <div role="alert" className="mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
             <p className="font-semibold">No se alteró el borrador: {errorComplecion}</p>
             {!!gruposPendientesComplecion.length && <div className="mt-2 space-y-2">
@@ -955,7 +957,13 @@ export default function HorariosAcademicos() {
                 className="rounded-lg border border-amber-600 px-3 py-2 font-bold disabled:opacity-50">Incluir grupo para completar manualmente</button>
             </div>}
           </div>}
-          <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">{gruposDelCiclo.map(g => { const u = ubicacionesEditadas[g.id] || {aula:'',sede:''}; return <div key={g.id} className={`rounded-xl border p-3 ${seleccionados.includes(g.id) ? 'border-blue-400 bg-blue-50/50 dark:border-blue-700 dark:bg-blue-950/20' : 'border-slate-200 dark:border-slate-700'}`}><label className="flex cursor-pointer items-center gap-2 font-semibold"><input type="checkbox" checked={seleccionados.includes(g.id)} disabled={generandoAutomatico} onChange={() => cambiarGrupos(seleccionados.includes(g.id) ? seleccionados.filter(id => id !== g.id) : [...seleccionados, g.id])} />{g.codigo}<span className="ml-auto text-xs font-normal text-slate-500 dark:text-slate-400">{seleccionados.includes(g.id) ? 'Incluido' : 'Omitido'}</span></label><p className="ml-5 text-xs ui-texto-secundario">{g.turno} · {entrada.cargas.filter(c => c.grupoId === g.id && cargasIncluidas.has(c.id)).length} de {entrada.cargas.filter(c => c.grupoId === g.id).length} materias incluidas</p><div className="mt-3 grid grid-cols-[1fr_1fr_auto] gap-1.5"><input aria-label={`Sede ${g.codigo}`} placeholder="Sede opcional" value={u.sede} disabled={generandoAutomatico || !seleccionados.includes(g.id)} onChange={e => setUbicacionesEditadas(prev => ({...prev,[g.id]:{...u,sede:e.target.value}}))} className="min-w-0 rounded-md border border-slate-300 bg-white px-2 py-1 text-xs dark:border-slate-600 dark:bg-slate-800"/><input aria-label={`Aula ${g.codigo}`} placeholder="Aula opcional" value={u.aula} disabled={generandoAutomatico || !seleccionados.includes(g.id)} onChange={e => setUbicacionesEditadas(prev => ({...prev,[g.id]:{...u,aula:e.target.value}}))} className="min-w-0 rounded-md border border-slate-300 bg-white px-2 py-1 text-xs dark:border-slate-600 dark:bg-slate-800"/><button disabled={generandoAutomatico || guardandoUbicacion || !seleccionados.includes(g.id)} onClick={() => antesDeDescartarAjuste(() => void guardarUbicacion(g), 'Guardar la ubicación descartará los ajustes manuales del horario actual.')} title="Guardar sede y aula" aria-label={`Guardar ubicación de ${g.codigo}`} className="rounded-md bg-blue-100 p-1.5 text-blue-700 dark:bg-blue-950 dark:text-blue-300"><Save size={14}/></button></div></div>; })}</div>
+          <SeleccionGruposHorario key={cicloId} grupos={gruposDelCiclo} cargas={entrada.cargas}
+            seleccionados={seleccionados} incluidas={cargasIncluidas} ubicaciones={ubicacionesEditadas}
+            bloqueado={generandoAutomatico} guardando={guardandoUbicacion}
+            onSeleccionar={cambiarGrupos}
+            onUbicacion={(id, ubicacion) => setUbicacionesEditadas(previa => ({ ...previa, [id]: ubicacion }))}
+            onGuardar={grupo => antesDeDescartarAjuste(() => void guardarUbicacion(grupo),
+              'Guardar la ubicación descartará los ajustes manuales del horario actual.')}/>
         </section>
         <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-[#1c2228]">
           <h2 className="text-lg font-bold">Modo de generación</h2>
@@ -986,7 +994,7 @@ export default function HorariosAcademicos() {
         <RepartoHorasMixto cantidad={cantidadMixtas} modo={modoHorasMixto} horas={horasComunes}
           deshabilitado={generandoAutomatico} onModo={setModoHorasMixto} onHoras={setHorasComunes}
           onAplicar={aplicarHorasComunes}/>
-        <div id="materias-docentes-horario"><PanelCargasHorario entrada={entrada} grupos={grupos} cargas={cargasVisibles}
+        <div id="materias-docentes-horario" tabIndex={-1}><PanelCargasHorario entrada={entrada} grupos={grupos} cargas={cargasVisibles}
           cargasIncluidas={cargasIncluidas} omitirComplementarias={omitirComplementarias}
           onOmitirComplementarias={cambiarOmisionComplementarias} modo={modo}
           cargasFijas={cargasFijas} detalleAutomatico={detalleAutomatico} deshabilitado={generandoAutomatico}
@@ -1013,31 +1021,36 @@ export default function HorariosAcademicos() {
           <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{politica === 'flexible'
             ? 'En Flexible, los mínimos y huecos son preferencias por día; se informan sin impedir publicar.'
             : 'En Estricto, los mínimos y huecos son límites obligatorios por día. Las vacantes solo se consideran si activas esa opción y no pueden publicarse.'}</p>
-          {ubicacionesPendientes && <p className="mt-3 text-xs font-semibold text-amber-700 dark:text-amber-300">Guarda las ubicaciones editadas antes de generar.</p>}
-          {bloqueosGeneracion.length > 0 && !mostrarGuiaDesbloqueo && <div role="alert" className="mt-4 space-y-1 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
-            <b>Datos por resolver ({bloqueosGeneracion.length})</b>
-            {bloqueosGeneracion.slice(0, 12).map((incidencia, indice) => <p key={`${incidencia.codigo}-${indice}`}>• {incidencia.mensaje}</p>)}
-            {bloqueosGeneracion.length > 12 && <p>…y {bloqueosGeneracion.length - 12} más.</p>}
-          </div>}
           {modo === 'automatico' && <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">Las materias sin docente y las asignaciones liberadas se resuelven durante la búsqueda. Se conserva la mejor propuesta completa encontrada.</p>}
           <div className="mt-4 flex flex-wrap gap-3">
             <button onClick={() => antesDeDescartarAjuste(() => void generar(), 'Volver a generar descartará los movimientos y divisiones manuales del horario actual.')}
               disabled={!grupos.length || bloqueosGeneracion.length > 0 || ubicacionesPendientes || generandoAutomatico || guardando}
               className="inline-flex items-center gap-2 rounded-lg bg-[#1456f0] px-5 py-2.5 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">
               {generandoAutomatico ? <Loader2 size={17} className="animate-spin"/> : <WandSparkles size={17}/>}
-              {generandoAutomatico ? 'Comparando horarios…' : modo === 'automatico' ? 'Buscar mejor horario automático' : 'Buscar mejor horario manual'}
+              {generandoAutomatico ? 'Comparando horarios…' : 'Generar borrador'}
             </button>
             {generandoAutomatico && <button type="button" onClick={cancelarBusqueda}
               className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:border-slate-600 dark:text-slate-200"><X size={16}/> Cancelar búsqueda</button>}
-            {generado && !vistaPublicada && <button onClick={() => void publicar()}
-              disabled={guardando || generandoAutomatico || !seleccionCompleta || cantidadVacantes > 0 || bloqueosBorrador.length > 0}
-              className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">
-              <CheckCircle2 size={17}/>{guardando ? 'Publicando…' : 'Publicar horario'}
-            </button>}
+            {generado && !vistaPublicada && <button type="button" className="ui-boton ui-boton-secundario"
+              onClick={() => document.getElementById('revision-horario')?.focus()}>Revisar horario</button>}
           </div>
+          {(!grupos.length || ubicacionesPendientes || bloqueosGeneracion.length > 0) && (
+            <div className="mt-3 space-y-2 rounded-xl bg-[var(--ui-aviso-fondo)] p-3 text-sm text-[var(--ui-aviso-texto)]">
+              <p className="font-semibold">Pendientes para generar</p>
+              {!grupos.length && <p>Incluye al menos un grupo. <button type="button" className="underline" onClick={() => document.getElementById('seleccion-grupos-horario')?.focus()}>Ir a grupos</button></p>}
+              {ubicacionesPendientes && <p>Guarda los cambios de sede y aula. <button type="button" className="underline" onClick={() => document.getElementById('seleccion-grupos-horario')?.focus()}>Ir a grupos</button></p>}
+              {bloqueosGeneracion.length > 0 && (mostrarGuiaDesbloqueo
+                ? <p>{bloqueosGeneracion.length} por resolver. <button type="button" className="underline" onClick={() => document.getElementById('guia-horario')?.focus()}>Ver opciones de solución</button></p>
+                : <details>
+                  <summary className="cursor-pointer font-semibold">{bloqueosGeneracion.length} por resolver</summary>
+                  <ul className="mt-2 list-disc space-y-1 pl-5">{bloqueosGeneracion.map((incidencia, indice) =>
+                    <li key={`${incidencia.codigo}-${indice}`}>{incidencia.mensaje}</li>)}</ul>
+                  <button type="button" className="mt-2 underline" onClick={() => document.getElementById('materias-docentes-horario')?.focus()}>Revisar materias y docentes</button>
+                </details>)}
+            </div>
+          )}
           {generandoAutomatico && <p role="status" className="mt-2 text-sm text-blue-700 dark:text-blue-300">Horarios completos revisados: {avance.soluciones.toLocaleString('es-MX')}. Puedes cancelar y ajustar las restricciones.</p>}
-          {!seleccionCompleta && <p className="mt-2 text-xs ui-texto-secundario">Puedes generar y exportar este borrador parcial. Para publicar, completa los grupos omitidos desde el paso 1 e incluye sus materias no complementarias.</p>}
-          {cantidadVacantes > 0 && <p className="mt-2 text-sm font-semibold text-amber-700 dark:text-amber-300">{cantidadVacantes} materia(s) con vacante. El borrador y sus exportaciones muestran los espacios reservados; asigna docentes activos y vuelve a generar para publicar.</p>}
+          {!generado && !seleccionCompleta && <p className="mt-2 text-xs ui-texto-secundario">Puedes generar y exportar un borrador parcial.</p>}
           {generado && autorizacionesJornada.length > autorizacionesVigentes.length
             && <div role="status" className="mt-2 flex flex-wrap items-center gap-2 text-sm font-semibold text-amber-700 dark:text-amber-300">
               {autorizacionesJornada.length - autorizacionesVigentes.length} autorización(es) ya no corresponden a las horas actuales. Revisa las incidencias y autoriza de nuevo solo las que procedan.
@@ -1052,11 +1065,11 @@ export default function HorariosAcademicos() {
             {bloqueosBorrador.slice(0, 8).map((incidencia, indice) => <p key={`${incidencia.codigo}-${indice}`}>• {incidencia.mensaje}</p>)}
             {bloqueosBorrador.length > 8 && <p>…y {bloqueosBorrador.length - 8} más.</p>}
           </div>}
-          {mostrarGuiaDesbloqueo && <GuiaDesbloqueoHorario
+          {mostrarGuiaDesbloqueo && <div id="guia-horario" tabIndex={-1}><GuiaDesbloqueoHorario
               entrada={borrador!} incidencias={[...bloqueosGeneracion, ...incidencias]}
               modo={modo} permitirVacantes={permitirVacantes} permitirNoPreferidas={permitirNoPreferidas}
               cargasFijas={cargasFijas} busquedaAmpliadaUsada={busquedaAmpliadaUsada}
-              bloqueado={generandoAutomatico || guardando || exportando} onAccion={orientarDesbloqueo}/>}
+              bloqueado={generandoAutomatico || guardando || exportando} onAccion={orientarDesbloqueo}/></div>}
           <PanelPropuestasHorario propuestas={propuestas} seleccionada={propuestaSeleccionada}
             busquedaExhaustiva={resumenBusqueda.exhaustiva} solucionesEvaluadas={resumenBusqueda.soluciones}
             ajustado={horarioAjustado} deshabilitado={guardando || exportando || generandoAutomatico}
@@ -1097,7 +1110,7 @@ export default function HorariosAcademicos() {
           onAplicar={aplicarCambioLocal} onCerrar={() => {
             setCargaEnEdicion(null); setCambioLocalPendiente(null); setAsignacionPendiente(null);
           }}/>}
-        {(generado || vistaPublicada) && <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-[#1c2228]">
+        {(generado || vistaPublicada) && <section id="revision-horario" tabIndex={-1} className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-[#1c2228]">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div><h2 className="text-lg font-bold">Vista previa y descargas</h2>
               {horarioAjustado && <p className="mt-1 text-xs font-bold text-amber-700 dark:text-amber-300">Borrador con ajustes</p>}
@@ -1141,9 +1154,33 @@ export default function HorariosAcademicos() {
             onRestaurar={restaurarPropuesta}/></div>}
           {!ajusteActivo || vistaPublicada ? <div className="mt-5"><CuadriculaHorario secciones={seccionesVista}
             tipo={vista.tipo} opciones={opcionesPresentacion}/></div> : null}
+          {generado && !vistaPublicada && <footer className="mt-6 space-y-3 border-t border-[var(--ui-borde)] pt-4">
+            <h3 className="font-bold">Publicación del ciclo</h3>
+            <p className="text-sm ui-texto-secundario">{formatCicloEscolar(datos.ciclo)} · {datos.publicado ? `Versión vigente ${datos.publicado.version}` : 'Primera publicación'}</p>
+            {(!seleccionCompleta || cantidadVacantes > 0 || bloqueosBorrador.length > 0 || ubicacionesPendientes) && (
+              <ul className="list-disc space-y-1 pl-5 text-sm text-[var(--ui-aviso-texto)]">
+                {!seleccionCompleta && <li>Incluye todos los grupos y sus materias no complementarias.</li>}
+                {cantidadVacantes > 0 && <li>Asigna docentes a {cantidadVacantes} materias con vacante.</li>}
+                {bloqueosBorrador.length > 0 && <li>Resuelve los conflictos indicados en la revisión.</li>}
+                {ubicacionesPendientes && <li>Guarda las ubicaciones editadas.</li>}
+              </ul>
+            )}
+            <button type="button" className="ui-boton ui-boton-primario" onClick={() => setConfirmarPublicacion(true)}
+              disabled={guardando || generandoAutomatico || exportando || !seleccionCompleta || cantidadVacantes > 0 || bloqueosBorrador.length > 0 || ubicacionesPendientes}>
+              <CheckCircle2 size={17} aria-hidden="true"/> {guardando ? 'Publicando…' : 'Publicar horario'}
+            </button>
+          </footer>}
         </section>}
       </>}
     </div>
+    <ModalConfirmacion isOpen={confirmarPublicacion && Boolean(datos)} title="Confirmar publicación del horario"
+      message={datos && <div className="space-y-2">
+        <p><strong>{formatCicloEscolar(datos.ciclo)}</strong> · {grupos.length} grupos · {sesiones.length} sesiones</p>
+        <p>{datos.publicado ? `Se sustituirá la versión ${datos.publicado.version}.` : 'Se creará la primera versión publicada.'} También se actualizarán las asignaciones docentes del ciclo.</p>
+      </div>}
+      confirmText="Confirmar y publicar" cancelText="Volver a revisar"
+      onConfirm={() => { setConfirmarPublicacion(false); return publicar(); }}
+      onCancel={() => setConfirmarPublicacion(false)}/>
     <ModalConfirmacion isOpen={cicloPendiente !== null} title="Cambiar ciclo del generador" message="Se descartará el borrador de horario y los cambios sin guardar del ciclo actual." confirmText="Cambiar ciclo" cancelText="Conservar borrador" onConfirm={() => { if (cicloPendiente !== null) aplicarCiclo(cicloPendiente); setCicloPendiente(null); }} onCancel={() => setCicloPendiente(null)} />
     <ModalConfirmacion isOpen={confirmarActualizacion} title="Actualizar datos del ciclo" message="Se descartará el borrador de horario y los cambios sin guardar antes de volver a cargar los datos." confirmText="Actualizar datos" cancelText="Conservar borrador" onConfirm={() => { setConfirmarActualizacion(false); void cargar(); }} onCancel={() => setConfirmarActualizacion(false)} />
     <ModalConfirmacion isOpen={confirmarDescarteAjuste} title="Descartar ajustes manuales"
