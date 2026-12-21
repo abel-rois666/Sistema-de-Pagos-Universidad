@@ -19,6 +19,10 @@ interface Props {
   deshabilitado: boolean;
   bloquearHorasIndividuales: boolean;
   puedeEditarBorrador: boolean;
+  pendientesPorCarga: ReadonlyMap<string, ReadonlySet<string>>;
+  pendientesSinCarga: readonly { mensaje: string }[];
+  soloPendientes: boolean;
+  onSoloPendientes: (valor: boolean) => void;
   onCambiarCarga: (id: string, cambio: Partial<CargaHorario>) => void;
   onSeleccionarDocente: (id: string, docenteId: string | null) => void;
   onReservarVacante: (id: string) => void;
@@ -31,13 +35,27 @@ interface Props {
 export default function PanelCargasHorario({ entrada, grupos, cargas, cargasIncluidas, modo, cargasFijas,
   omitirComplementarias, detalleAutomatico, deshabilitado, bloquearHorasIndividuales, puedeEditarBorrador,
   onCambiarCarga, onSeleccionarDocente, onReservarVacante, onEditarCarga,
-  onAlternarFijacion, onAlternarMateria, onOmitirComplementarias }: Props) {
+  onAlternarFijacion, onAlternarMateria, onOmitirComplementarias,
+  pendientesPorCarga, pendientesSinCarga, soloPendientes, onSoloPendientes }: Props) {
   const docentesPorId = new Map(entrada.docentes.map(docente => [docente.id, docente]));
   const cargasActivas = cargas.filter(carga => cargasIncluidas.has(carga.id));
   const complementarias = entrada.cargas.filter(esMateriaComplementaria);
+  const cargasMostradas = soloPendientes ? cargas.filter(carga => pendientesPorCarga.has(carga.id)) : cargas;
+  const gruposConPendientes = new Set(cargasMostradas.map(carga => carga.grupoId));
+  const gruposMostrados = soloPendientes ? grupos.filter(grupo => gruposConPendientes.has(grupo.id)) : grupos;
 
-  return <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-[#1c2228]">
-    <h2 className="text-lg font-bold">Materias y docentes</h2>
+  return <div>
+    <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1">
+      <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold">
+        <input type="checkbox" checked={soloPendientes} onChange={evento => onSoloPendientes(evento.target.checked)}/>
+        Solo pendientes
+      </label>
+      {soloPendientes && <p role="status" className="text-sm ui-texto-secundario">{cargasMostradas.length} de {cargas.length} materias visibles</p>}
+    </div>
+    {soloPendientes && pendientesSinCarga.length > 0 && <ul className="mb-4 list-disc space-y-1 rounded-lg bg-[var(--ui-aviso-fondo)] py-2 pl-7 pr-3 text-sm text-[var(--ui-aviso-texto)]">
+      {pendientesSinCarga.map(({ mensaje }, indice) => <li key={`${indice}-${mensaje}`}>{mensaje}</li>)}
+    </ul>}
+    {soloPendientes && !cargasMostradas.length && <p className="mb-4 text-sm ui-texto-secundario">No hay materias incluidas con pendientes para este modo.</p>}
     <p className="mb-4 text-sm text-slate-500 dark:text-slate-400">
       {modo === 'manual'
         ? 'Elige un docente por materia y ajusta las horas antes de generar el horario.'
@@ -51,7 +69,7 @@ export default function PanelCargasHorario({ entrada, grupos, cargas, cargasIncl
         <span className="mt-0.5 block text-xs text-slate-600 dark:text-slate-300">Se desmarcan en todos los grupos del ciclo. Puedes publicar el horario sin ellas; sus asignaciones guardadas no se borran.</span>
       </span>
     </label>}
-    <div className="space-y-4">{grupos.map(grupo => <div key={grupo.id} className="rounded-xl border border-slate-200 dark:border-slate-700">
+    <div className="space-y-4">{gruposMostrados.map(grupo => <div key={grupo.id} className="rounded-xl border border-slate-200 dark:border-slate-700">
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-t-xl bg-slate-50 px-4 py-3 dark:bg-slate-800/60">
         <h3 className="font-bold">{grupo.codigo} · {grupo.turno}</h3>
         <span className="text-xs text-slate-500 dark:text-slate-400">
@@ -64,7 +82,7 @@ export default function PanelCargasHorario({ entrada, grupos, cargas, cargasIncl
         </span>
       </div>
       <div className="divide-y divide-slate-100 dark:divide-slate-800">
-        {cargas.filter(carga => carga.grupoId === grupo.id).map(carga => {
+        {cargasMostradas.filter(carga => carga.grupoId === grupo.id).map(carga => {
           const elegibles = docentesElegibles(carga, grupo, entrada.docentes, entrada.ocupacionesExternas, cargasActivas).filter(docente =>
             docente.id === carga.docenteId || new Set(cargas.filter(otra => otra.grupoId === grupo.id && otra.id !== carga.id
               && otra.docenteId === docente.id).map(otra => otra.asignaturaId)).size < 3);
@@ -87,6 +105,9 @@ export default function PanelCargasHorario({ entrada, grupos, cargas, cargasIncl
                   <span className="ml-2 text-xs font-normal text-slate-500 dark:text-slate-400">{incluida ? 'Incluida' : 'Omitida'}</span></span>
               </label>
               <p className="text-xs text-slate-500 dark:text-slate-400">{carga.horasTotales ?? 'Sin definir'} h por semana</p>
+              {soloPendientes && <ul className="mt-1 list-disc space-y-1 pl-4 text-xs text-[var(--ui-aviso-texto)]">
+                {[...(pendientesPorCarga.get(carga.id) || [])].map(mensaje => <li key={mensaje}>{mensaje}</li>)}
+              </ul>}
               {incluida && (!Number.isInteger(carga.horasTotales) || (carga.horasTotales || 0) < 1)
                 && <p className="mt-1 text-xs font-semibold text-amber-700 dark:text-amber-300">
                   Define las horas semanales en Control Académico → Planes de estudio → Asignaturas.
@@ -190,5 +211,5 @@ export default function PanelCargasHorario({ entrada, grupos, cargas, cargasIncl
         </p>}
       </div>
     </div>)}</div>
-  </section>;
+  </div>;
 }

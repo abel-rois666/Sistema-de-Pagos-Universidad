@@ -8,6 +8,7 @@ import ModalConfirmacion from '../ui/ModalConfirmacion';
 import PanelCargasHorario from './PanelCargasHorario';
 import SeleccionGruposHorario from './SeleccionGruposHorario';
 import EtapasHorario, { type EtapaHorario } from './EtapasHorario';
+import BloquePreparacionHorario from './BloquePreparacionHorario';
 import CuadriculaHorario from './CuadriculaHorario';
 import SelectorVistaHorario from './SelectorVistaHorario';
 import RepartoHorasMixto from './RepartoHorasMixto';
@@ -140,10 +141,16 @@ export default function HorariosAcademicos() {
   const [confirmarAbrirPublicada, setConfirmarAbrirPublicada] = useState(false);
   const [confirmarPublicacion, setConfirmarPublicacion] = useState(false);
   const [etapa, setEtapa] = useState<EtapaHorario>('preparar');
+  const [bloquesPreparacion, setBloquesPreparacion] = useState({ grupos: true, modo: false, materias: false });
+  const [soloPendientes, setSoloPendientes] = useState(false);
+  const alternarBloque = (bloque: keyof typeof bloquesPreparacion) =>
+    setBloquesPreparacion(actual => ({ ...actual, [bloque]: !actual[bloque] }));
   const enfocarAlCambiar = useRef<string | null>(null);
   const etapaVisible = etapa === 'revisar' && !generado && !vistaPublicada ? 'generar' : etapa;
 
   const irAEtapa = (destino: EtapaHorario, elemento = `horario-etapa-${destino}`) => {
+    if (elemento === 'seleccion-grupos-horario') setBloquesPreparacion(actual => ({ ...actual, grupos: true }));
+    if (elemento === 'materias-docentes-horario') setBloquesPreparacion(actual => ({ ...actual, materias: true }));
     if (destino === etapaVisible && etapa === destino && document.getElementById(elemento)?.getClientRects().length) {
       document.getElementById(elemento)?.focus();
       return;
@@ -248,6 +255,20 @@ export default function HorariosAcademicos() {
   const bloqueosGeneracion = modo === 'automatico'
     ? preflight.filter(incidencia => !['SIN_DOCENTE', 'DOCENTE_NO_ELEGIBLE', 'MAX_TRES_MATERIAS', 'CUPO_DOCENTE_EXCEDIDO'].includes(incidencia.codigo))
     : preflight;
+  const pendientesPorCarga = new Map<string, Set<string>>();
+  const pendientesSinCarga: IncidenciaHorario[] = [];
+  for (const incidencia of bloqueosGeneracion) {
+    if (!incidencia.cargaId && !incidencia.grupoId && !incidencia.docenteId) continue;
+    const afectadas = borrador?.cargas.filter(carga => incidencia.cargaId ? carga.id === incidencia.cargaId
+      : (!incidencia.grupoId || incidencia.grupoId === carga.grupoId)
+        && (!incidencia.docenteId || incidencia.docenteId === carga.docenteId)) || [];
+    if (!afectadas.length) pendientesSinCarga.push(incidencia);
+    for (const carga of afectadas) {
+      const mensajes = pendientesPorCarga.get(carga.id) || new Set<string>();
+      mensajes.add(incidencia.mensaje);
+      pendientesPorCarga.set(carga.id, mensajes);
+    }
+  }
   const ubicacionEditada = (g: GrupoHorario) => {
     const editada = ubicacionesEditadas[g.id];
     return editada && (editada.aula.trim() !== (g.aula || '').trim() || editada.sede.trim() !== (g.sede || '').trim());
@@ -297,6 +318,8 @@ export default function HorariosAcademicos() {
   };
   const aplicarCiclo = (nuevoId: string) => {
     setEtapa('preparar');
+    setBloquesPreparacion({ grupos: true, modo: false, materias: false });
+    setSoloPendientes(false);
     solicitudCarga.current += 1;
     cicloInicializado.current = true;
     setDatos(null); setEntrada(null); setSesiones([]); setIncidencias([]);
@@ -1016,7 +1039,10 @@ export default function HorariosAcademicos() {
           </div>
         </details>
         <div id="horario-etapa-preparar" role="region" aria-label="Preparar horario" tabIndex={-1} hidden={vistaPublicada || etapaVisible !== 'preparar'} className="space-y-4">
-        <section id="seleccion-grupos-horario" tabIndex={-1} className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-[#1c2228]"><div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-lg font-bold">Grupos del borrador</h2><p className="text-sm text-slate-500 dark:text-slate-400">Elige los grupos del borrador. Las acciones de inclusión y omisión aplican a todo el ciclo.</p>{generado && !vistaPublicada && <p className="mt-2 text-sm text-blue-700 dark:text-blue-300">Marca un grupo omitido o pulsa «Completar todos»: se buscarán solo sus horas y se conservarán los ajustes existentes. Si faltan datos de una materia, se incluirá el grupo para que puedas revisarla en «Preparar».</p>}</div><div className="flex gap-2 text-xs"><button disabled={generandoAutomatico || guardando || ocupadoBorradores || ubicacionesPendientes} onClick={() => cambiarGrupos(entrada.grupos.map(g => g.id))} className="rounded-lg border px-3 py-1.5 dark:border-slate-600">{generado && !vistaPublicada ? 'Completar todos' : 'Incluir todos'}</button><button disabled={generandoAutomatico || guardando || ocupadoBorradores} onClick={() => cambiarGrupos([])} className="rounded-lg border px-3 py-1.5 dark:border-slate-600">Omitir todos</button></div></div>
+        <BloquePreparacionHorario id="seleccion-grupos-horario" titulo="Grupos del borrador"
+          resumen={`${grupos.length} de ${entrada.grupos.length} incluidos`}
+          abierto={bloquesPreparacion.grupos} onAlternar={() => alternarBloque('grupos')}>
+          <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-sm text-slate-500 dark:text-slate-400">Elige los grupos del borrador. Las acciones de inclusión y omisión aplican a todo el ciclo.</p>{generado && !vistaPublicada && <p className="mt-2 text-sm text-blue-700 dark:text-blue-300">Marca un grupo omitido o pulsa «Completar todos»: se buscarán solo sus horas y se conservarán los ajustes existentes. Si faltan datos de una materia, se incluirá el grupo para que puedas revisarla en «Preparar».</p>}</div><div className="flex gap-2 text-xs"><button disabled={generandoAutomatico || guardando || ocupadoBorradores || ubicacionesPendientes} onClick={() => cambiarGrupos(entrada.grupos.map(g => g.id))} className="rounded-lg border px-3 py-1.5 dark:border-slate-600">{generado && !vistaPublicada ? 'Completar todos' : 'Incluir todos'}</button><button disabled={generandoAutomatico || guardando || ocupadoBorradores} onClick={() => cambiarGrupos([])} className="rounded-lg border px-3 py-1.5 dark:border-slate-600">Omitir todos</button></div></div>
           {errorComplecion && <div role="alert" className="mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
             <p className="font-semibold">No se alteró el borrador: {errorComplecion}</p>
             {!!gruposPendientesComplecion.length && <div className="mt-2 space-y-2">
@@ -1032,9 +1058,10 @@ export default function HorariosAcademicos() {
             onUbicacion={(id, ubicacion) => setUbicacionesEditadas(previa => ({ ...previa, [id]: ubicacion }))}
             onGuardar={grupo => antesDeDescartarAjuste(() => void guardarUbicacion(grupo),
               'Guardar la ubicación descartará los ajustes manuales del horario actual.')}/>
-        </section>
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-[#1c2228]">
-          <h2 className="text-lg font-bold">Modo de generación</h2>
+        </BloquePreparacionHorario>
+        <BloquePreparacionHorario id="modo-preparacion-horario" titulo="Modo de generación"
+          resumen={modo === 'manual' ? 'Manual' : 'Automático'}
+          abierto={bloquesPreparacion.modo} onAlternar={() => alternarBloque('modo')}>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Ambos modos preparan un borrador revisable antes de publicarlo.</p>
           <div className="mt-4 grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Modo de generación del horario">
             <label className={`cursor-pointer rounded-xl border p-4 ${modo === 'manual' ? 'border-blue-500 bg-blue-50 dark:bg-blue-950/30' : 'border-slate-300 dark:border-slate-600'}`}>
@@ -1056,18 +1083,24 @@ export default function HorariosAcademicos() {
               onChange={evento => antesDeDescartarAjuste(() => { setPermitirVacantes(evento.target.checked); invalidarHorario(); })}/>
             <span><strong>Reservar vacantes cuando falte docente</strong><span className="block text-slate-600 dark:text-slate-300">Primero intenta asignar docentes elegibles. Si no puede ubicar una materia, reserva sus horas como VACANTE en el borrador. Podrás verlo y exportarlo, pero no publicarlo hasta asignar docente.</span></span>
           </label>}
-        </section>
+        </BloquePreparacionHorario>
+        <BloquePreparacionHorario id="materias-docentes-horario" titulo="Materias y docentes"
+          resumen={`${cargas.length} materias · ${pendientesPorCarga.size} con pendientes`}
+          abierto={bloquesPreparacion.materias} onAlternar={() => alternarBloque('materias')}>
         <RepartoHorasMixto cantidad={cantidadMixtas} modo={modoHorasMixto} horas={horasComunes}
           deshabilitado={generandoAutomatico} onModo={setModoHorasMixto} onHoras={setHorasComunes}
           onAplicar={aplicarHorasComunes}/>
-        <div id="materias-docentes-horario" tabIndex={-1}><PanelCargasHorario entrada={entrada} grupos={grupos} cargas={cargasVisibles}
+        <PanelCargasHorario entrada={entrada} grupos={grupos} cargas={cargasVisibles}
           cargasIncluidas={cargasIncluidas} omitirComplementarias={omitirComplementarias}
           onOmitirComplementarias={cambiarOmisionComplementarias} modo={modo}
           cargasFijas={cargasFijas} detalleAutomatico={detalleAutomatico} deshabilitado={generandoAutomatico}
           bloquearHorasIndividuales={modoHorasMixto === 'iguales'}
           onCambiarCarga={cambiarCarga} onSeleccionarDocente={seleccionarDocente}
           onReservarVacante={reservarVacante} onEditarCarga={editarCarga} puedeEditarBorrador={generado && !vistaPublicada}
-          onAlternarFijacion={alternarFijacion} onAlternarMateria={alternarMateria}/></div>
+          onAlternarFijacion={alternarFijacion} onAlternarMateria={alternarMateria}
+          pendientesPorCarga={pendientesPorCarga} pendientesSinCarga={pendientesSinCarga}
+          soloPendientes={soloPendientes} onSoloPendientes={setSoloPendientes}/>
+        </BloquePreparacionHorario>
           <button type="button" className="ui-boton ui-boton-primario" onClick={() => irAEtapa('generar')}>Continuar a generar</button>
         </div>
         <div id="horario-etapa-generar" role="region" aria-label="Generar horario" tabIndex={-1} hidden={vistaPublicada || etapaVisible !== 'generar'} className="space-y-4">
@@ -1116,7 +1149,7 @@ export default function HorariosAcademicos() {
                   <summary className="cursor-pointer font-semibold">{bloqueosGeneracion.length} por resolver</summary>
                   <ul className="mt-2 list-disc space-y-1 pl-5">{bloqueosGeneracion.map((incidencia, indice) =>
                     <li key={`${incidencia.codigo}-${indice}`}>{incidencia.mensaje}</li>)}</ul>
-                  <button type="button" className="mt-2 underline" onClick={() => irAEtapa('preparar', 'materias-docentes-horario')}>Revisar materias y docentes</button>
+                  <button type="button" className="mt-2 underline" onClick={() => { setSoloPendientes(true); irAEtapa('preparar', 'materias-docentes-horario'); }}>Revisar materias y docentes</button>
                 </details>)}
             </div>
           )}

@@ -355,6 +355,8 @@ La acción «Ver detalles» queda a la vista en cada fila de Grupos. «Más» re
 
 ## Generador de horarios académicos
 
+**Preparación plegable.** Los bloques de grupos, modo y materias se abren de forma independiente y conservan sus valores al replegarse. El filtro «Solo pendientes» muestra las materias incluidas afectadas por bloqueos de generación del modo actual, sin cambiar su inclusión ni los cálculos. El acceso desde Generar abre el bloque de materias, activa el filtro y mueve el foco al bloque.
+
 **Revisión y descargas.** En «Solo seleccionados», la búsqueda de grupos o de docentes y vacantes acota las opciones visibles y conserva todas las selecciones. Los enlaces de una incidencia abren el grupo o docente correspondiente como selección única, lo que también actualiza el alcance de descarga. «Ver horarios incluidos» muestra los títulos calculados para la cuadrícula y las exportaciones antes de descargar.
 
 **Etapas de trabajo.** «Preparar» reúne grupos, modo, cargas y docentes. «Generar» reúne política, límites diarios y los pendientes accionables. Una propuesta disponible abre «Revisar», donde se muestran resultados, ajustes, descargas y publicación. Cambiar de etapa conserva la selección y el borrador, y los enlaces de corrección abren la etapa del control correspondiente. Los borradores guardados están disponibles en un desplegable común. La consulta de la versión publicada tiene una vista de lectura con sus descargas y conserva la confirmación existente si hay un borrador sin guardar. El ensayo local admite `?pendientes` y `?publicado` con datos ficticios.
