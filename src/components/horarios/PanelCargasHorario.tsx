@@ -37,7 +37,7 @@ export default function PanelCargasHorario({ entrada, grupos, cargas, cargasIncl
   const complementarias = entrada.cargas.filter(esMateriaComplementaria);
 
   return <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-[#1c2228]">
-    <h2 className="text-lg font-bold">2. Revisa cargas y docentes</h2>
+    <h2 className="text-lg font-bold">Materias y docentes</h2>
     <p className="mb-4 text-sm text-slate-500 dark:text-slate-400">
       {modo === 'manual'
         ? 'Elige un docente por materia y ajusta las horas antes de generar el horario.'

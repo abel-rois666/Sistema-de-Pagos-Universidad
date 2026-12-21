@@ -29,6 +29,17 @@ const tablas = {
     asignaturas: { id: `materia-${i}`, nombre: materias[i], clave_legado: `PED-10${i + 1}`,
       horas_semanales: i === 2 && parametros.has('pendientes') ? null : 2, plan_id: 'pedagogia' },
   })),
+  horarios_versiones: parametros.has('publicado') ? [{ id: 'horario-ensayo', ciclo_id: ciclo.id, version: 2 }] : [],
+  horarios_cargas: grupos.map((grupo, i) => ({
+    id: `publicada-${i}`, horario_id: 'horario-ensayo', grupo_id: grupo.id, grupo_codigo: grupo.codigo_grupo,
+    grupo_turno: grupo.turno, asignatura_id: `materia-${i}`, asignatura_nombre: materias[i],
+    docente_id: docentes[i].id, docente_nombre: docentes[i].nombre_completo,
+    horas_totales: 2, horas_presenciales: 2, horas_asincronas: 0, max_bloque: 2, aula: grupo.aula, sede: grupo.sede,
+  })),
+  horarios_sesiones: grupos.map((grupo, i) => ({
+    horario_id: 'horario-ensayo', carga_id: `publicada-${i}`, grupo_id: grupo.id, docente_id: docentes[i].id,
+    dia_semana: i + 1, hora_inicio: 7, hora_fin: 9, aula: grupo.aula, sede: grupo.sede,
+  })),
 };
 
 // Todas las solicitudes se resuelven con datos ficticios y las escrituras se rechazan.
