@@ -2,10 +2,11 @@
 // Desplegar con verify_jwt=false para permitir el retorno OAuth; cada POST verifica JWT y rol.
 // @ts-ignore Deno resuelve el módulo al desplegar.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
+import { configurarOrigenesDrive } from './origenes.ts';
 
 // @ts-ignore Runtime Deno.
 const entorno = (nombre: string) => Deno.env.get(nombre) || '';
-const origen = entorno('DRIVE_APP_ORIGIN').replace(/\/$/, '');
+const origenes = configurarOrigenesDrive(entorno('DRIVE_APP_ORIGIN'), entorno('DRIVE_APP_ADDITIONAL_ORIGIN'));
 const urlSupabase = entorno('SUPABASE_URL');
 const anon = entorno('SUPABASE_ANON_KEY');
 const service = entorno('SUPABASE_SERVICE_ROLE_KEY');
@@ -27,17 +28,6 @@ const camposPlantilla = new Set(['nombre', 'matricula', 'ciclo', 'ciclo_boleta',
 const admin = createClient(urlSupabase, service, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
-const cabeceras = {
-  'Access-Control-Allow-Origin': origen,
-  'Access-Control-Allow-Headers': 'authorization, apikey, x-client-info, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Vary': 'Origin',
-  'Cache-Control': 'no-store',
-};
-const json = (datos: unknown, status = 200) => new Response(JSON.stringify(datos), {
-  status, headers: { ...cabeceras, 'Content-Type': 'application/json; charset=utf-8' },
-});
-const fail = (mensaje: string, status = 400) => json({ error: mensaje }, status);
 const base64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes))
   .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const aleatorio = (longitud = 32) => base64url(crypto.getRandomValues(new Uint8Array(longitud)));
@@ -146,7 +136,7 @@ async function descifrar(cifrado: string, iv: string): Promise<string> {
 
 function configurado(): boolean {
   return Boolean(urlSupabase && anon && service && clienteId && clienteSecreto && retorno
-    && correoEsperado && origen && entorno('DRIVE_TOKEN_KEY'));
+    && correoEsperado && origenes.origenPrincipal && entorno('DRIVE_TOKEN_KEY'));
 }
 
 async function usuarioAutorizado(req: Request) {
@@ -313,11 +303,13 @@ async function verificarRutaPrivada(token: string, carpetaId: string, raizId: st
   throw new Error('La carpeta de la emisión no está dentro de la raíz configurada.');
 }
 
-async function callback(req: Request) {
+async function callback(req: Request, fail: (mensaje: string, status: number) => Response) {
   const url = new URL(req.url);
   const codigo = url.searchParams.get('code');
   const estado = url.searchParams.get('state');
   if (!codigo || !estado || url.searchParams.has('error')) return fail('No se autorizó la cuenta de Drive.', 400);
+  const origenRetorno = origenes.origenDeEstado(estado);
+  if (!origenRetorno) return fail('El origen de la autorización de Drive no es válido. Vuelve a intentarlo.', 400);
   const estadoHash = await sha256(estado);
   const { data: pendiente, error } = await admin.from('comunicados_oauth_estados')
     .update({ utilizado_en: new Date().toISOString() }).eq('estado_hash', estadoHash)
@@ -343,17 +335,26 @@ async function callback(req: Request) {
   });
   if (guardarError) throw new Error(guardarError.message);
   return new Response(null, { status: 302,
-    headers: { Location: `${origen}/#/comunicados?drive=conectado`, 'Cache-Control': 'no-store' } });
+    headers: { Location: `${origenRetorno}/#/comunicados?drive=conectado`, 'Cache-Control': 'no-store' } });
 }
 
 // @ts-ignore Runtime Deno.
 Deno.serve(async (req: Request) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: cabeceras });
+  const origenSolicitud = req.headers.get('Origin');
+  const cabeceras = origenes.cabeceras(origenSolicitud);
+  cabeceras.set('Content-Type', 'application/json; charset=utf-8');
+  const json = (datos: unknown, status = 200) => new Response(JSON.stringify(datos), { status, headers: cabeceras });
+  const fail = (mensaje: string, status = 400) => json({ error: mensaje }, status);
+  if ((req.method === 'OPTIONS' || req.method === 'POST') && origenSolicitud !== null && !origenes.permite(origenSolicitud))
+    return fail('Origen no autorizado.', 403);
+  if (req.method === 'OPTIONS') {
+    cabeceras.delete('Content-Type');
+    return new Response('ok', { headers: cabeceras });
+  }
   if (!configurado()) return fail('La integración con Drive no está configurada.', 503);
   try {
-    if (req.method === 'GET' && new URL(req.url).searchParams.has('state')) return await callback(req);
+    if (req.method === 'GET' && new URL(req.url).searchParams.has('state')) return await callback(req, fail);
     if (req.method !== 'POST') return fail('Método no permitido.', 405);
-    if (req.headers.get('Origin') && req.headers.get('Origin') !== origen) return fail('Origen no autorizado.', 403);
     const usuario = await usuarioAutorizado(req);
     if (!usuario) return fail('Sesión o rol no autorizado.', 403);
     const esAdmin = usuario.rol === 'ADMINISTRADOR';
@@ -403,7 +404,7 @@ Deno.serve(async (req: Request) => {
     if (accion === 'autorizar') {
       if (!esAdmin) return fail('Solo Administración puede conectar Drive.', 403);
       await admin.from('comunicados_oauth_estados').delete().lt('vence_en', new Date().toISOString());
-      const estado = aleatorio();
+      const estado = origenes.crearEstado(aleatorio(), origenSolicitud);
       const verificador = aleatorio(48);
       const { error } = await admin.from('comunicados_oauth_estados').insert({
         estado_hash: await sha256(estado), verificador_pkce: verificador,
