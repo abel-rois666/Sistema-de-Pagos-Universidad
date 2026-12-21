@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { construirEscenarioAsesoriaHorario, crearContextoAsesoriaHorario,
   type EstadoAsesoriaHorario } from '../src/horarios/asesoriaIA.ts';
-import type { EntradaHorario } from '../src/horarios/types.ts';
+import { diagnosticarElegibilidadHorario, medirConCriteriosHorario,
+  mismasSesionesYAsignaciones } from '../src/horarios/diagnosticoAsesoriaHorario.ts';
+import type { EntradaHorario, SesionHorario } from '../src/horarios/types.ts';
 
 const entrada: EntradaHorario = {
   grupos: [{ id: 'grupo-uuid-privado', codigo: '5A-MAT', cicloId: 'ciclo-privado',
@@ -55,4 +57,36 @@ test('el modo manual no ofrece vacantes automáticas ni liberar docentes fijos',
   assert.equal(contexto.solicitud.acciones.some(accion => accion.startsWith('liberar:')), false);
   assert.equal(contexto.solicitud.acciones.includes('permitir_vacantes'), false);
   assert.equal(contexto.solicitud.acciones.includes('permitir_no_preferidas'), false);
+});
+
+test('el diagnóstico distingue un fijo en conflicto, un reemplazo sin preferencia y la falta de candidatos', () => {
+  const datos = structuredClone(entrada);
+  const carga = datos.cargas[0];
+  datos.docentes.push({ ...datos.docentes[0], id: 'reemplazo',
+    disponibilidad: [{ dia: 1, inicio: 7, fin: 10 }] });
+  const [fijo] = diagnosticarElegibilidadHorario(datos, estado, []);
+  assert.equal(fijo.fijoEnConflicto, true);
+  assert.equal(fijo.alternativas, 1);
+  assert.equal(fijo.preferidas, 0);
+  datos.cargas[0] = { ...carga, docenteId: null };
+  assert.equal(diagnosticarElegibilidadHorario(datos, estado, [])[0].requierePreferencia, true);
+  datos.docentes[1].maxHorasSemanales = 2;
+  assert.equal(diagnosticarElegibilidadHorario(datos, estado, [])[0].sinElegibles, true);
+});
+
+test('reducir el mínimo diario no mejora la medición con los criterios originales si las horas son iguales', () => {
+  const datos = structuredClone(entrada);
+  const carga = datos.cargas[0];
+  datos.configuracion.minHorasGrupo = 3;
+  const sesion: SesionHorario = { cargaId: carga.id, grupoId: carga.grupoId, asignaturaId: carga.asignaturaId,
+    docenteId: carga.docenteId!, dia: 1, inicio: 7, fin: 9 };
+  const propuesta = {
+    entrada: { ...datos, configuracion: { ...datos.configuracion, minHorasGrupo: 1 } },
+    sesiones: [{ ...sesion, fin: 8 }, { ...sesion, inicio: 8 }],
+  };
+  assert.equal(mismasSesionesYAsignaciones({ entrada: datos, sesiones: [sesion] }, propuesta), true);
+  assert.equal(medirConCriteriosHorario(propuesta.entrada, propuesta.sesiones, datos.configuracion).jornadasCortasGrupo, 1);
+  assert.equal(medirConCriteriosHorario(propuesta.entrada, propuesta.sesiones, propuesta.entrada.configuracion).jornadasCortasGrupo, 0);
+  assert.equal(mismasSesionesYAsignaciones({ entrada: datos, sesiones: [sesion] },
+    { ...propuesta, sesiones: [{ ...sesion, inicio: 8, fin: 10 }] }), false);
 });

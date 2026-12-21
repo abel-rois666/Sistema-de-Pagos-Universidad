@@ -1227,6 +1227,7 @@ export default function HorariosAcademicos() {
             <summary className="cursor-pointer rounded-xl border border-[var(--ui-borde)] bg-[var(--ui-suave)] px-4 py-3 text-sm font-semibold">Asesoría opcional con IA</summary>
             <div key={firmaAsesoria} className="mt-2"><AsistenteIAHorario
             entrada={entradaComparacion.current || borrador!} incidencias={incidencias}
+            base={generado && borrador ? { entrada: borrador, sesiones } : undefined}
             estado={estadoAsesoria} deshabilitado={generandoAutomatico || guardando || exportando || ubicacionesPendientes}
             onAdoptar={adoptarAsesoria}/></div>
           </details>}

@@ -7,7 +7,10 @@ import { construirEscenarioAsesoriaHorario, crearContextoAsesoriaHorario, titulo
   type EscenarioAsesoriaHorario, type EstadoAsesoriaHorario, type SugerenciaAsesoriaHorario } from '../../horarios/asesoriaIA';
 import { solicitarAsesoriaHorario } from '../../horarios/asesoriaIAService';
 import type { ResultadoOptimizacionHorario } from '../../horarios/optimizacionHorario';
-import type { EntradaHorario, IncidenciaHorario } from '../../horarios/types';
+import type { EntradaHorario, IncidenciaHorario, SesionHorario } from '../../horarios/types';
+import { diagnosticarElegibilidadHorario } from '../../horarios/diagnosticoAsesoriaHorario';
+import DiagnosticoDocenteAsesoria from './DiagnosticoDocenteAsesoria';
+import ResultadoAsesoriaHorario from './ResultadoAsesoriaHorario';
 
 type ResultadoEnsayo = ResultadoAsignacionAutomatica | ResultadoOptimizacionHorario;
 type Fase = 'inactivo' | 'consultando' | 'probando' | 'listo';
@@ -20,11 +23,12 @@ interface Props {
   entrada: EntradaHorario;
   incidencias: IncidenciaHorario[];
   estado: EstadoAsesoriaHorario;
+  base?: { entrada: EntradaHorario; sesiones: SesionHorario[] };
   deshabilitado: boolean;
   onAdoptar: (ensayo: { escenario: EscenarioAsesoriaHorario; resultado: ResultadoEnsayo }) => void;
 }
 
-export default function AsistenteIAHorario({ entrada, incidencias, estado, deshabilitado, onAdoptar }: Props) {
+export default function AsistenteIAHorario({ entrada, incidencias, estado, base, deshabilitado, onAdoptar }: Props) {
   const { buscar, cancelar: cancelarBusqueda, buscando, avance } = useBusquedaHorario();
   const [fase, setFase] = useState<Fase>('inactivo');
   const [ensayos, setEnsayos] = useState<Ensayo[]>([]);
@@ -33,6 +37,7 @@ export default function AsistenteIAHorario({ entrada, incidencias, estado, desha
   const controlador = useRef<AbortController | null>(null);
   const cancelado = useRef(false);
   const contexto = crearContextoAsesoriaHorario(entrada, incidencias, estado);
+  const diagnostico = diagnosticarElegibilidadHorario(base?.entrada || entrada, estado, incidencias);
 
   useEffect(() => () => {
     cancelado.current = true;
@@ -102,6 +107,7 @@ export default function AsistenteIAHorario({ entrada, incidencias, estado, desha
           <Sparkles size={17}/>{fase === 'listo' ? 'Volver a analizar' : 'Analizar con IA'}</button>}
     </div>
     <div className="space-y-4 p-5">
+      <DiagnosticoDocenteAsesoria diagnostico={diagnostico}/>
       <p className="flex items-start gap-2 text-xs text-slate-500 dark:text-slate-400"><ShieldCheck size={15} className="mt-0.5 shrink-0 text-teal-700 dark:text-teal-400"/>
         Se envían códigos de incidencia, conteos y referencias temporales. No se envían nombres de docentes, alumnos, materias ni claves de API.</p>
       {!contexto.solicitud.acciones.length && <p className="text-sm text-slate-600 dark:text-slate-300">No hay ajustes compatibles con esta revisión que la IA pueda probar automáticamente.</p>}
@@ -111,21 +117,15 @@ export default function AsistenteIAHorario({ entrada, incidencias, estado, desha
       {fase === 'listo' && !ensayos.length && !error && <p className="text-sm text-slate-600 dark:text-slate-300">No hubo sugerencias verificables para esta combinación. Puedes seguir usando el generador y sus controles manuales.</p>}
       {ensayos.length > 0 && <div className="grid gap-3 lg:grid-cols-3">{ensayos.map(({ sugerencia, escenario, resultado }, posicion) => {
         const mejor = resultado.propuestas[0];
-        const m = mejor?.metricas;
         return <article key={`${sugerencia.accionId}-${posicion}`} className="flex flex-col rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-          <p className="text-xs font-bold uppercase tracking-wide text-teal-700 dark:text-teal-300">Escenario {posicion + 1} · {mejor ? 'comprobado' : 'sin propuesta completa'}</p>
+          <p className="text-xs font-bold uppercase tracking-wide text-teal-700 dark:text-teal-300">Escenario {posicion + 1} · {mejor ? 'con propuesta completa' : 'sin propuesta completa'}</p>
           <h4 className="mt-1 font-bold text-slate-900 dark:text-slate-100">{tituloAccionAsesoria(sugerencia.accionId, contexto.cargasPorRef, entrada)}</h4>
           <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{sugerencia.motivo}</p>
           <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">La IA espera: {sugerencia.efectoEsperado}</p>
-          {m ? <div className="mt-4 rounded-lg bg-slate-50 p-3 text-xs dark:bg-slate-800/70">
-            <p className="flex items-center gap-1 font-bold text-emerald-700 dark:text-emerald-300"><CheckCircle2 size={14}/> Resultado del motor {resultado.busquedaExhaustiva ? 'comprobado' : 'encontrado'}</p>
-            <p className="mt-1">Vacantes: {estado.metricas?.vacantes ?? '—'} → <b>{m.vacantes}</b></p>
-            <p>Jornadas cortas de grupos: {estado.metricas?.jornadasCortasGrupo ?? '—'} → <b>{m.jornadasCortasGrupo}</b></p>
-            <p>Huecos de grupos: {estado.metricas?.huecosGrupo ?? '—'} → <b>{m.huecosGrupo}</b></p>
-            <p>Jornadas cortas de docentes: {estado.metricas?.jornadasCortasDocente ?? '—'} → <b>{m.jornadasCortasDocente}</b></p>
-            <p>Huecos de docentes: {estado.metricas?.huecosDocente ?? '—'} → <b>{m.huecosDocente}</b></p>
-            {m.vacantes > 0 && <p className="mt-1 font-semibold text-amber-700 dark:text-amber-300">Las vacantes impiden publicar.</p>}
-          </div> : <p className="mt-4 rounded-lg bg-amber-50 p-3 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+          {mejor ? <>
+            <p className="mt-3 flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-300"><CheckCircle2 size={14}/> {resultado.busquedaExhaustiva ? 'Búsqueda exhaustiva' : 'Mejor resultado dentro del límite de búsqueda'}</p>
+            <ResultadoAsesoriaHorario propuesta={mejor} criterios={entrada.configuracion} base={base}/>
+          </> : <p className="mt-4 rounded-lg bg-amber-50 p-3 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
             {resultado.busquedaExhaustiva ? 'Este ensayo no produjo un horario completo.' : 'Se agotó el límite del ensayo; esto no demuestra imposibilidad.'}</p>}
           <div className="mt-auto pt-4">{mejor && <button type="button" disabled={deshabilitado || enCurso}
             onClick={() => onAdoptar({ escenario, resultado })}

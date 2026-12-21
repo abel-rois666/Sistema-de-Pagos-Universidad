@@ -355,6 +355,8 @@ La acción «Ver detalles» queda a la vista en cada fila de Grupos. «Más» re
 
 ## Generador de horarios académicos
 
+**Diagnóstico de la asesoría.** Antes de consultar a la IA, la aplicación revisa candidatos por materia con las reglas de elegibilidad del motor y distingue asignaciones fijas en conflicto, candidatos sin preferencia y ausencia de candidatos. La revisión es individual y no garantiza una combinación para el grupo. Las tarjetas miden el resultado del ensayo con los mismos límites que el borrador base, distinguen los indicadores recalculados con límites distintos e indican si se conservan sesiones y docentes. El diagnóstico permanece en el navegador. El ensayo local admite `?asesoria=criterios` y `?asesoria=docentes` con respuestas simuladas.
+
 **Comparación y retorno.** Si la búsqueda ofrece una alternativa, la revisión compara sus indicadores contra la recomendada y permite desplegar las materias con cambios de horario o docente. Las cifras corresponden a las propuestas originales. Al abrir una o varias incidencias, «Restaurar selección anterior» recupera el tipo de vista y la selección vigentes antes de la primera incidencia, incluido el alcance de descargas. Cambiar de propuesta, reemplazar el borrador o invalidar el horario termina esa revisión.
 
 **Preparación plegable.** Los bloques de grupos, modo y materias se abren de forma independiente y conservan sus valores al replegarse. El filtro «Solo pendientes» muestra las materias incluidas afectadas por bloqueos de generación del modo actual, sin cambiar su inclusión ni los cálculos. El acceso desde Generar abre el bloque de materias, activa el filtro y mueve el foco al bloque.
