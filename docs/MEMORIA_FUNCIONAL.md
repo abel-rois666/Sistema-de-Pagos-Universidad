@@ -355,6 +355,8 @@ La acción «Ver detalles» queda a la vista en cada fila de Grupos. «Más» re
 
 ## Generador de horarios académicos
 
+**Ensayo combinado.** Si la búsqueda Estricta termina sin propuesta, informa jornadas cortas y ambos mínimos diarios superan una hora, la asesoría ofrece probar ambos a una hora. Es una acción explícita del usuario. Usa el motor local con las demás restricciones vigentes y muestra el resultado bajo los criterios originales. Solo modifica el borrador si se elige el resultado. Vista ficticia con `?asesoria=combinados`.
+
 **Diagnóstico de la asesoría.** Antes de consultar a la IA, la aplicación revisa candidatos por materia con las reglas de elegibilidad del motor y distingue asignaciones fijas en conflicto, candidatos sin preferencia y ausencia de candidatos. La revisión es individual y no garantiza una combinación para el grupo. Las tarjetas miden el resultado del ensayo con los mismos límites que el borrador base, distinguen los indicadores recalculados con límites distintos e indican si se conservan sesiones y docentes. El diagnóstico permanece en el navegador. El ensayo local admite `?asesoria=criterios` y `?asesoria=docentes` con respuestas simuladas.
 
 **Comparación y retorno.** Si la búsqueda ofrece una alternativa, la revisión compara sus indicadores contra la recomendada y permite desplegar las materias con cambios de horario o docente. Las cifras corresponden a las propuestas originales. Al abrir una o varias incidencias, «Restaurar selección anterior» recupera el tipo de vista y la selección vigentes antes de la primera incidencia, incluido el alcance de descargas. Cambiar de propuesta, reemplazar el borrador o invalidar el horario termina esa revisión.

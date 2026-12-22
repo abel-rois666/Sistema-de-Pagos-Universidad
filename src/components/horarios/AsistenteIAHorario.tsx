@@ -3,7 +3,7 @@ import { ArrowRight, BrainCircuit, CheckCircle2, Loader2, ShieldCheck, Sparkles,
 import toast from 'react-hot-toast';
 import { useBusquedaHorario } from '../../hooks/useBusquedaHorario';
 import type { ResultadoAsignacionAutomatica } from '../../horarios/asignacionAutomatica';
-import { construirEscenarioAsesoriaHorario, crearContextoAsesoriaHorario, tituloAccionAsesoria,
+import { construirEnsayoMinimosCombinados, construirEscenarioAsesoriaHorario, crearContextoAsesoriaHorario, tituloAccionAsesoria,
   type EscenarioAsesoriaHorario, type EstadoAsesoriaHorario, type SugerenciaAsesoriaHorario } from '../../horarios/asesoriaIA';
 import { solicitarAsesoriaHorario } from '../../horarios/asesoriaIAService';
 import type { ResultadoOptimizacionHorario } from '../../horarios/optimizacionHorario';
@@ -15,7 +15,7 @@ import ResultadoAsesoriaHorario from './ResultadoAsesoriaHorario';
 type ResultadoEnsayo = ResultadoAsignacionAutomatica | ResultadoOptimizacionHorario;
 type Fase = 'inactivo' | 'consultando' | 'probando' | 'listo';
 interface Ensayo {
-  sugerencia: SugerenciaAsesoriaHorario;
+  sugerencia?: SugerenciaAsesoriaHorario;
   escenario: EscenarioAsesoriaHorario;
   resultado: ResultadoEnsayo;
 }
@@ -35,56 +35,51 @@ export default function AsistenteIAHorario({ entrada, incidencias, estado, base,
   const [error, setError] = useState('');
   const [indice, setIndice] = useState(0);
   const controlador = useRef<AbortController | null>(null);
-  const cancelado = useRef(false);
   const contexto = crearContextoAsesoriaHorario(entrada, incidencias, estado);
+  const combinado = construirEnsayoMinimosCombinados(entrada, estado, contexto);
   const diagnostico = diagnosticarElegibilidadHorario(base?.entrada || entrada, estado, incidencias);
 
   useEffect(() => () => {
-    cancelado.current = true;
     controlador.current?.abort();
     cancelarBusqueda();
   }, []);
 
   const cancelar = () => {
-    cancelado.current = true;
     controlador.current?.abort();
     cancelarBusqueda();
     setFase(ensayos.length ? 'listo' : 'inactivo');
     toast('Asesoría cancelada; el horario anterior se conservó.');
   };
 
-  const analizar = async () => {
+  const analizar = async (ensayoLocal?: EscenarioAsesoriaHorario) => {
     if (deshabilitado || buscando || fase === 'consultando' || fase === 'probando') return;
-    if (!contexto.solicitud.acciones.length) return;
-    cancelado.current = false;
-    setEnsayos([]); setError(''); setIndice(0); setFase('consultando');
-    controlador.current = new AbortController();
+    if (!ensayoLocal && !contexto.solicitud.acciones.length) return;
+    const consulta = new AbortController();
+    controlador.current = consulta;
+    setEnsayos([]); setError(''); setIndice(0); setFase(ensayoLocal ? 'probando' : 'consultando');
     try {
-      const sugerencias = await solicitarAsesoriaHorario(contexto.solicitud, controlador.current.signal);
-      if (cancelado.current) return;
-      if (!sugerencias.length) {
-        setFase('listo');
-        return;
-      }
+      const casos = ensayoLocal ? [{ escenario: ensayoLocal, sugerencia: undefined }]
+        : (await solicitarAsesoriaHorario(contexto.solicitud, consulta.signal)).map(sugerencia => ({
+          sugerencia, escenario: construirEscenarioAsesoriaHorario(entrada, estado, contexto, sugerencia.accionId),
+        }));
+      if (consulta.signal.aborted) return;
       setFase('probando');
-      for (const [posicion, sugerencia] of sugerencias.entries()) {
-        if (cancelado.current) return;
-        setIndice(posicion + 1);
-        const escenario = construirEscenarioAsesoriaHorario(entrada, estado, contexto, sugerencia.accionId);
+      for (const [posicion, { escenario, sugerencia }] of casos.entries()) {
         if (!escenario) continue;
+        setIndice(posicion + 1);
         const resultado = await buscar({ modo: estado.modo, politica: estado.politica,
           entrada: escenario.entrada, permitirVacantes: escenario.permitirVacantes,
           permitirNoPreferidas: escenario.permitirNoPreferidas,
           cargasFijas: escenario.cargasFijas, busquedaAmpliada: escenario.busquedaAmpliada });
-        if (cancelado.current) return;
+        if (consulta.signal.aborted) return;
         setEnsayos(actual => [...actual, { sugerencia, escenario, resultado }]);
       }
       setFase('listo');
     } catch (fallo) {
-      if (cancelado.current || (fallo instanceof Error && fallo.message === 'BUSQUEDA_CANCELADA')) return;
+      if (consulta.signal.aborted || (fallo instanceof Error && fallo.message === 'BUSQUEDA_CANCELADA')) return;
       const mensaje = fallo instanceof Error ? fallo.message : 'No se pudo completar la asesoría.';
       setError(mensaje); setFase('listo'); toast.error(mensaje);
-    } finally { controlador.current = null; }
+    } finally { if (controlador.current === consulta) controlador.current = null; }
   };
 
   const enCurso = fase === 'consultando' || fase === 'probando';
@@ -108,6 +103,15 @@ export default function AsistenteIAHorario({ entrada, incidencias, estado, base,
     </div>
     <div className="space-y-4 p-5">
       <DiagnosticoDocenteAsesoria diagnostico={diagnostico}/>
+      {combinado && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--ui-borde)] bg-[var(--ui-suave)] p-4">
+        <div>
+          <h4 className="font-bold">Prueba combinada de mínimos diarios</h4>
+          <p className="text-sm ui-texto-secundario">Grupos {entrada.configuracion.minHorasGrupo ?? 2} → 1 h · Docentes {entrada.configuracion.minHorasDocente ?? 2} → 1 h.</p>
+          <p className="mt-1 text-xs ui-texto-secundario">Se prueban juntos en el motor local, sin cambiar el borrador hasta que elijas el resultado.</p>
+        </div>
+        <button type="button" className="ui-boton ui-boton-secundario" disabled={deshabilitado || enCurso}
+          onClick={() => void analizar(combinado)}>Probar ambos mínimos</button>
+      </div>}
       <p className="flex items-start gap-2 text-xs text-slate-500 dark:text-slate-400"><ShieldCheck size={15} className="mt-0.5 shrink-0 text-teal-700 dark:text-teal-400"/>
         Se envían códigos de incidencia, conteos y referencias temporales. No se envían nombres de docentes, alumnos, materias ni claves de API.</p>
       {!contexto.solicitud.acciones.length && <p className="text-sm text-slate-600 dark:text-slate-300">No hay ajustes compatibles con esta revisión que la IA pueda probar automáticamente.</p>}
@@ -117,11 +121,15 @@ export default function AsistenteIAHorario({ entrada, incidencias, estado, base,
       {fase === 'listo' && !ensayos.length && !error && <p className="text-sm text-slate-600 dark:text-slate-300">No hubo sugerencias verificables para esta combinación. Puedes seguir usando el generador y sus controles manuales.</p>}
       {ensayos.length > 0 && <div className="grid gap-3 lg:grid-cols-3">{ensayos.map(({ sugerencia, escenario, resultado }, posicion) => {
         const mejor = resultado.propuestas[0];
-        return <article key={`${sugerencia.accionId}-${posicion}`} className="flex flex-col rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+        return <article key={`${sugerencia?.accionId || 'minimos-combinados'}-${posicion}`} className="flex flex-col rounded-xl border border-slate-200 p-4 dark:border-slate-700">
           <p className="text-xs font-bold uppercase tracking-wide text-teal-700 dark:text-teal-300">Escenario {posicion + 1} · {mejor ? 'con propuesta completa' : 'sin propuesta completa'}</p>
-          <h4 className="mt-1 font-bold text-slate-900 dark:text-slate-100">{tituloAccionAsesoria(sugerencia.accionId, contexto.cargasPorRef, entrada)}</h4>
-          <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{sugerencia.motivo}</p>
-          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">La IA espera: {sugerencia.efectoEsperado}</p>
+          <h4 className="mt-1 font-bold text-slate-900 dark:text-slate-100">{sugerencia
+            ? tituloAccionAsesoria(sugerencia.accionId, contexto.cargasPorRef, entrada)
+            : 'Aceptar días de una hora para grupos y docentes'}</h4>
+          {sugerencia && <>
+            <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{sugerencia.motivo}</p>
+            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">La IA espera: {sugerencia.efectoEsperado}</p>
+          </>}
           {mejor ? <>
             <p className="mt-3 flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-300"><CheckCircle2 size={14}/> {resultado.busquedaExhaustiva ? 'Búsqueda exhaustiva' : 'Mejor resultado dentro del límite de búsqueda'}</p>
             <ResultadoAsesoriaHorario propuesta={mejor} criterios={entrada.configuracion} base={base}/>

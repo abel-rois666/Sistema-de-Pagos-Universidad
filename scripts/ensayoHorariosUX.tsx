@@ -21,7 +21,9 @@ const tablas = {
   docentes,
   planes_estudio: [{ id: 'pedagogia', nombre: 'Pedagogía 2027', clave_legado: 'PED', modalidad: 'ESCOLARIZADA', carrera: { nombre: 'Pedagogía' } }],
   docente_configuraciones_horario: docentes.map((docente, i) => ({
-    docente_id: docente.id, ciclo_id: ciclo.id, disponibilidad: [{ dia: i + 1, inicio: 7, fin: ensayoAsesoria ? 9 : 11 }],
+    docente_id: docente.id, ciclo_id: ciclo.id, disponibilidad: ensayoAsesoria === 'combinados'
+      ? [{ dia: 1, inicio: 7, fin: 8 }, { dia: 2, inicio: 7, fin: 8 }]
+      : [{ dia: i + 1, inicio: 7, fin: ensayoAsesoria ? 9 : 11 }],
     plan_ids: ['pedagogia'],
     asignatura_ids_preferidas: ensayoAsesoria === 'docentes' && i === 1 ? ['materia-0'] : [`materia-${i}`],
     grupo_ids_restringidos: ensayoAsesoria === 'docentes'

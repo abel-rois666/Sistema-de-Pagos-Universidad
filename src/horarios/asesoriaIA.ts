@@ -160,3 +160,18 @@ export function construirEscenarioAsesoriaHorario(entrada: EntradaHorario, estad
   return { entrada: { ...entrada, configuracion }, permitirVacantes, permitirNoPreferidas,
     cargasFijas: [...cargasFijas], busquedaAmpliada };
 }
+
+/** Ensayo local de dos mínimos cuando la búsqueda estricta informa jornadas cortas. */
+export function construirEnsayoMinimosCombinados(entrada: EntradaHorario, estado: EstadoAsesoriaHorario,
+  contexto: ContextoAsesoriaHorario): EscenarioAsesoriaHorario | null {
+  if (estado.politica !== 'estricto' || estado.generado
+    || (entrada.configuracion.minHorasGrupo ?? 2) <= 1
+    || (entrada.configuracion.minHorasDocente ?? 2) <= 1) return null;
+  // Una búsqueda fallida puede mostrar solo los primeros incumplimientos.
+  const escenario = construirEscenarioAsesoriaHorario(entrada, estado, contexto, 'min_grupo_1')
+    || construirEscenarioAsesoriaHorario(entrada, estado, contexto, 'min_docente_1');
+  if (!escenario) return null;
+  return { ...escenario, entrada: { ...escenario.entrada, configuracion: {
+    ...escenario.entrada.configuracion, minHorasGrupo: 1, minHorasDocente: 1,
+  } } };
+}

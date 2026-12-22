@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { construirEscenarioAsesoriaHorario, crearContextoAsesoriaHorario,
+import { construirEnsayoMinimosCombinados, construirEscenarioAsesoriaHorario, crearContextoAsesoriaHorario,
   type EstadoAsesoriaHorario } from '../src/horarios/asesoriaIA.ts';
 import { diagnosticarElegibilidadHorario, medirConCriteriosHorario,
   mismasSesionesYAsignaciones } from '../src/horarios/diagnosticoAsesoriaHorario.ts';
 import type { EntradaHorario, SesionHorario } from '../src/horarios/types.ts';
+import { optimizarHorarioManual } from '../src/horarios/optimizacionHorario.ts';
 
 const entrada: EntradaHorario = {
   grupos: [{ id: 'grupo-uuid-privado', codigo: '5A-MAT', cicloId: 'ciclo-privado',
@@ -89,4 +90,32 @@ test('reducir el mínimo diario no mejora la medición con los criterios origina
   assert.equal(medirConCriteriosHorario(propuesta.entrada, propuesta.sesiones, propuesta.entrada.configuracion).jornadasCortasGrupo, 0);
   assert.equal(mismasSesionesYAsignaciones({ entrada: datos, sesiones: [sesion] },
     { ...propuesta, sesiones: [{ ...sesion, inicio: 8, fin: 10 }] }), false);
+});
+
+test('el ensayo combinado estricto supera los dos mínimos cuando cada ajuste por separado falla', () => {
+  const datos = structuredClone(entrada);
+  datos.cargas[0].horasTotales = 2;
+  datos.cargas[0].horasPresenciales = 2;
+  datos.docentes[0].disponibilidad = [{ dia: 1, inicio: 7, fin: 8 }, { dia: 2, inicio: 7, fin: 8 }];
+  const manual = { ...estado, modo: 'manual' as const };
+  const buscar = (e: EntradaHorario) => optimizarHorarioManual(e, { politica: 'estricto' });
+  const inicial = buscar(datos);
+  const contexto = crearContextoAsesoriaHorario(datos, inicial.incidencias, manual);
+  for (const accion of ['min_grupo_1', 'min_docente_1']) {
+    const individual = construirEscenarioAsesoriaHorario(datos, manual, contexto, accion);
+    assert.ok(individual);
+    assert.equal(buscar(individual.entrada).propuestas.length, 0);
+  }
+  const combinado = construirEnsayoMinimosCombinados(datos, manual, contexto);
+  assert.ok(combinado);
+  assert.equal(buscar(combinado.entrada).propuestas[0].metricas.vacantes, 0);
+  assert.equal(datos.configuracion.minHorasGrupo, 2);
+  assert.equal(datos.configuracion.minHorasDocente, 2);
+  assert.equal(construirEnsayoMinimosCombinados(datos, { ...manual, politica: 'flexible' }, contexto), null);
+  assert.ok(construirEnsayoMinimosCombinados(datos, manual, {
+    ...contexto, solicitud: { ...contexto.solicitud, acciones: ['min_grupo_1'] },
+  }));
+  assert.equal(construirEnsayoMinimosCombinados(datos, manual, {
+    ...contexto, solicitud: { ...contexto.solicitud, acciones: ['ampliar_busqueda'] },
+  }), null);
 });
