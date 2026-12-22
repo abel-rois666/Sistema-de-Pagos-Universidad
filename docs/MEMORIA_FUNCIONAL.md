@@ -355,6 +355,8 @@ La acción «Ver detalles» queda a la vista en cada fila de Grupos. «Más» re
 
 ## Generador de horarios académicos
 
+**Ensayos desde el diagnóstico.** Si la búsqueda quedó acotada, se puede probar una búsqueda ampliada con las mismas reglas. Una materia con docente fijo en conflicto y un reemplazo compatible con la configuración actual permite probar la liberación de esa asignación sobre una copia. Ambos ensayos usan el Worker sin consultar a Groq, son cancelables y muestran la comparación con los criterios originales y los cambios docentes antes de ofrecer su adopción. Vista ficticia con `?asesoria=locales` o `?asesoria=busqueda`.
+
 **Ensayo combinado.** Si la búsqueda Estricta termina sin propuesta, informa jornadas cortas y ambos mínimos diarios superan una hora, la asesoría ofrece probar ambos a una hora. Es una acción explícita del usuario. Usa el motor local con las demás restricciones vigentes y muestra el resultado bajo los criterios originales. Solo modifica el borrador si se elige el resultado. Vista ficticia con `?asesoria=combinados`.
 
 **Diagnóstico de la asesoría.** Antes de consultar a la IA, la aplicación revisa candidatos por materia con las reglas de elegibilidad del motor y distingue asignaciones fijas en conflicto, candidatos sin preferencia y ausencia de candidatos. La revisión es individual y no garantiza una combinación para el grupo. Las tarjetas miden el resultado del ensayo con los mismos límites que el borrador base, distinguen los indicadores recalculados con límites distintos e indican si se conservan sesiones y docentes. El diagnóstico permanece en el navegador. El ensayo local admite `?asesoria=criterios` y `?asesoria=docentes` con respuestas simuladas.

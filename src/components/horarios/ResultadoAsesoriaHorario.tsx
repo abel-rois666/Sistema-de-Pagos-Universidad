@@ -1,6 +1,7 @@
 import type { PropuestaHorario } from '../../horarios/evaluacionHorario';
 import { medirConCriteriosHorario, mismasSesionesYAsignaciones } from '../../horarios/diagnosticoAsesoriaHorario';
 import type { ConfiguracionHorario, EntradaHorario, SesionHorario } from '../../horarios/types';
+import { esVacante } from '../../horarios/vacantes';
 
 const campos = [
   ['vacantes', 'Vacantes', ''],
@@ -16,10 +17,11 @@ const limites = [
   ['maxHuecoDocente', 'Hueco máximo de docentes'],
 ] as const;
 
-export default function ResultadoAsesoriaHorario({ propuesta, criterios, base }: {
+export default function ResultadoAsesoriaHorario({ propuesta, criterios, base, entradaOriginal }: {
   propuesta: PropuestaHorario;
   criterios: ConfiguracionHorario;
   base?: { entrada: EntradaHorario; sesiones: SesionHorario[] };
+  entradaOriginal: EntradaHorario;
 }) {
   const originales = medirConCriteriosHorario(propuesta.entrada, propuesta.sesiones, criterios);
   const actuales = base && medirConCriteriosHorario(base.entrada, base.sesiones, criterios);
@@ -30,6 +32,19 @@ export default function ResultadoAsesoriaHorario({ propuesta, criterios, base }:
   });
   const mismosBloques = base && mismasSesionesYAsignaciones(base, propuesta);
   const diferenciasDeMedicion = campos.filter(([clave]) => originales[clave] !== propuesta.metricas[clave]);
+  const referencia = base?.entrada || entradaOriginal;
+  const asignaciones = new Map(referencia.cargas.map(carga => [carga.id, carga.docenteId]));
+  const docentes = new Map([...referencia.docentes, ...propuesta.entrada.docentes].map(docente => [docente.id, docente.nombre]));
+  const grupos = new Map(propuesta.entrada.grupos.map(grupo => [grupo.id, grupo.codigo]));
+  const nombreDocente = (id?: string | null) => esVacante(id) ? 'Vacante' : (id && docentes.get(id)) || 'Sin docente';
+  const cambiosDocentes = propuesta.entrada.cargas.flatMap(carga => {
+    const antes = asignaciones.get(carga.id) || null;
+    const despues = carga.docenteId || null;
+    return antes !== despues ? [{
+      id: carga.id, materia: carga.asignatura, grupo: grupos.get(carga.grupoId),
+      antes: nombreDocente(antes), despues: nombreDocente(despues),
+    }] : [];
+  });
 
   return <div className="mt-3 space-y-2 text-xs">
     {mismosBloques && <p className="rounded-lg bg-[var(--ui-suave)] px-3 py-2 font-semibold">
@@ -54,5 +69,14 @@ export default function ResultadoAsesoriaHorario({ propuesta, criterios, base }:
       </ul>}
     </div>
     {originales.vacantes > 0 && <p className="font-semibold text-[var(--ui-aviso-texto)]">Las vacantes impiden publicar.</p>}
+    {cambiosDocentes.length > 0 && <details className="rounded-lg border border-[var(--ui-borde)] px-3 py-2">
+      <summary className="cursor-pointer font-semibold">Cambios de asignación ({cambiosDocentes.length})</summary>
+      <ul className="mt-2 max-h-48 space-y-2 overflow-y-auto">
+        {cambiosDocentes.map(item => <li key={item.id}>
+          <p className="font-semibold">{item.grupo} · {item.materia}</p>
+          <p className="ui-texto-secundario">{item.antes} → {item.despues}</p>
+        </li>)}
+      </ul>
+    </details>}
   </div>;
 }

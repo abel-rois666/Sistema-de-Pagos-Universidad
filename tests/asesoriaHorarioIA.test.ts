@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { construirEnsayoMinimosCombinados, construirEscenarioAsesoriaHorario, crearContextoAsesoriaHorario,
+import { construirEnsayoLiberacionLocal, construirEnsayoMinimosCombinados, construirEscenarioAsesoriaHorario, crearContextoAsesoriaHorario,
   type EstadoAsesoriaHorario } from '../src/horarios/asesoriaIA.ts';
 import { diagnosticarElegibilidadHorario, medirConCriteriosHorario,
   mismasSesionesYAsignaciones } from '../src/horarios/diagnosticoAsesoriaHorario.ts';
 import type { EntradaHorario, SesionHorario } from '../src/horarios/types.ts';
 import { optimizarHorarioManual } from '../src/horarios/optimizacionHorario.ts';
+import { asignarDocentesYGenerar } from '../src/horarios/asignacionAutomatica.ts';
 
 const entrada: EntradaHorario = {
   grupos: [{ id: 'grupo-uuid-privado', codigo: '5A-MAT', cicloId: 'ciclo-privado',
@@ -118,4 +119,24 @@ test('el ensayo combinado estricto supera los dos mínimos cuando cada ajuste po
   assert.equal(construirEnsayoMinimosCombinados(datos, manual, {
     ...contexto, solicitud: { ...contexto.solicitud, acciones: ['ampliar_busqueda'] },
   }), null);
+});
+
+test('la liberación local por materia funciona sin referencias de Groq y conserva el borrador', async () => {
+  const datos = structuredClone(entrada);
+  const carga = datos.cargas[0];
+  datos.docentes.push({ ...datos.docentes[0], id: 'reemplazo',
+    asignaturasPreferidas: [carga.asignaturaId], disponibilidad: [{ dia: 1, inicio: 7, fin: 10 }] });
+  const contexto = crearContextoAsesoriaHorario(datos, [], { ...estado, busquedaExhaustiva: true });
+  assert.equal(construirEscenarioAsesoriaHorario(datos, estado, contexto, 'ampliar_busqueda'), null);
+  const ensayo = construirEnsayoLiberacionLocal(datos, estado, carga.id);
+  assert.ok(ensayo);
+  const resultado = await asignarDocentesYGenerar(ensayo.entrada, {
+    cargasFijas: new Set(ensayo.cargasFijas), politica: 'estricto',
+    permitirNoPreferidas: ensayo.permitirNoPreferidas, permitirVacantes: ensayo.permitirVacantes,
+  });
+  assert.equal(resultado.propuestas[0].entrada.cargas[0].docenteId, 'reemplazo');
+  assert.equal(resultado.propuestas[0].metricas.vacantes, 0);
+  assert.equal(carga.docenteId, 'docente-uuid-privado');
+  assert.ok(estado.cargasFijas.has(carga.id));
+  assert.equal(construirEnsayoLiberacionLocal(datos, { ...estado, modo: 'manual' }, carga.id), null);
 });

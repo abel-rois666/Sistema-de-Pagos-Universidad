@@ -138,7 +138,6 @@ export function construirEscenarioAsesoriaHorario(entrada: EntradaHorario, estad
   contexto: ContextoAsesoriaHorario, accionId: string): EscenarioAsesoriaHorario | null {
   if (!contexto.solicitud.acciones.includes(accionId)) return null;
   const configuracion = { ...entrada.configuracion };
-  const cargasFijas = new Set(estado.cargasFijas);
   let permitirVacantes = estado.permitirVacantes;
   let permitirNoPreferidas = estado.permitirNoPreferidas;
   let busquedaAmpliada = false;
@@ -153,12 +152,22 @@ export function construirEscenarioAsesoriaHorario(entrada: EntradaHorario, estad
     default: {
       if (!accionId.startsWith('liberar:')) return null;
       const cargaId = contexto.cargasPorRef.get(accionId.slice(8));
-      if (!cargaId || !cargasFijas.has(cargaId)) return null;
-      cargasFijas.delete(cargaId);
+      return cargaId ? construirEnsayoLiberacionLocal(entrada, estado, cargaId) : null;
     }
   }
   return { entrada: { ...entrada, configuracion }, permitirVacantes, permitirNoPreferidas,
-    cargasFijas: [...cargasFijas], busquedaAmpliada };
+    cargasFijas: [...estado.cargasFijas], busquedaAmpliada };
+}
+
+export function construirEnsayoLiberacionLocal(entrada: EntradaHorario, estado: EstadoAsesoriaHorario,
+  cargaId: string): EscenarioAsesoriaHorario | null {
+  if (estado.modo !== 'automatico' || !estado.cargasFijas.has(cargaId)
+    || !entrada.cargas.some(carga => carga.id === cargaId)) return null;
+  return {
+    entrada: { ...entrada, configuracion: { ...entrada.configuracion } },
+    permitirVacantes: estado.permitirVacantes, permitirNoPreferidas: estado.permitirNoPreferidas,
+    cargasFijas: [...estado.cargasFijas].filter(id => id !== cargaId), busquedaAmpliada: false,
+  };
 }
 
 /** Ensayo local de dos mínimos cuando la búsqueda estricta informa jornadas cortas. */

@@ -21,13 +21,17 @@ const tablas = {
   docentes,
   planes_estudio: [{ id: 'pedagogia', nombre: 'Pedagogía 2027', clave_legado: 'PED', modalidad: 'ESCOLARIZADA', carrera: { nombre: 'Pedagogía' } }],
   docente_configuraciones_horario: docentes.map((docente, i) => ({
-    docente_id: docente.id, ciclo_id: ciclo.id, disponibilidad: ensayoAsesoria === 'combinados'
+    docente_id: docente.id, ciclo_id: ciclo.id, disponibilidad: ensayoAsesoria === 'busqueda'
+      ? [1, 2, 3, 4, 5].map(dia => ({ dia, inicio: 7, fin: 13 }))
+      : ensayoAsesoria === 'combinados'
       ? [{ dia: 1, inicio: 7, fin: 8 }, { dia: 2, inicio: 7, fin: 8 }]
-      : [{ dia: i + 1, inicio: 7, fin: ensayoAsesoria ? 9 : 11 }],
+      : [{ dia: i + 1, inicio: 7, fin: !ensayoAsesoria || ensayoAsesoria === 'locales' ? 11 : 9 }],
     plan_ids: ['pedagogia'],
-    asignatura_ids_preferidas: ensayoAsesoria === 'docentes' && i === 1 ? ['materia-0'] : [`materia-${i}`],
+    asignatura_ids_preferidas: ensayoAsesoria === 'docentes' && i === 1 ? ['materia-0']
+      : ensayoAsesoria === 'locales' && i === 1 ? ['materia-0', 'materia-1'] : [`materia-${i}`],
     grupo_ids_restringidos: ensayoAsesoria === 'docentes'
-      ? [['grupo-0', 'grupo-1', 'grupo-2'], ['grupo-1', 'grupo-2'], ['grupo-0', 'grupo-2']][i] : [],
+      ? [['grupo-0', 'grupo-1', 'grupo-2'], ['grupo-1', 'grupo-2'], ['grupo-0', 'grupo-2']][i]
+      : ensayoAsesoria === 'locales' && i === 0 ? ['grupo-0'] : [],
   })),
   docentes_grupos_asignaturas: grupos.map((grupo, i) => ({
     id: `carga-${i}`, grupo_id: grupo.id, asignatura_id: `materia-${i}`,
@@ -53,6 +57,7 @@ window.fetch = async (entrada, opciones) => {
   const solicitud = new Request(entrada, opciones);
   const tabla = new URL(solicitud.url).pathname.split('/').at(-1) || '';
   if (ensayoAsesoria && tabla === 'asesorar-horario' && solicitud.method === 'POST') {
+    if (ensayoAsesoria === 'locales' || ensayoAsesoria === 'busqueda') return Response.json({ error: 'Cuota simulada' }, { status: 429 });
     const { acciones } = await solicitud.json();
     const sugerencia = (['min_grupo_1', 'permitir_no_preferidas'] as const).find(accion => acciones?.includes(accion));
     return Response.json({ propuestas: sugerencia ? [{

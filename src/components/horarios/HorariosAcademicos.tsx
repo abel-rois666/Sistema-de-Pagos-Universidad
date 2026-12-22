@@ -1224,7 +1224,7 @@ export default function HorariosAcademicos() {
         </section>}
         {!vistaPublicada && !horarioAjustado && !bloqueosGeneracion.length
           && (generado || incidencias.length > 0) && <details>
-            <summary className="cursor-pointer rounded-xl border border-[var(--ui-borde)] bg-[var(--ui-suave)] px-4 py-3 text-sm font-semibold">Asesoría opcional con IA</summary>
+            <summary className="cursor-pointer rounded-xl border border-[var(--ui-borde)] bg-[var(--ui-suave)] px-4 py-3 text-sm font-semibold">Diagnóstico y ensayos de horario</summary>
             <div key={firmaAsesoria} className="mt-2"><AsistenteIAHorario
             entrada={entradaComparacion.current || borrador!} incidencias={incidencias}
             base={generado && borrador ? { entrada: borrador, sesiones } : undefined}
