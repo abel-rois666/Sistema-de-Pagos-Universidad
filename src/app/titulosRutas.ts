@@ -14,6 +14,7 @@ const titulos: Record<string, string> = {
   '/certificacion': 'Exportar certificados', '/titulacion': 'Exportar títulos',
   '/rh': 'Recursos Humanos', '/rh/evaluacion': 'Evaluación NOM-035',
   '/rh/personal': 'Personal administrativo', '/rh/resultados': 'Resultados NOM-035', '/rh/planes': 'Planes de acción NOM-035',
+  '/comunidad': 'Comunidad Universitaria', '/cumpleanios': 'Cumpleaños y felicitaciones',
   '/catalogos': 'Catálogos', '/plantillas': 'Plantillas y documentos', '/ciclos': 'Ciclos escolares',
   '/configuracion-app': 'Configuración general', '/usuarios': 'Usuarios', '/aprobacion-prospectos': 'Aprobación de prospectos',
 };

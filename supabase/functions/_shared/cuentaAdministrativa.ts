@@ -1,7 +1,8 @@
 /** Roles ya admitidos por la aplicación. Se eligen explícitamente; no se deducen del cargo. */
 export const ROLES_CUENTA_ADMINISTRATIVA = [
   'CAJERO', 'COORDINADOR ACADEMICO', 'COORDINADOR CONTROL ESCOLAR',
-  'COORDINADOR FINANCIERO', 'COORDINADOR RECURSOS HUMANOS', 'ADMINISTRADOR',
+  'COORDINADOR FINANCIERO', 'COORDINADOR RECURSOS HUMANOS', 'STAFF COMUNICACION',
+  'ADMINISTRADOR',
 ] as const;
 
 export function validarCuentaAdministrativa(datos: { username: string; password: string; rol: string; email: string; motivo: string }) {

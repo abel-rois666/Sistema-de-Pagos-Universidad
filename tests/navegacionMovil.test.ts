@@ -3,16 +3,16 @@ import test from 'node:test';
 import { menuAplicacion, dividirMenuMovil, menuActivo } from '../src/app/menuAplicacion';
 import { puedeAccederRuta } from '../src/app/capacidades';
 
-test('administración conserva seis secciones más Salir sin comprimir siete accesos en móvil',()=>{
+test('administración conserva siete secciones con cuatro accesos principales en móvil',()=>{
   const menu=menuAplicacion('ADMINISTRADOR');
-  assert.equal(menu.length,6);
+  assert.equal(menu.length,7);
   const {principales,adicionales}=dividirMenuMovil(menu);
   assert.deepEqual(principales.map(i=>i.name),['Inicio','Control Escolar','Control Financiero','Control Académico']);
-  assert.deepEqual(adicionales.map(i=>i.name),['Recursos Humanos','Configuración']);
-  assert.deepEqual(adicionales[1].children?.map(i=>i.path),['/catalogos','/plantillas','/ciclos','/usuarios','/configuracion-app']);
+  assert.deepEqual(adicionales.map(i=>i.name),['Recursos Humanos','Comunidad Universitaria','Configuración']);
+  assert.deepEqual(adicionales[2].children?.map(i=>i.path),['/catalogos','/plantillas','/ciclos','/usuarios','/configuracion-app']);
 });
 test('el catálogo móvil y lateral conserva los permisos de cada rol y sus enlaces',()=>{
-  for(const rol of ['ADMINISTRADOR','CAJERO','COORDINADOR FINANCIERO','COORDINADOR CONTROL ESCOLAR','COORDINADOR ACADEMICO','COORDINADOR RECURSOS HUMANOS','DOCENTE']) {
+  for(const rol of ['ADMINISTRADOR','CAJERO','COORDINADOR FINANCIERO','COORDINADOR CONTROL ESCOLAR','COORDINADOR ACADEMICO','COORDINADOR RECURSOS HUMANOS','STAFF COMUNICACION','DOCENTE']) {
     const menu=menuAplicacion(rol);
     assert.ok(menu.length>0);
     for(const item of menu) for(const destino of item.children||[item]) assert.ok(puedeAccederRuta(rol,destino.path),`${rol}: ${destino.path}`);
@@ -21,6 +21,7 @@ test('el catálogo móvil y lateral conserva los permisos de cada rol y sus enla
   }
   assert.deepEqual(menuAplicacion('CAJERO').map(i=>i.path),['/']);
   assert.deepEqual(menuAplicacion('DOCENTE').map(i=>i.path),['/calificaciones']);
+  assert.deepEqual(menuAplicacion('STAFF COMUNICACION').flatMap(i=>i.children?.map(c=>c.path)||[i.path]),['/cumpleanios']);
   assert.deepEqual(menuAplicacion('COORDINADOR FINANCIERO').map(i=>i.path),['/']);
 });
 test('la sección activa cubre subrutas, configuración y destinos secundarios sin prefijos falsos',()=>{

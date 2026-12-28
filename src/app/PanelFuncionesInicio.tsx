@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight,ChevronDown,FileText,Users,UserPlus,Calendar,BookOpen,Wallet,GraduationCap,Clock,ClipboardList,BarChart3,Briefcase,Settings } from 'lucide-react';
+import { ArrowRight,ChevronDown,FileText,Users,UserPlus,Calendar,BookOpen,Wallet,GraduationCap,Clock,ClipboardList,BarChart3,Briefcase,Settings,Cake } from 'lucide-react';
 import type { TareaArea } from './navegacion';
 import { AREAS_INICIO } from './inicioCatalogo';
-const iconosArea={escolar:GraduationCap,academico:BookOpen,finanzas:Wallet,rh:Briefcase,configuracion:Settings};
+const iconosArea={escolar:GraduationCap,academico:BookOpen,finanzas:Wallet,rh:Briefcase,comunidad:Cake,configuracion:Settings};
 function iconoTarea(ruta:string){
  if(ruta.includes('inscripciones')||ruta.includes('prospectos'))return UserPlus;
  if(ruta.includes('alumnos')||ruta.includes('grupos')||ruta.includes('docentes'))return Users;
@@ -11,6 +11,7 @@ function iconoTarea(ruta:string){
  if(ruta.includes('planes-estudio'))return BookOpen;
  if(ruta.includes('estadistica'))return BarChart3;
  if(ruta.includes('calificaciones'))return ClipboardList;
+ if(ruta.includes('cumpleanios'))return Cake;
  return FileText;
 }
 export default function PanelFuncionesInicio({area,descripcion,tareas,ampliada,buscando,onAlternar,id}:{key?:string;area:typeof AREAS_INICIO[number];descripcion:string;tareas:readonly TareaArea[];ampliada:boolean;buscando:boolean;onAlternar:()=>void;id:string}){

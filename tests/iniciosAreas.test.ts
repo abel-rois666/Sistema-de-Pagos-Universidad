@@ -12,6 +12,7 @@ test('inicio explícito por perfil: Caja y Financiero usan el tablero existente;
  assert.equal(rutaInicialUsuario('COORDINADOR CONTROL ESCOLAR'),'/control-escolar');
  assert.equal(rutaInicialUsuario('COORDINADOR ACADEMICO'),'/control-escolar');
  assert.equal(rutaInicialUsuario('DOCENTE'),'/calificaciones');
+ assert.equal(rutaInicialUsuario('STAFF COMUNICACION'),'/cumpleanios');
  assert.equal(rutaInicialUsuario('ADMINISTRADOR'),'/dashboard');
  assert.equal(usaInicioFinanciero('ADMINISTRADOR'),false);
 });
@@ -46,6 +47,10 @@ test('la raíz y los enlaces restringidos conservan el destino de cada perfil', 
   assert.equal(destinoAlRestaurarSesion('CAJERO', '/', ''), null);
   assert.equal(destinoAlRestaurarSesion('COORDINADOR RECURSOS HUMANOS', '/', ''), '/rh');
   assert.equal(destinoAlRestaurarSesion('DOCENTE', '/alumnos', ''), '/calificaciones');
+  assert.equal(destinoAlRestaurarSesion('STAFF COMUNICACION', '/', ''), '/cumpleanios');
+  assert.equal(destinoAlRestaurarSesion('STAFF COMUNICACION', '/dashboard', ''), '/cumpleanios');
+  assert.equal(destinoAlRestaurarSesion('STAFF COMUNICACION', '/alumnos', ''), '/cumpleanios');
+  assert.equal(destinoAlRestaurarSesion('STAFF COMUNICACION', '/cumpleanios', ''), null);
   for (const ruta of ['/usuarios', '/Usuarios/', '/%75suarios']) {
     assert.equal(puedeAccederRuta('CAJERO', ruta), false);
     assert.equal(destinoAlRestaurarSesion('CAJERO', ruta, ''), '/');
@@ -160,8 +165,11 @@ test('construirBreadcrumbRuta ofrece regreso universal y conserva jerarquía por
     regresoMovil: { etiqueta: 'Recursos Humanos', ruta: '/rh' },
   });
 
-  // Docente
+  // Docente y Staff Comunicación
   assert.deepEqual(construirBreadcrumbRuta('/calificaciones', 'DOCENTE'), {
     pasos: [{ etiqueta: 'Calificaciones' }],
+  });
+  assert.deepEqual(construirBreadcrumbRuta('/cumpleanios', 'STAFF COMUNICACION'), {
+    pasos: [{ etiqueta: 'Cumpleaños y felicitaciones' }],
   });
 });

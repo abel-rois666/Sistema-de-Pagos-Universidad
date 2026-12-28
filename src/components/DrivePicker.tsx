@@ -8,13 +8,14 @@ interface DrivePickerProps {
   onSelect: (url: string) => void;
   disabled: boolean;
   isEditing: boolean;
+  modo?: 'carpeta' | 'imagen';
 }
 
 const CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 const API_KEY = import.meta.env.VITE_GOOGLE_API_KEY;
 const SCOPES = "https://www.googleapis.com/auth/drive.readonly";
 
-export default function DrivePicker({ label, value, onSelect, disabled, isEditing }: DrivePickerProps) {
+export default function DrivePicker({ label, value, onSelect, disabled, isEditing, modo = 'carpeta' }: DrivePickerProps) {
   const [loading, setLoading] = useState(false);
   const [errorDrive, setErrorDrive] = useState('');
   const vigente = useRef(true);
@@ -55,7 +56,12 @@ export default function DrivePicker({ label, value, onSelect, disabled, isEditin
         callback: () => {
           if (!vigente.current) return;
           try {
-          const view = new window.google.picker.DocsView().setIncludeFolders(true).setSelectFolderEnabled(true);
+          const view = modo === 'imagen'
+            ? new window.google.picker.DocsView()
+                .setIncludeFolders(false)
+                .setSelectFolderEnabled(false)
+                .setMimeTypes('image/png,image/jpeg,image/webp')
+            : new window.google.picker.DocsView().setIncludeFolders(true).setSelectFolderEnabled(true);
           const picker = new window.google.picker.PickerBuilder()
             .addView(view)
             .setOAuthToken(accessToken)
@@ -100,7 +106,7 @@ export default function DrivePicker({ label, value, onSelect, disabled, isEditin
             <div className="flex items-center gap-3 overflow-hidden w-full">
               <div className="p-2 bg-white dark:bg-[#1c2228] rounded-lg text-sky-500 shadow-sm shrink-0"><Cloud size={20} /></div>
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-[#45515e] dark:text-gray-300">Carpeta Vinculada</p>
+                <p className="text-xs font-semibold text-[#45515e] dark:text-gray-300">{modo === 'imagen' ? 'Imagen vinculada' : 'Carpeta Vinculada'}</p>
                 <p className="text-[10px] text-sky-600 dark:text-sky-400 truncate max-w-full">{value}</p>
               </div>
             </div>
@@ -124,7 +130,7 @@ export default function DrivePicker({ label, value, onSelect, disabled, isEditin
                 : 'border-sky-200 dark:border-sky-900/40 text-sky-600 hover:border-sky-400 hover:bg-sky-50 dark:hover:bg-sky-900/10'}`}
           >
             {loading ? <Loader2 size={24} className="animate-spin" /> : <Cloud size={24} />}
-            <span className="text-xs font-semibold">{loading ? 'Abriendo Google Drive...' : 'Vincular Expediente de Google Drive'}</span>
+            <span className="text-xs font-semibold">{loading ? 'Abriendo Google Drive...' : modo === 'imagen' ? 'Elegir imagen de Google Drive' : 'Vincular Expediente de Google Drive'}</span>
           </button>
         )}
       </div>

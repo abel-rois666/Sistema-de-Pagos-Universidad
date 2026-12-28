@@ -17,6 +17,7 @@ const ETIQUETAS_INICIO: Record<string, string> = {
   '/dashboard': 'Inicio',
   '/control-escolar': 'Control Escolar',
   '/rh': 'Recursos Humanos',
+  '/cumpleanios': 'Cumpleaños y felicitaciones',
   '/': 'Control Financiero',
 };
 
@@ -25,7 +26,7 @@ export function construirBreadcrumbRuta(ruta: string, rol?: string | null): Brea
   const path = normalizarRuta(ruta.split('?')[0]);
   const tituloActual = tituloRuta(ruta, rol);
 
-  if (!rol || rol === 'DOCENTE') {
+  if (!rol || rol === 'DOCENTE' || rol === 'STAFF COMUNICACION') {
     return { pasos: [{ etiqueta: tituloActual }] };
   }
 

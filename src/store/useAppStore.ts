@@ -56,6 +56,7 @@ export const useAppStore = create<AppState>()((...a) => ({
   alumnosPerfilListadoCargado: false,
 
   fetchCarreras: async () => {
+    if (a[1]().currentUser?.rol === 'STAFF COMUNICACION') return;
     const res = await academicosService.getCarreras();
     if (res.success) {
       a[0]({ carreras: res.data });
@@ -68,7 +69,20 @@ export const useAppStore = create<AppState>()((...a) => ({
     const set = a[0];
     const get = a[1];
     set({ loading: true });
-    
+
+    // STAFF COMUNICACION está aislado por RLS de todas las tablas operativas ajenas.
+    if (get().currentUser?.rol === 'STAFF COMUNICACION') {
+      try {
+        const configRes = await configService.getAppConfig();
+        if (configRes.success) set({ appConfig: configRes.data });
+      } catch (err) {
+        console.log('Error al cargar configuración base:', err);
+      } finally {
+        set({ loading: false, authChecked: true });
+      }
+      return;
+    }
+
     try {
       const [
         planesRes,

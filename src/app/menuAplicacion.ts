@@ -1,11 +1,18 @@
-import { puedeAccederRuta, ROL_COORDINACION_ACADEMICA } from './capacidades';
+import { puedeAccederRuta, ROL_COORDINACION_ACADEMICA, ROL_STAFF_COMUNICACION } from './capacidades';
 
-export type IconoNavegacion = 'inicio' | 'escolar' | 'financiero' | 'academico' | 'rh' | 'configuracion' | 'alumnos' | 'calendario' | 'horarios' | 'documento' | 'docentes' | 'inscripciones';
+export type IconoNavegacion = 'inicio' | 'escolar' | 'financiero' | 'academico' | 'rh' | 'comunidad' | 'configuracion' | 'alumnos' | 'calendario' | 'horarios' | 'documento' | 'docentes' | 'inscripciones';
 export interface ElementoMenu { name: string; shortName?: string; path: string; icon: IconoNavegacion; children?: ElementoMenu[]; incluirInicioMovil?: boolean }
 
 /** Un único catálogo alimenta la barra lateral y la navegación móvil, sin ampliar permisos. */
 export function menuAplicacion(rol: string): ElementoMenu[] {
   if (rol === 'DOCENTE') return [{name:'Calificaciones',shortName:'Calificaciones',path:'/calificaciones',icon:'academico'}];
+  if (rol === ROL_STAFF_COMUNICACION) return [{
+    name:'Comunidad Universitaria',
+    shortName:'Comunidad',
+    path:'/comunidad',
+    icon:'comunidad',
+    children:[{name:'Cumpleaños y felicitaciones',path:'/cumpleanios',icon:'comunidad'}],
+  }];
   const funcionesAcademicas: ElementoMenu[] = [
     {name:'Docentes',path:'/docentes',icon:'docentes'},
     {name:'Horarios',path:'/horarios',icon:'horarios'},
@@ -46,12 +53,15 @@ export function menuAplicacion(rol: string): ElementoMenu[] {
       {name:'Planes de acción NOM-035',path:'/rh/planes',icon:'documento'},
       {name:'Portal de evaluación NOM-035',path:'/rh/evaluacion',icon:'documento'},
     ]},
+    {name:'Comunidad Universitaria',shortName:'Comunidad',path:'/comunidad',icon:'comunidad',incluirInicioMovil:false,children:[
+      {name:'Cumpleaños y felicitaciones',path:'/cumpleanios',icon:'comunidad'},
+    ]},
   ];
   const porRol: Record<string,string[]> = {
     'COORDINADOR FINANCIERO':['Control Financiero'], CAJERO:['Control Financiero'],
-    'COORDINADOR CONTROL ESCOLAR':['Inicio','Control Escolar'],
-    'COORDINADOR RECURSOS HUMANOS':['Inicio','Recursos Humanos'],
-    [ROL_COORDINACION_ACADEMICA]:['Inicio','Control Escolar'],
+    'COORDINADOR CONTROL ESCOLAR':['Inicio','Control Escolar','Comunidad Universitaria'],
+    'COORDINADOR RECURSOS HUMANOS':['Inicio','Recursos Humanos','Comunidad Universitaria'],
+    [ROL_COORDINACION_ACADEMICA]:['Inicio','Control Escolar','Comunidad Universitaria'],
   };
   if (porRol[rol]) items=items.filter(i=>porRol[rol].includes(i.name));
   if (rol === 'ADMINISTRADOR') items.push({name:'Configuración',path:'#',icon:'configuracion',children:[
