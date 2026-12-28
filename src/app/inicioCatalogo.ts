@@ -6,9 +6,10 @@ export const AREAS_INICIO = [
  {id:'academico',titulo:'Control Académico',descripcion:'Docentes, asignaturas y horarios.'},
  {id:'finanzas',titulo:'Control Financiero',descripcion:'Planes de pago, recibos y consultas.'},
  {id:'rh',titulo:'Recursos Humanos',descripcion:'Personal, expedientes y NOM-035.'},
+ {id:'comunidad',titulo:'Comunidad Universitaria',descripcion:'Cumpleaños, felicitaciones y diseños anuales.'},
  {id:'configuracion',titulo:'Configuración',descripcion:'Catálogos, plantillas, ciclos y cuentas.'},
 ] as const;
-export function areaPreferidaInicio(rol?:string):TareaArea['area']{return rol==='DOCENTE'?'academico':rol==='COORDINADOR RECURSOS HUMANOS'?'rh':rol==='CAJERO'||rol==='COORDINADOR FINANCIERO'?'finanzas':'escolar';}
+export function areaPreferidaInicio(rol?:string):TareaArea['area']{return rol==='DOCENTE'?'academico':rol==='STAFF COMUNICACION'?'comunidad':rol==='COORDINADOR RECURSOS HUMANOS'?'rh':rol==='CAJERO'||rol==='COORDINADOR FINANCIERO'?'finanzas':'escolar';}
 const prioridadAcademica = new Map(['/alumnos','/horarios','/calendarios','/planes-estudio'].map((ruta, indice) => [ruta, indice]));
 const accesosCompartidosAdmin: Partial<Record<TareaArea['area'], readonly string[]>> = {
   escolar: ['/calificaciones', '/reportes-academicos', '/pagos-adeudos-alumnos'],

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { puedeAccederRuta, puedeCobrar, ROLES_REPORTES_ACADEMICOS } from '../src/app/capacidades';
+import { puedeAccederRuta, puedeCobrar, ROLES_CUMPLEANIOS, ROLES_REPORTES_ACADEMICOS } from '../src/app/capacidades';
 import { menuActivo, menuAplicacion } from '../src/app/menuAplicacion';
 import { tareasInicio } from '../src/app/inicioCatalogo';
 import { tituloRuta } from '../src/app/titulosRutas';
@@ -65,7 +65,7 @@ test('Reportes Académicos conserva acceso y aparece en el área correspondiente
 test('Coordinación Académica reúne el padrón y sus funciones previas en Control Escolar, sin Estadística 911', () => {
   const rol = 'COORDINADOR ACADEMICO';
   const menu = menuAplicacion(rol);
-  assert.deepEqual(menu.map(item => item.path), ['/dashboard', '/control-escolar']);
+  assert.deepEqual(menu.map(item => item.path), ['/dashboard', '/control-escolar', '/comunidad']);
   const tareas = tareasInicio(rol, 'escolar').map(tarea => tarea.ruta);
   assert.deepEqual(tareas.slice(0, 4), ['/alumnos', '/horarios', '/calendarios', '/planes-estudio']);
   assert.deepEqual(new Set(tareas), new Set(['/alumnos', '/horarios', '/calendarios', '/planes-estudio', '/grupos', '/calificaciones', '/docentes', '/reportes-academicos']));
@@ -93,4 +93,27 @@ test('Estadística 911 se limita a Administración y Coordinación de Control Es
     const menu = menuAplicacion(otroRol).flatMap(item => [item, ...(item.children || [])]);
     assert.ok(menu.every(item => item.path !== '/estadistica-911'));
   }
+});
+
+test('Comunidad Universitaria y Cumpleaños respetan exactamente los 5 roles y aíslan STAFF COMUNICACION', () => {
+  assert.deepEqual([...ROLES_CUMPLEANIOS], [
+    'ADMINISTRADOR',
+    'COORDINADOR RECURSOS HUMANOS',
+    'COORDINADOR CONTROL ESCOLAR',
+    'COORDINADOR ACADEMICO',
+    'STAFF COMUNICACION',
+  ]);
+  for (const rol of ROLES_CUMPLEANIOS) {
+    assert.equal(puedeAccederRuta(rol, '/cumpleanios'), true, rol);
+    assert.equal(puedeAccederRuta(rol, '/comunidad'), true, rol);
+  }
+  for (const rolDenegado of ['CAJERO', 'DOCENTE', 'COORDINADOR FINANCIERO']) {
+    assert.equal(puedeAccederRuta(rolDenegado, '/cumpleanios'), false, rolDenegado);
+    assert.equal(puedeAccederRuta(rolDenegado, '/comunidad'), false, rolDenegado);
+  }
+  for (const rutaBloqueada of ['/', '/dashboard', '/alumnos', '/docentes', '/rh', '/usuarios', '/plan-pagos', '/control-ingresos']) {
+    assert.equal(puedeAccederRuta('STAFF COMUNICACION', rutaBloqueada), false, rutaBloqueada);
+  }
+  assert.equal(tituloRuta('/cumpleanios'), 'Cumpleaños y felicitaciones');
+  assert.equal(tituloRuta('/comunidad'), 'Comunidad Universitaria');
 });

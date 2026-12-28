@@ -1,7 +1,7 @@
-import { ROLES_ACADEMICOS, ROLES_CONSULTA_ESCOLAR, ROLES_ESCOLARES, ROLES_REPORTE_PAGOS, ROLES_REPORTES_ACADEMICOS } from './capacidades';
+import { ROLES_ACADEMICOS, ROLES_CONSULTA_ESCOLAR, ROLES_CUMPLEANIOS, ROLES_ESCOLARES, ROLES_REPORTE_PAGOS, ROLES_REPORTES_ACADEMICOS } from './capacidades';
 import { ROLES911 } from '../estadistica911/types';
 
-export interface TareaArea { titulo: string; descripcion: string; ruta: string; roles: readonly string[]; area: 'escolar' | 'academico' | 'finanzas' | 'rh' | 'configuracion' }
+export interface TareaArea { titulo: string; descripcion: string; ruta: string; roles: readonly string[]; area: 'escolar' | 'academico' | 'finanzas' | 'rh' | 'comunidad' | 'configuracion' }
 const administracion = ['ADMINISTRADOR'];
 const escolar = ROLES_ESCOLARES;
 const academico = ROLES_ACADEMICOS;
@@ -31,6 +31,7 @@ export const tareasAreas: readonly TareaArea[] = [
   { titulo: 'Evaluaciones y resultados NOM-035', descripcion: 'Revisar los resultados de evaluación del personal.', ruta: '/rh/resultados', area: 'rh', roles: ['ADMINISTRADOR','COORDINADOR RECURSOS HUMANOS'] },
   { titulo: 'Planes de acción NOM-035', descripcion: 'Consultar y dar seguimiento a las acciones registradas.', ruta: '/rh/planes', area: 'rh', roles: ['ADMINISTRADOR','COORDINADOR RECURSOS HUMANOS'] },
   { titulo: 'Portal de evaluación NOM-035', descripcion: 'Acceder a los cuestionarios de evaluación del personal.', ruta: '/rh/evaluacion', area: 'rh', roles: ['ADMINISTRADOR','COORDINADOR RECURSOS HUMANOS'] },
+  { titulo: 'Cumpleaños y felicitaciones', descripcion: 'Consultar próximos cumpleaños, diseños en Drive, envíos por WhatsApp y alertas de Telegram.', ruta: '/cumpleanios', area: 'comunidad', roles: ROLES_CUMPLEANIOS },
   { titulo: 'Aprobación de prospectos', descripcion: 'Revisar solicitudes de ingreso y su aprobación.', ruta: '/aprobacion-prospectos', area: 'escolar', roles: escolar },
   { titulo: 'Listado general de alumnos', descripcion: 'Elegir columnas, filtrar alumnos y exportar el listado.', ruta: '/reportes-escolares?vista=general', area: 'escolar', roles: escolar },
   { titulo: 'Reporte de egresados', descripcion: 'Consultar egreso, titulación y seguimiento de certificados.', ruta: '/reportes-escolares?vista=egresados', area: 'escolar', roles: escolar },

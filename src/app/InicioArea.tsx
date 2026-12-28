@@ -1,14 +1,15 @@
 import { useId, useRef, useState } from 'react';
-import { ChevronRight, Search, X, GraduationCap, BookOpen, Wallet, Briefcase, Settings } from 'lucide-react';
+import { ChevronRight, Search, X, GraduationCap, BookOpen, Wallet, Briefcase, Settings, Cake } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import type { TareaArea } from './navegacion';
 import { AREAS_INICIO, tareasInicio, areaPreferidaInicio } from './inicioCatalogo';
 import { ROL_COORDINACION_ACADEMICA } from './capacidades';
 import { NOMBRE_APLICACION } from './identidad';
 import PanelFuncionesInicio from './PanelFuncionesInicio';
+import WidgetCumpleaniosInicio from '../components/cumpleanios/WidgetCumpleaniosInicio';
 import './inicioArea.css';
 
-const iconos = { escolar: GraduationCap, academico: BookOpen, finanzas: Wallet, rh: Briefcase, configuracion: Settings };
+const iconos = { escolar: GraduationCap, academico: BookOpen, finanzas: Wallet, rh: Briefcase, comunidad: Cake, configuracion: Settings };
 
 export default function InicioArea({ area }: { area?: TareaArea['area'] }) {
   const rol = useAppStore(s => s.currentUser?.rol);
@@ -112,6 +113,8 @@ export default function InicioArea({ area }: { area?: TareaArea['area'] }) {
           </div>
         )}
       </div>
+
+      {!buscando && <WidgetCumpleaniosInicio rol={rol} />}
     </section>
   );
 }

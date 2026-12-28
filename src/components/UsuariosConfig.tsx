@@ -39,11 +39,16 @@ export default function UsuariosConfig({ onBack }: UsuariosConfigProps) {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   // ── Formulario ────────────────────────────────────────────────────────────
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<{
+    username: string;
+    email: string;
+    password: string;
+    rol: Usuario['rol'];
+  }>({
     username: '',
     email: '',
     password: '',
-    rol: 'CAJERO' as 'ADMINISTRADOR' | 'COORDINADOR' | 'CAJERO',
+    rol: 'CAJERO',
   });
 
   useEffect(() => { fetchUsuarios(); }, []);
@@ -504,6 +509,7 @@ export default function UsuariosConfig({ onBack }: UsuariosConfigProps) {
                     <option value="COORDINADOR FINANCIERO">Coordinador — Financiero (Recibos y Planes de Pago)</option>
                     <option value="COORDINADOR RECURSOS HUMANOS">Coordinador — Recursos Humanos (Docentes)</option>
                     <option value="COORDINADOR ACADEMICO">Coordinador — Académico (Planes, Materias)</option>
+                    <option value="STAFF COMUNICACION">Staff Comunicación — Diseños de cumpleaños</option>
                     <option value="DOCENTE">Docente — Acceso solo a Calificaciones</option>
                     <option value="ADMINISTRADOR">Administrador — Acceso Total</option>
                   </select>

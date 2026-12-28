@@ -1,0 +1,318 @@
+import React, { useEffect, useState } from 'react';
+import toast from 'react-hot-toast';
+import { CheckCircle2, ExternalLink, Link2, Link2Off, Loader2, Upload, X } from 'lucide-react';
+import DrivePicker from '../DrivePicker';
+import { CampoConAyuda } from '../ui/AyudaContextual';
+import { useProteccionCaptura } from '../../app/ProteccionCaptura';
+import { cumpleaniosService } from '../../services/cumpleaniosService';
+import { tieneVistaPreviaDiseno } from '../../cumpleanios/telegram';
+import type { RegistroCumpleanios } from '../../cumpleanios/types';
+
+interface Props {
+  registro: RegistroCumpleanios;
+  puedeEditar: boolean;
+  onCerrar: () => void;
+  onActualizado: () => void;
+}
+
+function leerComoBase64(archivo: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const lector = new FileReader();
+    lector.onload = () => resolve(String(lector.result || ''));
+    lector.onerror = () => reject(new Error('No se pudo leer el archivo seleccionado.'));
+    lector.readAsDataURL(archivo);
+  });
+}
+
+export default function ModalDisenoCumpleanios({ registro, puedeEditar, onCerrar, onActualizado }: Props) {
+  const [urlPreview, setUrlPreview] = useState<string | null>(null);
+  const [cargandoPreview, setCargandoPreview] = useState(false);
+  const [procesando, setProcesando] = useState(false);
+  const [error, setError] = useState('');
+  const [entregado, setEntregado] = useState(Boolean(registro.entregado_anual));
+  const [notas, setNotas] = useState(registro.diseno?.notas || '');
+  const [urlDriveManual, setUrlDriveManual] = useState(registro.diseno?.drive_url_archivo || '');
+
+  const sucio = entregado !== Boolean(registro.entregado_anual)
+    || notas !== (registro.diseno?.notas || '');
+  const solicitarSalida = useProteccionCaptura(sucio, procesando);
+
+  useEffect(() => {
+    if (!tieneVistaPreviaDiseno(registro.diseno)) return;
+    let vigente = true;
+    setCargandoPreview(true);
+    void cumpleaniosService.invocarDrive<{ url: string }>({
+      action: 'obtener_imagen_firmada',
+      persona_origen: registro.persona_origen,
+      persona_id: registro.persona_id,
+      anio: registro.anio,
+    }).then(res => {
+      if (!vigente) return;
+      if (res.data?.url) setUrlPreview(res.data.url);
+    }).finally(() => {
+      if (vigente) setCargandoPreview(false);
+    });
+    return () => { vigente = false; };
+  }, [registro]);
+
+  const alSubirArchivo = async (evento: React.ChangeEvent<HTMLInputElement>) => {
+    const archivo = evento.target.files?.[0];
+    evento.target.value = '';
+    if (!archivo) return;
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(archivo.type)) {
+      setError('Selecciona una imagen PNG, JPEG o WebP.');
+      return;
+    }
+    if (archivo.size > 6 * 1024 * 1024) {
+      setError('La imagen debe pesar máximo 6 MB.');
+      return;
+    }
+    setProcesando(true);
+    setError('');
+    try {
+      const base64 = await leerComoBase64(archivo);
+      const res = await cumpleaniosService.invocarDrive({
+        action: 'subir_diseno',
+        persona_origen: registro.persona_origen,
+        persona_id: registro.persona_id,
+        anio: registro.anio,
+        mes: registro.mes_celebracion || new Date().getMonth() + 1,
+        nombre_archivo: archivo.name,
+        archivo_base64: base64,
+        entregado_anual: true,
+        notas,
+      });
+      if (res.error) throw new Error(res.error);
+      toast.success('Diseño guardado correctamente.');
+      onActualizado();
+      onCerrar();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo subir el diseño.');
+    } finally {
+      setProcesando(false);
+    }
+  };
+
+  const vincularDesdeDrive = async (url: string) => {
+    setProcesando(true);
+    setError('');
+    const res = await cumpleaniosService.invocarDrive({
+      action: 'vincular_drive',
+      persona_origen: registro.persona_origen,
+      persona_id: registro.persona_id,
+      anio: registro.anio,
+      drive_url: url,
+      entregado_anual: true,
+      notas,
+    });
+    setProcesando(false);
+    if (res.error) {
+      setError(res.error);
+      return;
+    }
+    toast.success('Imagen de Drive vinculada.');
+    onActualizado();
+    onCerrar();
+  };
+
+  const alternarEnlacePublico = async () => {
+    const accion = registro.diseno?.enlace_publico_activo ? 'revocar_enlace' : 'habilitar_enlace';
+    setProcesando(true);
+    setError('');
+    const res = await cumpleaniosService.invocarDrive({
+      action: accion,
+      persona_origen: registro.persona_origen,
+      persona_id: registro.persona_id,
+      anio: registro.anio,
+    });
+    setProcesando(false);
+    if (res.error) {
+      setError(res.error);
+      return;
+    }
+    toast.success(accion === 'habilitar_enlace' ? 'Enlace público habilitado.' : 'Enlace público revocado.');
+    onActualizado();
+  };
+
+  const guardarCheck = async () => {
+    setProcesando(true);
+    setError('');
+    const res = await cumpleaniosService.invocarDrive({
+      action: 'marcar_check_entregado',
+      persona_origen: registro.persona_origen,
+      persona_id: registro.persona_id,
+      anio: registro.anio,
+      entregado_anual: entregado,
+      notas,
+    });
+    setProcesando(false);
+    if (res.error) {
+      setError(res.error);
+      return;
+    }
+    toast.success('Estado anual del diseño actualizado.');
+    onActualizado();
+    onCerrar();
+  };
+
+  return (
+    <div className="cumple-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-diseno">
+      <div className="cumple-modal">
+        <div className="cumple-modal-head">
+          <div>
+            <h2 id="titulo-modal-diseno" className="text-lg font-bold text-[var(--ui-texto)]">
+              Diseño anual {registro.anio}
+            </h2>
+            <p className="text-sm text-[var(--ui-texto-secundario)]">
+              {registro.nombre_completo} · {registro.subtitulo}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => solicitarSalida(onCerrar)}
+            aria-label="Cerrar"
+            className="ui-boton ui-boton-discreto !p-2"
+          >
+            <X size={18} aria-hidden="true" />
+          </button>
+        </div>
+
+        <div className="cumple-modal-body">
+          {error && (
+            <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
+              {error}
+            </div>
+          )}
+
+          {/* Vista previa */}
+          <div className="rounded-2xl border border-[var(--ui-borde)] bg-slate-50/70 dark:bg-slate-900/40 p-4 flex flex-col items-center justify-center min-h-[180px]">
+            {cargandoPreview ? (
+              <Loader2 size={24} className="animate-spin text-[var(--ui-texto-secundario)]" aria-hidden="true" />
+            ) : urlPreview ? (
+              <img
+                src={urlPreview}
+                alt={`Diseño de cumpleaños de ${registro.nombre_completo}`}
+                className="max-h-72 rounded-xl object-contain"
+              />
+            ) : (
+              <p className="text-sm text-[var(--ui-texto-secundario)]">
+                Aún no hay vista previa almacenada para {registro.anio}.
+              </p>
+            )}
+          </div>
+
+          {registro.diseno?.drive_url_archivo && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--ui-borde)] p-3 text-sm">
+              <div className="min-w-0">
+                <p className="font-semibold text-[var(--ui-texto)]">Archivo en Google Drive</p>
+                <p className="truncate text-xs text-[var(--ui-texto-secundario)]">
+                  {registro.diseno.nombre_archivo || registro.diseno.drive_url_archivo}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <a
+                  href={registro.diseno.drive_url_archivo}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="ui-boton ui-boton-secundario !min-h-[36px] !text-xs"
+                >
+                  <ExternalLink size={14} aria-hidden="true" /> Abrir
+                </a>
+                {puedeEditar && registro.diseno.drive_file_id && (
+                  <button
+                    type="button"
+                    disabled={procesando}
+                    onClick={alternarEnlacePublico}
+                    className="ui-boton ui-boton-secundario !min-h-[36px] !text-xs"
+                  >
+                    {registro.diseno.enlace_publico_activo
+                      ? <><Link2Off size={14} aria-hidden="true" /> Revocar enlace</>
+                      : <><Link2 size={14} aria-hidden="true" /> Habilitar enlace público</>}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {puedeEditar && (
+            <>
+              <div className="flex flex-col gap-2">
+                <label className="ui-boton ui-boton-primario cursor-pointer justify-center">
+                  {procesando ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Upload size={16} aria-hidden="true" />}
+                  Subir imagen (PNG, JPEG o WebP · máx. 6 MB)
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    disabled={procesando}
+                    onChange={alSubirArchivo}
+                    className="sr-only"
+                  />
+                </label>
+                <p className="text-xs text-[var(--ui-texto-secundario)]">
+                  Se guarda únicamente en Google Drive (Comunidad Universitaria - Cumpleaños / {registro.anio}) sin ocupar Supabase Storage.
+                </p>
+              </div>
+
+              <DrivePicker
+                label="O elegir imagen existente en Google Drive"
+                value={urlDriveManual || null}
+                onSelect={url => {
+                  setUrlDriveManual(url);
+                  void vincularDesdeDrive(url);
+                }}
+                disabled={procesando}
+                isEditing={puedeEditar}
+                modo="imagen"
+              />
+
+              <label className="cumple-check-label pt-1">
+                <input
+                  type="checkbox"
+                  checked={entregado}
+                  onChange={e => setEntregado(e.target.checked)}
+                />
+                <CheckCircle2 size={16} aria-hidden="true" />
+                <span>Diseño anual entregado ({registro.anio})</span>
+              </label>
+
+              <CampoConAyuda
+                etiqueta="Notas del diseño (opcional)"
+                ayuda="Anota observaciones internas de diseño o versión. No se envía al cumpleañero."
+              >
+                <textarea
+                  rows={2}
+                  value={notas}
+                  onChange={e => setNotas(e.target.value)}
+                  placeholder="Ej. Versión corregida con nombre completo."
+                  className="cumple-control !h-auto py-2"
+                />
+              </CampoConAyuda>
+            </>
+          )}
+        </div>
+
+        <div className="cumple-modal-foot">
+          <button
+            type="button"
+            onClick={() => solicitarSalida(onCerrar)}
+            disabled={procesando}
+            className="ui-boton ui-boton-secundario"
+          >
+            Cerrar
+          </button>
+          {puedeEditar && (
+            <button
+              type="button"
+              onClick={guardarCheck}
+              disabled={procesando}
+              className="ui-boton ui-boton-primario"
+            >
+              {procesando && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
+              Guardar estado
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -2,7 +2,7 @@
 // Copiar TODO este archivo en index.ts del editor de la Edge Function manage-users.
 // Incluye los módulos locales; conserva la importación HTTPS original de Supabase.
 // No editar aquí: modificar supabase/functions/manage-users y volver a generar.
-// SHA-256 de fuentes: 013848c50e9c2497dfd96ddd6e7cdade3c46bc7516c76142094a5bbd4024e70b
+// SHA-256 de fuentes: eb7d0fbe30059081cb630de2cc59209c5fbf6e00c0bcd2dfb798bdf00aed7df7
 
 // supabase/functions/manage-users/index.ts
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
@@ -14,6 +14,7 @@ var ROLES_CUENTA_ADMINISTRATIVA = [
   "COORDINADOR CONTROL ESCOLAR",
   "COORDINADOR FINANCIERO",
   "COORDINADOR RECURSOS HUMANOS",
+  "STAFF COMUNICACION",
   "ADMINISTRADOR"
 ];
 function validarCuentaAdministrativa(datos) {

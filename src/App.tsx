@@ -37,6 +37,7 @@ const GruposConfig = lazy(() => import('./components/GruposConfig'));
 const DocentesConfig = lazy(() => import('./components/DocentesConfig'));
 const HorariosAcademicos = lazy(() => import('./components/horarios/HorariosAcademicos'));
 const ReportesAcademicosModule = lazy(() => import('./components/reportesAcademicos/ReportesAcademicosModule'));
+const CumpleaniosModule = lazy(() => import('./components/cumpleanios/CumpleaniosModule'));
 const CalendarioAcademico = lazy(() => import('./components/calendario/CalendarioAcademico'));
 const ComunicadosEscolares = lazy(() => import('./components/comunicados/ComunicadosEscolares'));
 const Estadistica911 = lazy(() => import('./components/estadistica911/Estadistica911'));
@@ -179,7 +180,7 @@ export default function App() {
           }
           // Cargar datos del sistema
           await fetchAllData();
-          await fetchCarreras(); // Inicialización forzada de carreras
+          if (u.rol !== 'STAFF COMUNICACION') await fetchCarreras(); // Inicialización forzada de carreras
           return;
         } else {
           // Sesión Auth válida pero sin perfil en la BD — cerrar sesión
@@ -247,6 +248,12 @@ export default function App() {
     if (currentUser?.rol === 'DOCENTE' && normalizarRuta(location.pathname) !== '/calificaciones') {
       navigate('/calificaciones', { replace: true });
     }
+    if (currentUser?.rol === 'STAFF COMUNICACION') {
+      const rutaActual = normalizarRuta(location.pathname);
+      if (rutaActual !== '/cumpleanios' && rutaActual !== '/comunidad') {
+        navigate('/cumpleanios', { replace: true });
+      }
+    }
   }, [currentUser, location.pathname, navigate]);
 
   // Mostrar skeleton mientras se verifica la sesión o se cargan datos
@@ -277,7 +284,7 @@ export default function App() {
       // pantalla en blanco (race condition en móvil/conexiones lentas)
       setLoading(true);
       fetchAllData();
-      fetchCarreras();
+      if (u.rol !== 'STAFF COMUNICACION') fetchCarreras();
     }} />;
   }
 
@@ -423,6 +430,8 @@ export default function App() {
               : <Navigate to={rutaInicialUsuario(currentUser.rol)} replace />
           } />
           <Route path="/reportes-academicos" element={<PageWrapper keyStr="reportes-academicos"><ReportesAcademicosModule /></PageWrapper>} />
+          <Route path="/comunidad" element={<Navigate to="/cumpleanios" replace />} />
+          <Route path="/cumpleanios" element={<PageWrapper keyStr="cumpleanios"><CumpleaniosModule /></PageWrapper>} />
           <Route path="/rh" element={<InicioArea area="rh" />} />
           <Route path="/rh/personal" element={<PageWrapper keyStr="rh"><RecursosHumanosRuta seccion="directorio" /></PageWrapper>} />
           <Route path="/rh/resultados" element={<PageWrapper keyStr="rh"><RecursosHumanosRuta seccion="resultados" /></PageWrapper>} />
