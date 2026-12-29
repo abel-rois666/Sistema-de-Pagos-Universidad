@@ -1,10 +1,25 @@
-import { CalendarX, CheckCircle2, ImagePlus, Link2, MessageCircle, Sparkles } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  CalendarX,
+  CheckCircle2,
+  ImagePlus,
+  Link2,
+  MessageCircle,
+  Sparkles,
+} from 'lucide-react';
 import {
   formatearEtiquetaDiasCumpleanios,
   formatearFechaCumpleaniosTabla,
   obtenerFechaHoyCdmx,
+  ordenarRegistrosCumpleanios,
+  type OrdenCumpleanios,
 } from '../../cumpleanios/fechas';
 import type { OrigenPersonaCumple, RegistroCumpleanios } from '../../cumpleanios/types';
+
+const TAMANO_PAGINA = 20;
 
 interface Props {
   registros: RegistroCumpleanios[];
@@ -71,6 +86,60 @@ export default function TablaTarjetasCumpleanios({
   onAbrirDiseno,
   onAbrirEnvio,
 }: Props) {
+  const [orden, setOrden] = useState<OrdenCumpleanios>('inteligente');
+  const [pagina, setPagina] = useState(0);
+
+  useEffect(() => {
+    setPagina(0);
+    setOrden('inteligente');
+  }, [registros]);
+
+  const todosPasados = useMemo(
+    () => registros.some(r => r.dias_restantes !== null)
+      && !registros.some(r => r.dias_restantes !== null && r.dias_restantes >= 0),
+    [registros],
+  );
+
+  const registrosOrdenados = useMemo(
+    () => ordenarRegistrosCumpleanios(registros, orden),
+    [registros, orden],
+  );
+
+  const totalPaginas = Math.max(1, Math.ceil(registrosOrdenados.length / TAMANO_PAGINA));
+  const paginaActual = Math.min(pagina, totalPaginas - 1);
+  const registrosPaginados = useMemo(
+    () => registrosOrdenados.slice(paginaActual * TAMANO_PAGINA, (paginaActual + 1) * TAMANO_PAGINA),
+    [registrosOrdenados, paginaActual],
+  );
+
+  const alternarOrdenCumpleanios = () => {
+    setOrden(prev => {
+      if (prev === 'inteligente') return todosPasados ? 'fecha_desc' : 'fecha_asc';
+      return prev === 'fecha_asc' ? 'fecha_desc' : 'fecha_asc';
+    });
+    setPagina(0);
+  };
+
+  const ordenVisual: 'asc' | 'desc' | 'auto' = orden === 'fecha_asc'
+    ? 'asc'
+    : orden === 'fecha_desc'
+      ? 'desc'
+      : todosPasados
+        ? 'asc'
+        : 'auto';
+
+  const ariaSortCumpleanios: 'ascending' | 'descending' | 'none' = orden === 'fecha_asc'
+    ? 'ascending'
+    : orden === 'fecha_desc'
+      ? 'descending'
+      : 'none';
+
+  const textoOrdenMovil = ordenVisual === 'asc'
+    ? 'Cumpleaños: más antiguo primero'
+    : ordenVisual === 'desc'
+      ? 'Cumpleaños: más reciente primero'
+      : 'Cumpleaños: próximos primero';
+
   if (!registros.length) {
     return (
       <div className="cumple-panel text-center py-12">
@@ -82,6 +151,9 @@ export default function TablaTarjetasCumpleanios({
     );
   }
 
+  const inicio = paginaActual * TAMANO_PAGINA + 1;
+  const fin = Math.min((paginaActual + 1) * TAMANO_PAGINA, registrosOrdenados.length);
+
   return (
     <>
       {/* Vista escritorio */}
@@ -91,14 +163,30 @@ export default function TablaTarjetasCumpleanios({
             <tr>
               <th>Persona</th>
               <th>Perfil</th>
-              <th>Cumpleaños</th>
+              <th aria-sort={ariaSortCumpleanios}>
+                <button
+                  type="button"
+                  onClick={alternarOrdenCumpleanios}
+                  className="cumple-th-orden"
+                  title="Ordenar por fecha de cumpleaños"
+                >
+                  <span>Cumpleaños</span>
+                  {ordenVisual === 'asc' ? (
+                    <ArrowUp size={13} aria-hidden="true" />
+                  ) : ordenVisual === 'desc' ? (
+                    <ArrowDown size={13} aria-hidden="true" />
+                  ) : (
+                    <ArrowUpDown size={13} aria-hidden="true" />
+                  )}
+                </button>
+              </th>
               <th>Diseño anual</th>
               {!esComunicacion && <th>Envío</th>}
               <th className="text-right">Acciones</th>
             </tr>
           </thead>
           <tbody>
-            {registros.map(r => (
+            {registrosPaginados.map(r => (
               <tr key={`${r.persona_origen}-${r.persona_id}`}>
                 <td>
                   <div className="font-semibold text-[var(--ui-texto)]">{r.nombre_completo}</div>
@@ -188,8 +276,25 @@ export default function TablaTarjetasCumpleanios({
       </div>
 
       {/* Vista móvil / tableta (<900 px) */}
+      <div className="cumple-orden-movil">
+        <button
+          type="button"
+          onClick={alternarOrdenCumpleanios}
+          className="ui-boton ui-boton-secundario !min-h-[38px] !px-3 !text-xs"
+        >
+          {ordenVisual === 'asc' ? (
+            <ArrowUp size={14} aria-hidden="true" />
+          ) : ordenVisual === 'desc' ? (
+            <ArrowDown size={14} aria-hidden="true" />
+          ) : (
+            <ArrowUpDown size={14} aria-hidden="true" />
+          )}
+          <span>{textoOrdenMovil}</span>
+        </button>
+      </div>
+
       <div className="cumple-tarjetas">
-        {registros.map(r => (
+        {registrosPaginados.map(r => (
           <article key={`${r.persona_origen}-${r.persona_id}-mov`} className="cumple-tarjeta">
             <div className="flex items-start justify-between gap-2">
               <div>
@@ -254,6 +359,35 @@ export default function TablaTarjetasCumpleanios({
             </div>
           </article>
         ))}
+      </div>
+
+      {/* Paginación */}
+      <div className="cumple-paginacion" aria-label="Paginación de cumpleaños">
+        <span className="text-xs font-medium text-[var(--ui-texto-secundario)]">
+          Mostrando {inicio}–{fin} de {registrosOrdenados.length}{' '}
+          {registrosOrdenados.length === 1 ? 'persona' : 'personas'}
+        </span>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            className="ui-boton ui-boton-secundario !min-h-[36px] !px-3 !text-xs"
+            disabled={paginaActual === 0}
+            onClick={() => setPagina(p => Math.max(0, p - 1))}
+          >
+            Anterior
+          </button>
+          <span className="text-xs font-semibold text-[var(--ui-texto)]">
+            Página {paginaActual + 1} de {totalPaginas}
+          </span>
+          <button
+            type="button"
+            className="ui-boton ui-boton-secundario !min-h-[36px] !px-3 !text-xs"
+            disabled={paginaActual >= totalPaginas - 1}
+            onClick={() => setPagina(p => Math.min(totalPaginas - 1, p + 1))}
+          >
+            Siguiente
+          </button>
+        </div>
       </div>
     </>
   );
