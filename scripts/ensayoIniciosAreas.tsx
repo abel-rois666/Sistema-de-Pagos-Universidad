@@ -1,8 +1,9 @@
 // Solo respuestas ficticias. No inicia sesiones ni escribe en Supabase.
 import React from 'react';
 import {createRoot} from 'react-dom/client';
-import {MemoryRouter,Routes,Route,useNavigate,useLocation} from 'react-router-dom';
+import {MemoryRouter,Navigate,Routes,Route,useNavigate,useLocation} from 'react-router-dom';
 import '../src/index.css';
+import {ROL_COORDINACION_ACADEMICA} from '../src/app/capacidades';
 import {rutaInicialUsuario,usaInicioFinanciero} from '../src/app/inicioUsuario';
 import escudo from '../src/titulacion/documentos/assets/escudo-cuom.jpg';
 const qs=new URLSearchParams(location.search),rol=qs.get('rol')||'COORDINADOR RECURSOS HUMANOS';document.documentElement.classList.toggle('dark',qs.has('oscuro'));
@@ -33,7 +34,7 @@ function App(){
   <Route path="/" element={rol==='ADMINISTRADOR'||usaInicioFinanciero(rol)?<Dashboard/>:<InicioArea/>}/>
   <Route path="/dashboard" element={<InicioArea/>}/>
   <Route path="/rh" element={<InicioArea area="rh"/>}/>
-  <Route path="/control-escolar" element={<InicioArea area="escolar"/>}/>
+  <Route path="/control-escolar" element={rol===ROL_COORDINACION_ACADEMICA?<Navigate to={rutaInicialUsuario(rol)} replace/>:<InicioArea area="escolar"/>}/>
   <Route path="/control-academico" element={<InicioArea area="academico"/>}/>
   <Route path="/alumnos" element={<AlumnosConfig onBack={()=>nav('/dashboard')} onViewFicha={alumnoId=>nav('/ficha-alumno',{state:{alumnoId}})}/>}/>
   <Route path="/calendarios" element={<CalendarioAcademico/>}/>

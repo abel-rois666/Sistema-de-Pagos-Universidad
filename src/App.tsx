@@ -361,10 +361,10 @@ export default function App() {
             ? <PageWrapper keyStr="inscripciones"><InscripcionesCiclo /></PageWrapper>
             : <Navigate to={rutaInicialUsuario(currentUser.rol)} replace />} />
           <Route path="/herramientas-escolares/*" element={<HerramientasEscolares />} />
-          <Route path="/control-escolar" element={<InicioArea area="escolar" />} />
+          <Route path="/control-escolar" element={currentUser.rol === ROL_COORDINACION_ACADEMICA
+            ? <Navigate to={rutaInicialUsuario(currentUser.rol)} replace /> : <InicioArea area="escolar" />} />
 
-          <Route path="/control-academico" element={currentUser.rol === ROL_COORDINACION_ACADEMICA
-            ? <Navigate to="/control-escolar" replace /> : <InicioArea area="academico" />} />
+          <Route path="/control-academico" element={<InicioArea area="academico" />} />
 
           <Route path="/certificacion" element={<PageWrapper keyStr="certificacion"><WizardLayoutDGAIR /></PageWrapper>} />
           <Route path="/titulacion" element={<PageWrapper keyStr="titulacion"><WizardLayoutTitulacion /></PageWrapper>} />

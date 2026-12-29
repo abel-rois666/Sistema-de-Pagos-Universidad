@@ -18,7 +18,7 @@ test('Inicio conserva permisos, no duplica destinos por perfil y particiona por 
  }
  assert.equal(tareasInicio('CAJERO').some(t=>t.ruta==='/pagos-adeudos-alumnos'),false);
  assert.deepEqual(tareasInicio('DOCENTE').map(t=>t.ruta),['/calificaciones']);assert.deepEqual(tareasInicio(undefined),[]);
- assert.equal(areaPreferidaInicio('COORDINADOR ACADEMICO'),'escolar');assert.equal(areaPreferidaInicio('COORDINADOR RECURSOS HUMANOS'),'rh');
+ assert.equal(areaPreferidaInicio('COORDINADOR ACADEMICO'),'academico');assert.equal(areaPreferidaInicio('COORDINADOR RECURSOS HUMANOS'),'rh');
 });
 test('los tableros incluyen los accesos de su área y los compartidos autorizados',()=>{
  for(const [rol,area,rutas] of [

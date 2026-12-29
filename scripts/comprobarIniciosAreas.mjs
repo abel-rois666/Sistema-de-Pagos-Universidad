@@ -26,7 +26,9 @@ for(const width of [390,820,1440])for(const dark of [false,true]){
  });
  const url=`https://ensayo.invalid/scripts/ensayoIniciosAreas.html?rol=COORDINADOR%20ACADEMICO${dark?'&oscuro':''}`;
  await p.goto(url);
- const panel=p.getByRole('region',{name:'Control Escolar',exact:true});
+ const panel=p.getByRole('region',{name:'Control Académico',exact:true});
+ await p.getByRole('heading',{name:'Control Académico',exact:true,level:1}).waitFor();
+ assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
  const principales=[['Gestión de alumnos','/alumnos'],['Horarios','/horarios'],['Calendarios académicos','/calendarios'],['Planes de estudio','/planes-estudio']];
  for(const [nombre,ruta] of principales){const acceso=panel.getByRole('link',{name:new RegExp(`^${nombre}`,'i')});await acceso.waitFor();assert.equal(await acceso.getAttribute('href'),ruta);}
  await panel.getByRole('button',{name:'Mostrar 2 funciones más'}).click();
@@ -37,17 +39,17 @@ for(const width of [390,820,1440])for(const dark of [false,true]){
  if(width>=640){
   await p.getByRole('button',{name:'Mantener barra lateral abierta'}).click();
   await p.waitForFunction(()=>document.querySelector('aside')?.getBoundingClientRect().width>=250);
-  const escolar=p.locator('aside').getByRole('link',{name:'Control Escolar',exact:true});
-  if((await escolar.getAttribute('aria-expanded'))!=='true')await escolar.click();
+  const academico=p.locator('aside').getByRole('link',{name:'Control Académico',exact:true});
+  if((await academico.getAttribute('aria-expanded'))!=='true')await academico.click();
   const alumnos=p.locator('aside').getByRole('link',{name:'Gestión de alumnos',exact:true});
   await alumnos.waitFor();
   await p.locator('aside').getByRole('link',{name:'Horarios',exact:true}).waitFor();
-  assert.equal(await p.locator('aside').getByRole('link',{name:'Control Académico',exact:true}).count(),0);
+  assert.equal(await p.locator('aside').getByRole('link',{name:'Control Escolar',exact:true}).count(),0);
   await alumnos.click();
   await alumnos.and(p.locator('[aria-current="page"]')).waitFor();
  }else{
-  await p.getByRole('button',{name:'Control Escolar',exact:true}).click();
-  const menu=p.getByRole('dialog',{name:'Control Escolar'});
+  await p.getByRole('button',{name:'Control Académico',exact:true}).click();
+  const menu=p.getByRole('dialog',{name:'Control Académico'});
   await menu.getByRole('link',{name:'Horarios',exact:true}).waitFor();
   await menu.getByRole('link',{name:'Gestión de alumnos',exact:true}).click();
  }
@@ -68,6 +70,9 @@ for(const width of [390,820,1440])for(const dark of [false,true]){
  await p.getByRole('button',{name:'Mes siguiente',exact:true}).waitFor();
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
  await p.screenshot({path:`.tmp-areas-capturas/calendario-academica-${width}-${dark?'oscuro':'claro'}.png`});
+
+ await p.goto(`${url}&ruta=/control-escolar`);
+ await p.getByRole('heading',{name:'Control Académico',exact:true,level:1}).waitFor();
 
  await p.goto(`${url}&ruta=/estadistica-911`);
  await p.getByRole('heading',{name:'Tu perfil no tiene acceso a esta sección'}).waitFor();

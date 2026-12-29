@@ -46,7 +46,7 @@ test('Reportes Académicos conserva acceso y aparece en el área correspondiente
 
   for (const [rol, area, rutaArea] of [
     ['ADMINISTRADOR', 'academico', '/control-academico'],
-    ['COORDINADOR ACADEMICO', 'escolar', '/control-escolar'],
+    ['COORDINADOR ACADEMICO', 'academico', '/control-academico'],
   ] as const) {
     const menu = menuAplicacion(rol);
     const seccion = menu.find(m => m.path === rutaArea);
@@ -62,23 +62,25 @@ test('Reportes Académicos conserva acceso y aparece en el área correspondiente
   );
 });
 
-test('Coordinación Académica reúne el padrón y sus funciones previas en Control Escolar, sin Estadística 911', () => {
+test('Coordinación Académica reúne el padrón y sus funciones previas en Control Académico, sin Estadística 911', () => {
   const rol = 'COORDINADOR ACADEMICO';
   const menu = menuAplicacion(rol);
-  assert.deepEqual(menu.map(item => item.path), ['/dashboard', '/control-escolar', '/comunidad']);
-  const tareas = tareasInicio(rol, 'escolar').map(tarea => tarea.ruta);
+  assert.deepEqual(menu.map(item => item.path), ['/dashboard', '/control-academico', '/comunidad']);
+  const tareas = tareasInicio(rol, 'academico').map(tarea => tarea.ruta);
   assert.deepEqual(tareas.slice(0, 4), ['/alumnos', '/horarios', '/calendarios', '/planes-estudio']);
   assert.deepEqual(new Set(tareas), new Set(['/alumnos', '/horarios', '/calendarios', '/planes-estudio', '/grupos', '/calificaciones', '/docentes', '/reportes-academicos']));
   assert.deepEqual(new Set(menu[1].children?.map(item => item.path)), new Set(tareas));
-  for (const ruta of ['/control-escolar', '/ficha-alumno', ...tareas]) {
+  for (const ruta of ['/control-academico', '/ficha-alumno', ...tareas]) {
     assert.equal(puedeAccederRuta(rol, ruta), true, ruta);
-    assert.equal(menuActivo(menu, ruta)?.path, '/control-escolar', ruta);
+    assert.equal(menuActivo(menu, ruta)?.path, '/control-academico', ruta);
   }
   for (const ruta of ['/estadistica-911', '/estadistica-911/historico', '/inscripciones', '/certificacion', '/herramientas-escolares']) {
     assert.equal(puedeAccederRuta(rol, ruta), false, ruta);
   }
   assert.deepEqual(tareasInicio(rol, undefined, '911'), []);
-  assert.deepEqual(tareasInicio(rol, 'academico'), []);
+  assert.deepEqual(tareasInicio(rol, 'escolar'), []);
+  assert.ok(tareasInicio(rol, 'comunidad').some(tarea => tarea.ruta === '/cumpleanios'));
+  assert.equal(puedeAccederRuta(rol, '/control-escolar'), true);
 });
 
 test('Estadística 911 se limita a Administración y Coordinación de Control Escolar', () => {

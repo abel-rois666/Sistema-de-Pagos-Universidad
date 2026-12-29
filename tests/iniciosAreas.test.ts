@@ -10,7 +10,7 @@ test('inicio explícito por perfil: Caja y Financiero usan el tablero existente;
  for(const rol of ['CAJERO','COORDINADOR FINANCIERO']){assert.equal(rutaInicialUsuario(rol),'/');assert.equal(usaInicioFinanciero(rol),true);}
  assert.equal(rutaInicialUsuario('COORDINADOR RECURSOS HUMANOS'),'/rh');
  assert.equal(rutaInicialUsuario('COORDINADOR CONTROL ESCOLAR'),'/control-escolar');
- assert.equal(rutaInicialUsuario('COORDINADOR ACADEMICO'),'/control-escolar');
+ assert.equal(rutaInicialUsuario('COORDINADOR ACADEMICO'),'/control-academico');
  assert.equal(rutaInicialUsuario('DOCENTE'),'/calificaciones');
  assert.equal(rutaInicialUsuario('STAFF COMUNICACION'),'/cumpleanios');
  assert.equal(rutaInicialUsuario('ADMINISTRADOR'),'/dashboard');
@@ -36,6 +36,7 @@ test('al restaurar la sesión se conserva el enlace autorizado con sus parámetr
   assert.equal(destinoAlRestaurarSesion('COORDINADOR CONTROL ESCOLAR', '/reportes-escolares', '?vista=documentos-academicos'), null);
   assert.equal(destinoAlRestaurarSesion('CAJERO', '/control-ingresos/consultar', '?folio=R-001'), null);
   assert.equal(destinoAlRestaurarSesion('DOCENTE', '/calificaciones/', '?ciclo=actual'), null);
+  assert.equal(destinoAlRestaurarSesion('COORDINADOR ACADEMICO', '/horarios', '?ciclo=actual'), null);
   assert.equal(destinoAlRestaurarSesion('COORDINADOR RECURSOS HUMANOS', '/rh/personal', ''), null);
   assert.equal(destinoAlRestaurarSesion('ADMINISTRADOR', '/ruta-inexistente', ''), null);
 });
@@ -43,7 +44,8 @@ test('al restaurar la sesión se conserva el enlace autorizado con sus parámetr
 test('la raíz y los enlaces restringidos conservan el destino de cada perfil', () => {
   assert.equal(destinoAlRestaurarSesion('ADMINISTRADOR', '/', ''), '/dashboard');
   assert.equal(destinoAlRestaurarSesion('COORDINADOR CONTROL ESCOLAR', '/', ''), '/control-escolar');
-  assert.equal(destinoAlRestaurarSesion('COORDINADOR ACADEMICO', '/', ''), '/control-escolar');
+  assert.equal(destinoAlRestaurarSesion('COORDINADOR ACADEMICO', '/', ''), '/control-academico');
+  assert.equal(destinoAlRestaurarSesion('COORDINADOR ACADEMICO', '/estadistica-911', ''), '/control-academico');
   assert.equal(destinoAlRestaurarSesion('CAJERO', '/', ''), null);
   assert.equal(destinoAlRestaurarSesion('COORDINADOR RECURSOS HUMANOS', '/', ''), '/rh');
   assert.equal(destinoAlRestaurarSesion('DOCENTE', '/alumnos', ''), '/calificaciones');
@@ -130,12 +132,15 @@ test('construirBreadcrumbRuta ofrece regreso universal y conserva jerarquía por
     ],
     regresoMovil: { etiqueta: 'Control Escolar', ruta: '/control-escolar' },
   });
+  assert.deepEqual(construirBreadcrumbRuta('/control-academico', 'COORDINADOR ACADEMICO'), {
+    pasos: [{ etiqueta: 'Control Académico' }],
+  });
   assert.deepEqual(construirBreadcrumbRuta('/horarios', 'COORDINADOR ACADEMICO'), {
     pasos: [
-      { etiqueta: 'Control Escolar', ruta: '/control-escolar' },
+      { etiqueta: 'Control Académico', ruta: '/control-academico' },
       { etiqueta: 'Horarios' },
     ],
-    regresoMovil: { etiqueta: 'Control Escolar', ruta: '/control-escolar' },
+    regresoMovil: { etiqueta: 'Control Académico', ruta: '/control-academico' },
   });
   for (const rol of ['COORDINADOR FINANCIERO', 'CAJERO']) {
     assert.deepEqual(construirBreadcrumbRuta('/', rol), { pasos: [{ etiqueta: 'Control Financiero' }] });

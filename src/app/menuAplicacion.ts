@@ -18,24 +18,29 @@ export function menuAplicacion(rol: string): ElementoMenu[] {
     {name:'Horarios',path:'/horarios',icon:'horarios'},
     {name:'Reportes académicos',path:'/reportes-academicos',icon:'documento'},
   ];
+  const funcionesEscolares: ElementoMenu[] = [
+    {name:'Gestión de alumnos',path:'/alumnos',icon:'alumnos'},
+    {name:'Inscripciones por ciclo',path:'/inscripciones',icon:'inscripciones'},
+    {name:'Grupos',path:'/grupos',icon:'alumnos'},
+    {name:'Calendarios académicos',path:'/calendarios',icon:'calendario'},
+    {name:'Comunicados',path:'/comunicados',icon:'documento'},
+    {name:'Estadística 911',path:'/estadistica-911',icon:'documento'},
+    {name:'Planes de estudio',path:'/planes-estudio',icon:'academico'},
+    {name:'Calificaciones',path:'/calificaciones',icon:'academico'},
+    {name:'Exportar certificados',path:'/certificacion',icon:'documento'},
+    {name:'Exportar títulos',path:'/titulacion',icon:'documento'},
+    {name:'Herramientas administrativas',path:'/herramientas-escolares',icon:'configuracion'},
+    {name:'Reportes',path:'/reportes-escolares',icon:'documento'},
+    {name:'Aprobación Prospectos',path:'/aprobacion-prospectos',icon:'inscripciones'},
+  ];
+  const accesosCompartidos = ['/alumnos', '/grupos', '/calendarios', '/planes-estudio', '/calificaciones'];
+  const funcionesCoordinacionAcademica = [
+    ...funcionesEscolares.filter(item => accesosCompartidos.includes(item.path)),
+    ...funcionesAcademicas,
+  ];
   let items: ElementoMenu[] = [
     {name:'Inicio',path:'/dashboard',icon:'inicio'},
-    {name:'Control Escolar',shortName:'C. Escolar',path:'/control-escolar',icon:'escolar',children:[
-      {name:'Gestión de alumnos',path:'/alumnos',icon:'alumnos'},
-      {name:'Inscripciones por ciclo',path:'/inscripciones',icon:'inscripciones'},
-      {name:'Grupos',path:'/grupos',icon:'alumnos'},
-      {name:'Calendarios académicos',path:'/calendarios',icon:'calendario'},
-      {name:'Comunicados',path:'/comunicados',icon:'documento'},
-      {name:'Estadística 911',path:'/estadistica-911',icon:'documento'},
-      {name:'Planes de estudio',path:'/planes-estudio',icon:'academico'},
-      {name:'Calificaciones',path:'/calificaciones',icon:'academico'},
-      {name:'Exportar certificados',path:'/certificacion',icon:'documento'},
-      {name:'Exportar títulos',path:'/titulacion',icon:'documento'},
-      {name:'Herramientas administrativas',path:'/herramientas-escolares',icon:'configuracion'},
-      {name:'Reportes',path:'/reportes-escolares',icon:'documento'},
-      {name:'Aprobación Prospectos',path:'/aprobacion-prospectos',icon:'inscripciones'},
-      ...(rol === ROL_COORDINACION_ACADEMICA ? funcionesAcademicas : []),
-    ]},
+    {name:'Control Escolar',shortName:'C. Escolar',path:'/control-escolar',icon:'escolar',children:funcionesEscolares},
     {name:'Control Financiero',shortName:'Financiero',path:'/',icon:'financiero',incluirInicioMovil:false,children:[
       {name:'Planes de pago',path:'/plan-pagos',icon:'documento'},
       {name:'Registrar pago',path:'/control-ingresos/registrar',icon:'financiero'},
@@ -46,7 +51,8 @@ export function menuAplicacion(rol: string): ElementoMenu[] {
       {name:'Pagos y adeudos por alumno',path:'/pagos-adeudos-alumnos',icon:'documento'},
       {name:'Cobertura de planes de pago',path:'/cobertura-planes-pago',icon:'documento'},
     ]},
-    {name:'Control Académico',shortName:'Académico',path:'/control-academico',icon:'academico',children:funcionesAcademicas},
+    {name:'Control Académico',shortName:'Académico',path:'/control-academico',icon:'academico',
+      children:rol === ROL_COORDINACION_ACADEMICA ? funcionesCoordinacionAcademica : funcionesAcademicas},
     {name:'Recursos Humanos',shortName:'RRHH',path:'/rh',icon:'rh',incluirInicioMovil:false,children:[
       {name:'Personal administrativo',path:'/rh/personal',icon:'alumnos'},
       {name:'Evaluaciones y resultados NOM-035',path:'/rh/resultados',icon:'documento'},
@@ -61,7 +67,7 @@ export function menuAplicacion(rol: string): ElementoMenu[] {
     'COORDINADOR FINANCIERO':['Control Financiero'], CAJERO:['Control Financiero'],
     'COORDINADOR CONTROL ESCOLAR':['Inicio','Control Escolar','Comunidad Universitaria'],
     'COORDINADOR RECURSOS HUMANOS':['Inicio','Recursos Humanos','Comunidad Universitaria'],
-    [ROL_COORDINACION_ACADEMICA]:['Inicio','Control Escolar','Comunidad Universitaria'],
+    [ROL_COORDINACION_ACADEMICA]:['Inicio','Control Académico','Comunidad Universitaria'],
   };
   if (porRol[rol]) items=items.filter(i=>porRol[rol].includes(i.name));
   if (rol === 'ADMINISTRADOR') items.push({name:'Configuración',path:'#',icon:'configuracion',children:[

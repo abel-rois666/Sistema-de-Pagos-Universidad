@@ -16,6 +16,7 @@ export interface BreadcrumbNavegacion {
 const ETIQUETAS_INICIO: Record<string, string> = {
   '/dashboard': 'Inicio',
   '/control-escolar': 'Control Escolar',
+  '/control-academico': 'Control Académico',
   '/rh': 'Recursos Humanos',
   '/cumpleanios': 'Cumpleaños y felicitaciones',
   '/': 'Control Financiero',

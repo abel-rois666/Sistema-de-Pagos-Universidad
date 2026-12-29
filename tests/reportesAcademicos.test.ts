@@ -499,8 +499,8 @@ test('14. integración transversal: ruta, menú, Inicio y separación TODO_EL_GR
   assert.equal(puedeAccederRuta('DOCENTE', '/reportes-academicos'), false);
 
   const menuCoordAcademico = menuAplicacion('COORDINADOR ACADEMICO');
-  assert.equal(menuActivo(menuCoordAcademico, '/reportes-academicos')?.path, '/control-escolar');
-  assert.ok(tareasInicio('COORDINADOR ACADEMICO', 'escolar').some(t => t.ruta === '/reportes-academicos'));
+  assert.equal(menuActivo(menuCoordAcademico, '/reportes-academicos')?.path, '/control-academico');
+  assert.ok(tareasInicio('COORDINADOR ACADEMICO', 'academico').some(t => t.ruta === '/reportes-academicos'));
 
   const sqlIndividual = mapearReporteDesdeSql({
     id: 'rep-ind',

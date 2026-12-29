@@ -95,7 +95,7 @@ export default function InicioArea({ area }: { area?: TareaArea['area'] }) {
           <PanelFuncionesInicio
             key={a.id}
             area={a}
-            descripcion={rol === ROL_COORDINACION_ACADEMICA && a.id === 'escolar'
+            descripcion={rol === ROL_COORDINACION_ACADEMICA && a.id === 'academico'
               ? 'Alumnos, planes de estudio, horarios y seguimiento académico.'
               : a.descripcion}
             tareas={buscando ? (area ? resultados : resultados.filter(t => t.area === a.id)) : tareasInicio(rol, a.id)}

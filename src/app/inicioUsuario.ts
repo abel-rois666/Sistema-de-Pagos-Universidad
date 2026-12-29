@@ -1,4 +1,4 @@
-import { normalizarRuta, puedeAccederRuta } from './capacidades';
+import { normalizarRuta, puedeAccederRuta, ROL_COORDINACION_ACADEMICA } from './capacidades';
 import { leerRevisionDocumento } from '../titulacion/documentos/navegacion';
 
 /** Pantalla inicial según el perfil. */
@@ -7,7 +7,8 @@ export function rutaInicialUsuario(rol:string){
  if(rol==='STAFF COMUNICACION')return '/cumpleanios';
  if(rol==='COORDINADOR FINANCIERO'||rol==='CAJERO')return '/';
  if(rol==='COORDINADOR RECURSOS HUMANOS')return '/rh';
- if(rol==='COORDINADOR CONTROL ESCOLAR'||rol==='COORDINADOR ACADEMICO')return '/control-escolar';
+ if(rol==='COORDINADOR CONTROL ESCOLAR')return '/control-escolar';
+ if(rol===ROL_COORDINACION_ACADEMICA)return '/control-academico';
  return '/dashboard';
 }
 /** Devuelve null cuando la sesión puede conservar la URL completa. */
