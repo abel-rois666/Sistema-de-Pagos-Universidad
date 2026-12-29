@@ -32,6 +32,11 @@ export default function ModalDisenoCumpleanios({ registro, puedeEditar, onCerrar
   const [error, setError] = useState('');
   const [entregado, setEntregado] = useState(Boolean(registro.entregado_anual));
   const [notas, setNotas] = useState(registro.diseno?.notas || '');
+  const [enlacePublicoActivo, setEnlacePublicoActivo] = useState(Boolean(registro.diseno?.enlace_publico_activo));
+
+  useEffect(() => {
+    setEnlacePublicoActivo(Boolean(registro.diseno?.enlace_publico_activo));
+  }, [registro.diseno?.enlace_publico_activo]);
 
   const sucio = entregado !== Boolean(registro.entregado_anual)
     || notas !== (registro.diseno?.notas || '');
@@ -53,7 +58,13 @@ export default function ModalDisenoCumpleanios({ registro, puedeEditar, onCerrar
       if (vigente) setCargandoPreview(false);
     });
     return () => { vigente = false; };
-  }, [registro]);
+  }, [
+    registro.persona_origen,
+    registro.persona_id,
+    registro.anio,
+    registro.diseno?.drive_file_id,
+    registro.diseno?.storage_path,
+  ]);
 
   const alSubirArchivo = async (evento: React.ChangeEvent<HTMLInputElement>) => {
     const archivo = evento.target.files?.[0];
@@ -94,10 +105,13 @@ export default function ModalDisenoCumpleanios({ registro, puedeEditar, onCerrar
   };
 
   const alternarEnlacePublico = async () => {
-    const accion = registro.diseno?.enlace_publico_activo ? 'revocar_enlace' : 'habilitar_enlace';
+    const accion = enlacePublicoActivo ? 'revocar_enlace' : 'habilitar_enlace';
     setProcesando(true);
     setError('');
-    const res = await cumpleaniosService.invocarDrive({
+    const res = await cumpleaniosService.invocarDrive<{
+      ok: boolean;
+      diseno?: { enlace_publico_activo?: boolean };
+    }>({
       action: accion,
       persona_origen: registro.persona_origen,
       persona_id: registro.persona_id,
@@ -108,6 +122,11 @@ export default function ModalDisenoCumpleanios({ registro, puedeEditar, onCerrar
       setError(res.error);
       return;
     }
+    setEnlacePublicoActivo(
+      typeof res.data?.diseno?.enlace_publico_activo === 'boolean'
+        ? res.data.diseno.enlace_publico_activo
+        : accion === 'habilitar_enlace',
+    );
     toast.success(accion === 'habilitar_enlace' ? 'Enlace público habilitado.' : 'Enlace público revocado.');
     onActualizado();
   };
@@ -210,6 +229,9 @@ export default function ModalDisenoCumpleanios({ registro, puedeEditar, onCerrar
                 <p className="truncate text-xs text-[var(--ui-texto-secundario)]">
                   {registro.diseno.nombre_archivo || registro.diseno.drive_url_archivo}
                 </p>
+                <p className={`mt-0.5 text-xs font-medium ${enlacePublicoActivo ? 'text-emerald-700 dark:text-emerald-400' : 'text-[var(--ui-texto-secundario)]'}`}>
+                  {enlacePublicoActivo ? 'Enlace público activo' : 'Solo acceso privado'}
+                </p>
               </div>
               <div className="flex flex-wrap gap-2">
                 <a
@@ -227,7 +249,7 @@ export default function ModalDisenoCumpleanios({ registro, puedeEditar, onCerrar
                     onClick={alternarEnlacePublico}
                     className="ui-boton ui-boton-secundario !min-h-[36px] !text-xs"
                   >
-                    {registro.diseno.enlace_publico_activo
+                    {enlacePublicoActivo
                       ? <><Link2Off size={14} aria-hidden="true" /> Revocar enlace</>
                       : <><Link2 size={14} aria-hidden="true" /> Habilitar enlace público</>}
                   </button>
