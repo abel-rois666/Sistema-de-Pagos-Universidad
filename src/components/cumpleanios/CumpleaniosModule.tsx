@@ -7,7 +7,12 @@ import Buscador from '../ui/Buscador';
 import EstadoError from '../ui/EstadoError';
 import { CampoConAyuda } from '../ui/AyudaContextual';
 import LoadingSkeleton from '../LoadingSkeleton';
-import { MESES_NOMBRES, origenesPermitidosPorRol } from '../../cumpleanios/fechas';
+import {
+  generarOpcionesAniosCumpleanios,
+  MESES_NOMBRES,
+  obtenerFechaHoyCdmx,
+  origenesPermitidosPorRol,
+} from '../../cumpleanios/fechas';
 import type { FiltrosCumpleanios, HorizonteCumpleanios, OrigenPersonaCumple, RegistroCumpleanios } from '../../cumpleanios/types';
 import { crearFiltrosInicialesCumpleanios, useCumpleanios } from '../../hooks/useCumpleanios';
 import TablaTarjetasCumpleanios from './TablaTarjetasCumpleanios';
@@ -44,6 +49,12 @@ export default function CumpleaniosModule() {
   }, [puedeEditarDiseno]);
 
   const { datos, cargando, error, recargar } = useCumpleanios(filtros);
+
+  const anioBaseActual = Number((datos?.fecha_hoy || obtenerFechaHoyCdmx()).slice(0, 4));
+  const opcionesAnios = useMemo(
+    () => generarOpcionesAniosCumpleanios(anioBaseActual, filtros.anio),
+    [anioBaseActual, filtros.anio],
+  );
 
   const registroDisenoActual = useMemo(() => {
     if (!registroDiseno) return null;
@@ -202,14 +213,15 @@ export default function CumpleaniosModule() {
                 )}
 
                 <CampoConAyuda etiqueta="Año de campaña" ayuda="Cada persona tiene 1 diseño y 1 felicitación por año.">
-                  <input
-                    type="number"
-                    min={2020}
-                    max={2100}
+                  <select
                     value={filtros.anio}
-                    onChange={e => actualizarFiltro('anio', Number(e.target.value) || datos.anio)}
+                    onChange={e => actualizarFiltro('anio', Number(e.target.value))}
                     className="cumple-control"
-                  />
+                  >
+                    {opcionesAnios.map(anio => (
+                      <option key={anio} value={anio}>{anio}</option>
+                    ))}
+                  </select>
                 </CampoConAyuda>
 
                 {origenesPermitidos.length > 1 && (

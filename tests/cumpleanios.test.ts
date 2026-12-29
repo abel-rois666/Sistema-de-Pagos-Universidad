@@ -9,6 +9,8 @@ import {
   filtrarRegistrosPorRol,
   formatearEtiquetaDiasCumpleanios,
   formatearFechaCumpleaniosTabla,
+  generarOpcionesAniosCumpleanios,
+  ordenarRegistrosCumpleanios,
 } from '../src/cumpleanios/fechas';
 import { renderizarPlantilla, validarPlantillaMensaje } from '../src/cumpleanios/plantillas';
 import {
@@ -229,4 +231,43 @@ test('formatearFechaCumpleaniosTabla agrega el año solo cuando difiere del año
   assert.equal(formatearFechaCumpleaniosTabla('2026-12-29', 2026, 2026), '29 dic');
   assert.equal(formatearFechaCumpleaniosTabla('2025-12-01', 2025, 2026), '1 dic 2025');
   assert.equal(formatearFechaCumpleaniosTabla('2027-01-02', 2027, 2026), '2 ene 2027');
+});
+
+test('generarOpcionesAniosCumpleanios devuelve rango acotado descendente e incluye año seleccionado', () => {
+  assert.deepEqual(generarOpcionesAniosCumpleanios(2026), [2027, 2026, 2025, 2024]);
+  assert.deepEqual(generarOpcionesAniosCumpleanios(2026, 2022), [2027, 2026, 2025, 2024, 2022]);
+  assert.deepEqual(generarOpcionesAniosCumpleanios(2026, 2026), [2027, 2026, 2025, 2024]);
+});
+
+test('ordenarRegistrosCumpleanios ordena cronológicamente cuando todos ya pasaron y soporta clic asc/desc', () => {
+  const soloPasados = [
+    crearRegistro({ nombre_completo: 'Jessica', fecha_celebracion: '2026-12-26', dias_restantes: -3 }),
+    crearRegistro({ nombre_completo: 'Roberto', fecha_celebracion: '2026-12-10', dias_restantes: -19 }),
+    crearRegistro({ nombre_completo: 'Berenice', fecha_celebracion: '2026-12-24', dias_restantes: -5 }),
+    crearRegistro({ nombre_completo: 'Aline', fecha_celebracion: '2026-12-23', dias_restantes: -6 }),
+  ];
+  assert.deepEqual(
+    ordenarRegistrosCumpleanios(soloPasados, 'inteligente').map(r => r.nombre_completo),
+    ['Roberto', 'Aline', 'Berenice', 'Jessica'],
+  );
+
+  const mixto = [
+    crearRegistro({ nombre_completo: 'Ayer', fecha_celebracion: '2026-12-28', dias_restantes: -1 }),
+    crearRegistro({ nombre_completo: 'SinFecha', fecha_celebracion: null, dias_restantes: null }),
+    crearRegistro({ nombre_completo: 'Inicio', fecha_celebracion: '2026-12-01', dias_restantes: -28 }),
+    crearRegistro({ nombre_completo: 'Mañana', fecha_celebracion: '2026-12-30', dias_restantes: 1 }),
+    crearRegistro({ nombre_completo: 'Hoy', fecha_celebracion: '2026-12-29', dias_restantes: 0 }),
+  ];
+  assert.deepEqual(
+    ordenarRegistrosCumpleanios(mixto, 'inteligente').map(r => r.nombre_completo),
+    ['Hoy', 'Mañana', 'Ayer', 'Inicio', 'SinFecha'],
+  );
+  assert.deepEqual(
+    ordenarRegistrosCumpleanios(mixto, 'fecha_asc').map(r => r.nombre_completo),
+    ['Inicio', 'Ayer', 'Hoy', 'Mañana', 'SinFecha'],
+  );
+  assert.deepEqual(
+    ordenarRegistrosCumpleanios(mixto, 'fecha_desc').map(r => r.nombre_completo),
+    ['Mañana', 'Hoy', 'Ayer', 'Inicio', 'SinFecha'],
+  );
 });

@@ -135,6 +135,72 @@ export function formatearEtiquetaDiasCumpleanios(
   return { texto: `Hace ${Math.abs(dias)} días`, tono: 'secundario' };
 }
 
+export type OrdenCumpleanios = 'inteligente' | 'fecha_asc' | 'fecha_desc';
+
+export function generarOpcionesAniosCumpleanios(
+  anioActual: number,
+  anioSeleccionado?: number,
+): number[] {
+  const conjunto = new Set<number>([
+    anioActual + 1,
+    anioActual,
+    anioActual - 1,
+    anioActual - 2,
+  ]);
+  if (typeof anioSeleccionado === 'number' && Number.isInteger(anioSeleccionado) && anioSeleccionado >= 2020 && anioSeleccionado <= 2100) {
+    conjunto.add(anioSeleccionado);
+  }
+  return [...conjunto].sort((a, b) => b - a);
+}
+
+export function ordenarRegistrosCumpleanios<
+  T extends Pick<RegistroCumpleanios, 'fecha_celebracion' | 'dias_restantes' | 'nombre_completo'>,
+>(registros: T[], orden: OrdenCumpleanios): T[] {
+  const compararNombre = (a: T, b: T) => (a.nombre_completo || '').localeCompare(b.nombre_completo || '', 'es');
+
+  const compararPorFecha = (a: T, b: T, direccion: 'asc' | 'desc') => {
+    const aFecha = a.fecha_celebracion;
+    const bFecha = b.fecha_celebracion;
+    if (!aFecha && !bFecha) return compararNombre(a, b);
+    if (!aFecha) return 1;
+    if (!bFecha) return -1;
+    const cmp = direccion === 'asc'
+      ? aFecha.localeCompare(bFecha)
+      : bFecha.localeCompare(aFecha);
+    return cmp !== 0 ? cmp : compararNombre(a, b);
+  };
+
+  if (orden === 'fecha_asc') {
+    return [...registros].sort((a, b) => compararPorFecha(a, b, 'asc'));
+  }
+  if (orden === 'fecha_desc') {
+    return [...registros].sort((a, b) => compararPorFecha(a, b, 'desc'));
+  }
+
+  // Modo inteligente:
+  // Si no hay ningún cumpleaños vigente ni próximo (todos con fecha ya pasaron),
+  // se muestran en orden cronológico ascendente (ej. 10 dic -> 23 dic -> 24 dic -> 26 dic).
+  const hayVigentesOProximos = registros.some(r => r.dias_restantes !== null && r.dias_restantes >= 0);
+  if (!hayVigentesOProximos) {
+    return [...registros].sort((a, b) => compararPorFecha(a, b, 'asc'));
+  }
+
+  return [...registros].sort((a, b) => {
+    const grupoA = a.dias_restantes === null ? 2 : a.dias_restantes >= 0 ? 0 : 1;
+    const grupoB = b.dias_restantes === null ? 2 : b.dias_restantes >= 0 ? 0 : 1;
+    if (grupoA !== grupoB) return grupoA - grupoB;
+    if (grupoA === 0) {
+      const diff = (a.dias_restantes as number) - (b.dias_restantes as number);
+      return diff !== 0 ? diff : compararNombre(a, b);
+    }
+    if (grupoA === 1) {
+      const diff = -(a.dias_restantes as number) - -(b.dias_restantes as number);
+      return diff !== 0 ? diff : compararNombre(a, b);
+    }
+    return compararNombre(a, b);
+  });
+}
+
 export function deduplicarPorPersona<
   T extends { persona_origen: OrigenPersonaCumple; persona_id: string; es_doble_funcion?: boolean },
 >(registros: T[]): T[] {
