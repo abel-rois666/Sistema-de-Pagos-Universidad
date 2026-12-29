@@ -2,9 +2,11 @@
 // Autocontenida (sin imports relativos locales) para despliegue por CLI o Dashboard.
 // Almacena los diseños exclusivamente en Google Drive (0 MB en Supabase Storage):
 //   "Comunidad Universitaria - Cumpleaños / {ANIO} / {MES}"
-// Reutiliza la conexión operativa de comunicados_drive_conexion y sirve la vista
-// previa autenticada como data URL base64 para evitar CORS y no duplicar archivos.
-// Conserva respaldo de lectura para registros legados con storage_path.
+// Reutiliza la cuenta operativa institucional (comunicados_drive_conexion) y sirve
+// la vista previa autenticada como data URL base64 para evitar CORS.
+// Soporta estado_drive, subir_diseno (reemplazo limpio), eliminar_diseno (papelera
+// de Drive solo para SUBIDA_DIRECTA), marcar_check_entregado, habilitar_enlace,
+// revocar_enlace y obtener_imagen_firmada.
 //
 // @ts-ignore Deno resuelve el módulo al desplegar.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
@@ -23,12 +25,19 @@ function normalizarOrigen(configurado: string): string | null {
   return null;
 }
 
-function configurarOrigenesDrive(principal: string, adicional: string) {
-  const origenPrincipal = normalizarOrigen(principal);
-  const origenAdicional = normalizarOrigen(adicional);
-  const permite = (origen: string): boolean => origen === origenPrincipal || origen === origenAdicional;
+function configurarOrigenesDrive(principal: string, adicionales: string, desarrollo: string) {
+  const permitidos = new Set<string>();
+  const principalNorm = normalizarOrigen(principal);
+  if (principalNorm) permitidos.add(principalNorm);
+  for (const parte of adicionales.split(',')) {
+    const norm = normalizarOrigen(parte);
+    if (norm) permitidos.add(norm);
+  }
+  const devNorm = normalizarOrigen(desarrollo);
+  if (devNorm) permitidos.add(devNorm);
+
+  const permite = (origen: string): boolean => permitidos.has(origen);
   return {
-    origenPrincipal,
     permite,
     cabeceras(origen: string | null): Headers {
       const cabeceras = new Headers({
@@ -45,7 +54,11 @@ function configurarOrigenesDrive(principal: string, adicional: string) {
 
 // @ts-ignore Runtime Deno.
 const entorno = (nombre: string) => Deno.env.get(nombre) || '';
-const origenes = configurarOrigenesDrive(entorno('DRIVE_APP_ORIGIN'), entorno('DRIVE_APP_ADDITIONAL_ORIGIN'));
+const origenes = configurarOrigenesDrive(
+  entorno('DRIVE_APP_ORIGIN'),
+  entorno('DRIVE_APP_ADDITIONAL_ORIGIN'),
+  entorno('DRIVE_DEV_ORIGIN'),
+);
 const urlSupabase = entorno('SUPABASE_URL');
 const anon = entorno('SUPABASE_ANON_KEY');
 const service = entorno('SUPABASE_SERVICE_ROLE_KEY');
@@ -117,16 +130,6 @@ function codificarBase64(bytes: Uint8Array): string {
   return btoa(partes.join(''));
 }
 
-function extraerDriveFileId(entrada: string): string | null {
-  const limpio = entrada.trim();
-  if (/^[a-zA-Z0-9_-]{20,60}$/.test(limpio)) return limpio;
-  const m1 = /\/file\/d\/([a-zA-Z0-9_-]{20,60})/.exec(limpio);
-  if (m1) return m1[1];
-  const m2 = /[?&]id=([a-zA-Z0-9_-]{20,60})/.exec(limpio);
-  if (m2) return m2[1];
-  return null;
-}
-
 function driveConfigurado(): boolean {
   return Boolean(clienteId && clienteSecreto && entorno('DRIVE_TOKEN_KEY'));
 }
@@ -153,7 +156,7 @@ async function obtenerConexionDrive() {
     .eq('id', true)
     .maybeSingle();
   if (error) throw new Error(error.message);
-  if (!data) throw new Error('La cuenta operativa de Google Drive aún no está conectada.');
+  if (!data) throw new Error('La cuenta institucional de Google Drive aún no está conectada. Administración puede conectarla en Configuración → Generales.');
   return data as { correo: string; token_cifrado: string; token_iv: string };
 }
 
@@ -191,6 +194,42 @@ async function driveJson(token: string, ruta: string, opciones: RequestInit = {}
   if (!resp.ok) throw new Error(`Google Drive respondió con estado ${resp.status}.`);
   if (resp.status === 204) return null;
   return resp.json();
+}
+
+async function revocarPermisosPublicosArchivo(token: string, fileId: string) {
+  try {
+    const existentes = await driveJson(token,
+      `/drive/v3/files/${encodeURIComponent(fileId)}/permissions?fields=permissions(id,type,role)`);
+    const publicos = (existentes?.permissions || []).filter((p: { type: string }) => p.type === 'anyone');
+    for (const perm of publicos) {
+      await driveJson(token,
+        `/drive/v3/files/${encodeURIComponent(fileId)}/permissions/${encodeURIComponent(String(perm.id))}`, {
+          method: 'DELETE',
+        });
+    }
+  } catch (err) {
+    if (!(err instanceof Error) || !err.message.includes('404')) {
+      throw err;
+    }
+  }
+}
+
+async function enviarArchivoPapeleraDrive(token: string, fileId: string): Promise<boolean> {
+  try {
+    await revocarPermisosPublicosArchivo(token, fileId);
+    const resp = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}`, {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ trashed: true }),
+    });
+    if (resp.status === 404) return false;
+    return resp.ok;
+  } catch {
+    return false;
+  }
 }
 
 async function asegurarCarpeta(token: string, padre: string, nombre: string): Promise<string> {
@@ -304,6 +343,25 @@ Deno.serve(async (req: Request) => {
 
     const body = await req.json() as Record<string, unknown>;
     const action = String(body.action || '');
+
+    // Acción global (sin persona_id ni año) para informar el estado de la cuenta institucional de Drive.
+    if (action === 'estado_drive') {
+      if (!rolesEdicionDiseno.has(usuario.rol)) {
+        return fail('Sin permiso para consultar la conexión de Drive.', 403);
+      }
+      if (!driveConfigurado()) {
+        return json({ conectado: false, correo: null });
+      }
+      const { data } = await admin.from('comunicados_drive_conexion')
+        .select('correo')
+        .eq('id', true)
+        .maybeSingle();
+      return json({
+        conectado: Boolean(data?.correo),
+        correo: data?.correo ? String(data.correo) : null,
+      });
+    }
+
     const personaOrigen = String(body.persona_origen || '').toUpperCase();
     const personaId = String(body.persona_id || '');
     const anio = Number(body.anio);
@@ -326,7 +384,6 @@ Deno.serve(async (req: Request) => {
         return fail('No hay diseño registrado para este año.', 404);
       }
 
-      // Flujo principal: lectura directa desde Google Drive (0 MB en Supabase Storage).
       if (diseno.drive_file_id) {
         if (!driveConfigurado()) {
           return fail('Google Drive no está configurado en el servidor.', 503);
@@ -354,7 +411,6 @@ Deno.serve(async (req: Request) => {
         });
       }
 
-      // Respaldo únicamente para diseños legados guardados antes de migrar a Drive exclusivo.
       if (diseno.storage_path) {
         const { data: firmado, error: errFirma } = await admin.storage
           .from(bucketLegado)
@@ -398,7 +454,7 @@ Deno.serve(async (req: Request) => {
 
     if (action === 'subir_diseno') {
       if (!driveConfigurado()) {
-        return fail('Google Drive debe estar configurado para guardar diseños sin saturar Supabase Storage.', 503);
+        return fail('Google Drive debe estar configurado en Configuración → Generales para guardar diseños.', 503);
       }
       const base64 = typeof body.archivo_base64 === 'string' ? body.archivo_base64 : '';
       const nombreEntrada = typeof body.nombre_archivo === 'string' ? body.nombre_archivo : 'felicitacion.png';
@@ -415,6 +471,13 @@ Deno.serve(async (req: Request) => {
       if (!detectado) {
         return fail('Solo se permiten imágenes reales en formato PNG, JPEG o WebP.', 400);
       }
+
+      const { data: previo } = await admin.from('cumpleanios_disenos')
+        .select('drive_file_id,origen_diseno,storage_path')
+        .eq('persona_origen', personaOrigen)
+        .eq('persona_id', personaId)
+        .eq('anio', anio)
+        .maybeSingle();
 
       const tokenDrive = await obtenerTokenDrive();
       const raizId = await asegurarCarpetaRaizCumpleanios(tokenDrive);
@@ -438,6 +501,9 @@ Deno.serve(async (req: Request) => {
           drive_file_id: subido.id,
           drive_carpeta_id: driveCarpetaId,
           drive_url_archivo: subido.webViewLink,
+          drive_enlace_publico: null,
+          drive_permiso_publico_id: null,
+          enlace_publico_activo: false,
           storage_path: null,
           telegram_file_id: null,
           mime_type: detectado.mime,
@@ -448,66 +514,68 @@ Deno.serve(async (req: Request) => {
           notas,
           actor_uid: usuario.id,
           actor_rol: usuario.rol,
-          accion_auditoria: 'SUBIR_DISENO',
+          accion_auditoria: previo ? 'REEMPLAZAR_DISENO' : 'SUBIR_DISENO',
         },
       });
       if (error) return fail(error.message, 400);
+
+      // Reemplazo limpio: evita dejar archivos huérfanos en Google Drive o Storage legado.
+      if (previo?.drive_file_id && previo.drive_file_id !== subido.id && previo.origen_diseno === 'SUBIDA_DIRECTA') {
+        await enviarArchivoPapeleraDrive(tokenDrive, previo.drive_file_id);
+      }
+      if (previo?.storage_path) {
+        await admin.storage.from(bucketLegado).remove([previo.storage_path]).catch(() => undefined);
+      }
+
       return json({ ok: true, diseno: data });
     }
 
-    if (action === 'vincular_drive') {
-      if (!driveConfigurado()) {
-        return fail('Google Drive no está configurado en el servidor.', 503);
-      }
-      const urlEntrada = String(body.drive_url || '');
-      const fileId = extraerDriveFileId(urlEntrada);
-      if (!fileId) return fail('Enlace o ID de archivo de Google Drive inválido.', 400);
-      const tokenDrive = await obtenerTokenDrive();
-      const meta = await driveJson(tokenDrive, `/drive/v3/files/${encodeURIComponent(fileId)}?fields=id,name,mimeType,webViewLink,size`);
-      const mimeMeta = String(meta.mimeType || '');
-      if (!['image/png', 'image/jpeg', 'image/webp'].includes(mimeMeta)) {
-        return fail('El archivo de Drive debe ser una imagen PNG, JPEG o WebP.', 400);
+    if (action === 'eliminar_diseno') {
+      const { data: actual, error: errBusca } = await admin.from('cumpleanios_disenos')
+        .select('id,drive_file_id,origen_diseno,drive_permiso_publico_id,storage_path')
+        .eq('persona_origen', personaOrigen)
+        .eq('persona_id', personaId)
+        .eq('anio', anio)
+        .maybeSingle();
+      if (errBusca) return fail(errBusca.message, 500);
+      if (!actual) return fail('No existe un diseño registrado para eliminar.', 404);
+
+      let enviadoPapelera = false;
+      if (actual.drive_file_id && driveConfigurado()) {
+        const tokenDrive = await obtenerTokenDrive();
+        if (actual.origen_diseno === 'SUBIDA_DIRECTA') {
+          enviadoPapelera = await enviarArchivoPapeleraDrive(tokenDrive, actual.drive_file_id);
+        } else if (actual.drive_permiso_publico_id) {
+          // Registros legados vinculados con DrivePicker: solo revocar permiso público, sin borrar el original.
+          await revocarPermisosPublicosArchivo(tokenDrive, actual.drive_file_id).catch(() => undefined);
+        }
       }
 
-      let tamanoBytes: number | null = meta.size ? Number(meta.size) : null;
-      const descarga = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`, {
-        headers: { Authorization: `Bearer ${tokenDrive}` },
-      });
-      if (!descarga.ok) {
-        return fail('La cuenta operativa de Drive no pudo leer el archivo seleccionado.', 400);
+      if (actual.storage_path) {
+        await admin.storage.from(bucketLegado).remove([actual.storage_path]).catch(() => undefined);
       }
-      const buf = new Uint8Array(await descarga.arrayBuffer());
-      if (buf.byteLength === 0 || buf.byteLength > maxBytes) {
-        return fail('La imagen seleccionada debe pesar máximo 6 MB.', 400);
-      }
-      const detectado = detectarMimeImagen(buf);
-      if (!detectado) {
-        return fail('El archivo de Drive no contiene una imagen PNG, JPEG o WebP válida.', 400);
-      }
-      tamanoBytes = buf.byteLength;
 
-      const { data, error } = await admin.rpc('cumpleanios_service_registrar_diseno_v1', {
-        p_payload: {
+      const { error: errDel } = await admin.from('cumpleanios_disenos')
+        .delete()
+        .eq('id', actual.id);
+      if (errDel) return fail(errDel.message, 500);
+
+      await admin.from('cumpleanios_auditoria').insert({
+        accion: 'ELIMINAR_DISENO',
+        entidad: 'cumpleanios_disenos',
+        entidad_id: String(actual.id),
+        actor_uid: usuario.id,
+        actor_rol: usuario.rol,
+        detalle: {
           persona_origen: personaOrigen,
           persona_id: personaId,
           anio,
-          drive_file_id: String(meta.id),
-          drive_url_archivo: String(meta.webViewLink || `https://drive.google.com/file/d/${meta.id}/view`),
-          storage_path: null,
-          telegram_file_id: null,
-          mime_type: detectado.mime,
-          tamano_bytes: tamanoBytes,
-          nombre_archivo: String(meta.name || 'diseno-drive').slice(0, 140),
-          origen_diseno: 'DRIVE_PICKER',
-          entregado_anual: body.entregado_anual === undefined ? true : Boolean(body.entregado_anual),
-          notas: typeof body.notas === 'string' ? body.notas.trim().slice(0, 500) : null,
-          actor_uid: usuario.id,
-          actor_rol: usuario.rol,
-          accion_auditoria: 'VINCULAR_DISENO_DRIVE',
+          origen_diseno: actual.origen_diseno,
+          enviado_a_papelera_drive: enviadoPapelera,
         },
       });
-      if (error) return fail(error.message, 400);
-      return json({ ok: true, diseno: data });
+
+      return json({ ok: true, enviado_a_papelera_drive: enviadoPapelera });
     }
 
     if (action === 'habilitar_enlace' || action === 'revocar_enlace') {
@@ -518,7 +586,7 @@ Deno.serve(async (req: Request) => {
         .eq('anio', anio)
         .maybeSingle();
       if (error || !diseno?.drive_file_id) {
-        return fail('Primero sube o vincula un archivo en Google Drive para este diseño.', 400);
+        return fail('Primero sube un archivo en Google Drive para este diseño.', 400);
       }
       const tokenDrive = await obtenerTokenDrive();
 
@@ -554,15 +622,7 @@ Deno.serve(async (req: Request) => {
         return json({ ok: true, diseno: act });
       }
 
-      const existentes = await driveJson(tokenDrive,
-        `/drive/v3/files/${encodeURIComponent(diseno.drive_file_id)}/permissions?fields=permissions(id,type,role)`);
-      const publicos = (existentes.permissions || []).filter((p: { type: string }) => p.type === 'anyone');
-      for (const perm of publicos) {
-        await driveJson(tokenDrive,
-          `/drive/v3/files/${encodeURIComponent(diseno.drive_file_id)}/permissions/${encodeURIComponent(String(perm.id))}`, {
-            method: 'DELETE',
-          });
-      }
+      await revocarPermisosPublicosArchivo(tokenDrive, diseno.drive_file_id);
       const { data: act, error: errAct } = await admin.rpc('cumpleanios_service_registrar_diseno_v1', {
         p_payload: {
           persona_origen: personaOrigen,
