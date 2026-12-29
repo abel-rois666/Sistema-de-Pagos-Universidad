@@ -135,10 +135,14 @@ Las tres funciones (`cumpleanios-drive`, `cumpleanios-telegram-notificar`, `cump
   - Si no existe `telegram_file_id` o caducó, descargan una vez desde Drive, envían `sendPhoto` y cachean el nuevo `file_id` en BD; si no hay diseño o falla Drive, hacen fallback limpio a `sendMessage` de texto.
   - Al confirmar un botón `✅ Marcar enviado` (o al sincronizar desde la web), se usa `editMessageCaption` en mensajes con foto y `editMessageText` en mensajes de texto.
   - **Comandos en el webhook:**
-    - `/hoy`: envía tarjetas con foto (tope 15 + enlace a `https://gestion.cuom.edu.mx/#/cumpleanios`) para todos los grupos; en `COMUNICACION` y chats con `permite_confirmar_envio = false` omite teléfonos, `wa.me` y botón.
-    - `/pendientes`: en `COMUNICACION` conserva diseños pendientes; en los demás alcances filtra los envíos pendientes de hoy y envía tarjetas con foto (botón solo si `permite_confirmar_envio = true`).
+    - `/hoy`: envía tarjetas con foto (tope 15 + enlace a `https://gestion.cuom.edu.mx/#/cumpleanios`) para todos los grupos; en `COMUNICACION` y chats con `permite_confirmar_envio = false` omite teléfonos, `wa.me`, tip de imagen y botones.
+    - `/pendientes`: en `COMUNICACION` conserva diseños pendientes; en los demás alcances filtra los envíos pendientes de hoy y envía tarjetas con foto (botones solo si `permite_confirmar_envio = true`).
     - `/sin_diseno`: disponible en **cualquier grupo autorizado**; lista los próximos cumpleaños sin diseño cargado (sin teléfonos ni botones).
     - `/semana`: listado compacto en bloques sin botones.
+  - **Botones inline y precarga de plantillas en Telegram (`DIARIO`, `/hoy`, `/pendientes`):**
+    - En chats con `!COMUNICACION && permite_confirmar_envio` y estado distinto de `ENVIADO`, el enlace de WhatsApp pasa a ser el botón inline **`📱 Abrir WhatsApp`** junto a **`✅ Marcar enviado`**, y se añade la fila **`🌐 Copiar y enviar en Gestión Web`** apuntando a `https://gestion.cuom.edu.mx/#/cumpleanios`.
+    - El parámetro `?text=` se genera leyendo `cumpleanios_plantillas` (priorizando la plantilla `predeterminada` y `activa` del perfil `ALUMNO`/`DOCENTE`/`ADMINISTRATIVO`, sustituyendo `{nombre}`, `{subtitulo}`, `{clave}` y `{fecha}`, con respaldo institucional si no hay plantilla activa y salvaguarda de longitud URL ≤ 1,900 caracteres para evitar `BUTTON_URL_INVALID`).
+    - Cuando la tarjeta incluye imagen (`sendPhoto`), se añade un tip breve (*«Tip: copia la imagen de arriba y pégala en WhatsApp.»*), ya que `wa.me` solo admite texto plano y la Bot API de Telegram no puede escribir en el portapapeles del dispositivo.
 
 ## 8. Gestión centralizada de Drive, reemplazo limpio y eliminación (28/12/2026)
 - **Retiro de `DrivePicker` en Cumpleaños:** `ModalDisenoCumpleanios.tsx` deja **Subir imagen** / **Reemplazar imagen** como único flujo de carga, eliminando la mezcla entre cuenta personal de Google y cuenta operativa institucional. `src/components/DrivePicker.tsx` se conserva intacto para otras fichas del sistema.
