@@ -119,6 +119,7 @@ export interface FiltrosCumpleanios {
   busqueda: string;
   solo_sin_diseno: boolean;
   solo_pendiente_envio: boolean;
+  ocultar_pasados: boolean;
 }
 
 export interface ResumenInicioCumpleanios {

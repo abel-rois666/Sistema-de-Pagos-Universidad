@@ -21,7 +21,7 @@
 | `ADMINISTRADOR` | Sí | Sí | Sí | Ver y editar | Sí | Sí (gestión completa) |
 | `COORDINADOR RECURSOS HUMANOS` | No | No | Sí | Ver | Sí (su alcance) | No |
 | `COORDINADOR CONTROL ESCOLAR` | Sí | No | No | Ver | Sí (su alcance) | No |
-| `COORDINADOR ACADEMICO` | Sí | Sí | No | Ver | Sí (su alcance) | No |
+| `COORDINADOR ACADEMICO` | No | Sí | No | Ver | Sí (su alcance) | No |
 | `STAFF COMUNICACION` | Sí | Sí | Sí | Ver y editar | **No (siempre `NULL`)** | No |
 
 ## 3. Guía de instalación paso a paso
@@ -149,5 +149,25 @@ Las tres funciones (`cumpleanios-drive`, `cumpleanios-telegram-notificar`, `cump
 - **Reemplazo limpio y botón «Eliminar diseño»:** `cumpleanios-drive` incorpora `estado_drive` y `eliminar_diseno` (además de soporte opcional para orígenes separados por coma en `DRIVE_APP_ADDITIONAL_ORIGIN` y `DRIVE_DEV_ORIGIN`). Al reemplazar un diseño `SUBIDA_DIRECTA`, el archivo anterior se envía a la papelera de Google Drive; al eliminar un diseño (confirmado con `ModalConfirmacion`), los archivos `SUBIDA_DIRECTA` se revocan y envían a la papelera de Drive (recuperables por 30 días), los registros legados `DRIVE_PICKER` solo se desvinculan sin borrar el original, y se registra auditoría `ELIMINAR_DISENO`.
 - **Cuenta operativa centralizada:** se agregó `PanelDriveInstitucional.tsx` en **Configuración → Generales** (`AppConfigSettings.tsx`), reutilizando `estadoDrive` e `iniciarConexionDrive` de `comunicados/driveService.ts`, aclarando que la cuenta sirve a *Comunicados* y *Cumpleaños*. `CumpleaniosModule.tsx` muestra el correo operativo cuando está conectado y un aviso diferenciado por rol si falta conexión (`ADMINISTRADOR` recibe enlace a `/configuracion-app`; `STAFF COMUNICACION` recibe indicación para solicitar la reconexión a Administración).
 
-## 9. Nota sobre vínculo posterior de `persona_id`
+## 9. Ajuste de alcance web: `COORDINADOR ACADEMICO` solo `DOCENTE` (29/12/2026)
+- **Alcance exclusivo:** aplica únicamente al módulo de Cumpleaños y felicitaciones; no modifica permisos de `COORDINADOR ACADEMICO` en Calificaciones, Grupos, Ficha del alumno, Reportes Académicos, Horarios ni RLS de `alumnos`. Tampoco altera el alcance de los grupos de Telegram existentes (`ADMIN`, `CONTROL_ESCOLAR`, `COMUNICACION`, `DOCENTES`, `RH`).
+- **SQL incremental (preparado localmente, NO ejecutado):**
+  1. Preflight (solo lectura): `supabase/checks/preflight_cumpleanios_academico_solo_docentes.sql`
+  2. Migración aditiva: `supabase/migrations/20261229100000_cumpleanios_academico_solo_docentes.sql` (reemplaza únicamente `public._cumpleanios_permitir_origen(text, text)` para que `'COORDINADOR ACADEMICO'` autorice solo `'DOCENTE'`, conservando `search_path = pg_catalog, public` y privilegios mínimos; incluye personal con doble función docente + administrativo y excluye alumnos y administrativos puros).
+  3. Verificación posterior (solo lectura): `supabase/checks/verificar_cumpleanios_academico_solo_docentes.sql`
+- **Frontend y pruebas:** `origenesPermitidosPorRol` en `src/cumpleanios/fechas.ts` devuelve `['DOCENTE']` para `COORDINADOR ACADEMICO` (lo que además oculta el selector redundante `Perfil`) y se actualizó la prueba de matriz de roles en `tests/cumpleanios.test.ts`.
+
+## 10. Fechas pasadas con signo, ordenamiento y filtro `Ocultar fechas pasadas` (29/12/2026)
+- **Separación de horizontes:**
+  - En horizontes de campaña (`MES`, `TODOS`, `HOY`, `SIN_FECHA`), `cumpleanios_consultar_v1` calcula `dias_restantes = fecha_celebracion - v_hoy` con signo real respecto al año elegido (sin saltar a `v_anio + 1`).
+  - En ventanas móviles (`PROXIMOS_7`, `PROXIMOS_15`), se mantiene el cruce diciembre → enero (`anio_objetivo = v_anio + 1`).
+- **Ordenamiento:** primero **Hoy y próximos** (`0, 1, 2...` ascendente), después **pasados más recientes primero** (`-1, -2, -3...`, es decir `28 dic → 1 dic`) y al final registros sin fecha.
+- **Etiquetas y año visible (`src/cumpleanios/fechas.ts`, `TablaTarjetasCumpleanios.tsx`):** `Hoy`, `En 1 día` / `En X días`, `Ayer` (`-1`) y `Hace X días` (`< -1`, incluyendo años anteriores como `2025` → `Hace 393 días`). Cuando el año del registro difiere del año actual (`2025`, `2027`), la fecha muestra el año explícito (`1 dic 2025`, `2 ene 2027`).
+- **Filtro opcional (`CumpleaniosModule.tsx`, `useCumpleanios.ts`):** casilla **`Ocultar fechas pasadas`** visible en `Por mes` y `Todo el padrón`, **desmarcada por defecto**.
+- **SQL incremental (preparado localmente, NO ejecutado):**
+  1. Preflight (solo lectura): `supabase/checks/preflight_cumpleanios_fechas_pasadas_y_orden.sql`
+  2. Migración aditiva: `supabase/migrations/20261229110000_cumpleanios_fechas_pasadas_y_orden.sql`
+  3. Verificación posterior (solo lectura): `supabase/checks/verificar_cumpleanios_fechas_pasadas_y_orden.sql`
+
+## 11. Nota sobre vínculo posterior de `persona_id`
 Si un docente o empleado sin `persona_id` recibe un diseño o envío y posteriormente se vincula a `personal_personas`, su clave canónica pasa de `docentes.id` / `empleados.id` a `personal_personas.id`. Se recomienda consolidar el enlace en Personal antes de iniciar la campaña anual.

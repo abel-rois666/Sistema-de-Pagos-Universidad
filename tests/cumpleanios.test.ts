@@ -7,6 +7,8 @@ import {
   esAnioBisiesto,
   extraerFechaNacimientoCurp,
   filtrarRegistrosPorRol,
+  formatearEtiquetaDiasCumpleanios,
+  formatearFechaCumpleaniosTabla,
 } from '../src/cumpleanios/fechas';
 import { renderizarPlantilla, validarPlantillaMensaje } from '../src/cumpleanios/plantillas';
 import {
@@ -106,7 +108,8 @@ test('matriz exacta de permisos de los 5 roles y privacidad estricta de STAFF CO
   assert.deepEqual(escolar.map(r => r.persona_origen), ['ALUMNO']);
 
   const academico = filtrarRegistrosPorRol(padron, 'COORDINADOR ACADEMICO');
-  assert.deepEqual(academico.map(r => r.persona_origen), ['ALUMNO', 'DOCENTE']);
+  assert.deepEqual(academico.map(r => r.persona_origen), ['DOCENTE']);
+  assert.deepEqual(academico.map(r => r.persona_id), ['00000000-0000-4000-8000-000000000002']);
 
   const comunicacion = filtrarRegistrosPorRol(padron, 'STAFF COMUNICACION');
   assert.equal(comunicacion.length, 4);
@@ -208,4 +211,22 @@ test('tieneVistaPreviaDiseno reconoce diseños alojados solo en Google Drive o l
   assert.equal(tieneVistaPreviaDiseno({ drive_file_id: null, storage_path: null }), false);
   assert.equal(tieneVistaPreviaDiseno({ drive_file_id: '1AbCdEfGhIjKlMnOpQrSt', storage_path: null }), true);
   assert.equal(tieneVistaPreviaDiseno({ drive_file_id: null, storage_path: '2026/ALUMNO/id.png' }), true);
+});
+
+test('formatearEtiquetaDiasCumpleanios distingue hoy, próximos, ayer y fechas pasadas (incl. años previos)', () => {
+  assert.deepEqual(formatearEtiquetaDiasCumpleanios(null), { texto: 'Sin fecha', tono: 'neutra' });
+  assert.deepEqual(formatearEtiquetaDiasCumpleanios(0), { texto: 'Hoy', tono: 'ok' });
+  assert.deepEqual(formatearEtiquetaDiasCumpleanios(1), { texto: 'En 1 día', tono: 'alerta' });
+  assert.deepEqual(formatearEtiquetaDiasCumpleanios(7), { texto: 'En 7 días', tono: 'alerta' });
+  assert.deepEqual(formatearEtiquetaDiasCumpleanios(20), { texto: 'En 20 días', tono: 'secundario' });
+  assert.deepEqual(formatearEtiquetaDiasCumpleanios(-1), { texto: 'Ayer', tono: 'neutra' });
+  assert.deepEqual(formatearEtiquetaDiasCumpleanios(-28), { texto: 'Hace 28 días', tono: 'secundario' });
+  assert.deepEqual(formatearEtiquetaDiasCumpleanios(-393), { texto: 'Hace 393 días', tono: 'secundario' });
+});
+
+test('formatearFechaCumpleaniosTabla agrega el año solo cuando difiere del año actual', () => {
+  assert.equal(formatearFechaCumpleaniosTabla(null, 2026, 2026), 'Sin fecha');
+  assert.equal(formatearFechaCumpleaniosTabla('2026-12-29', 2026, 2026), '29 dic');
+  assert.equal(formatearFechaCumpleaniosTabla('2025-12-01', 2025, 2026), '1 dic 2025');
+  assert.equal(formatearFechaCumpleaniosTabla('2027-01-02', 2027, 2026), '2 ene 2027');
 });

@@ -1,9 +1,14 @@
 import { CalendarX, CheckCircle2, ImagePlus, Link2, MessageCircle, Sparkles } from 'lucide-react';
-import { formatearFechaCortaEs } from '../../cumpleanios/fechas';
+import {
+  formatearEtiquetaDiasCumpleanios,
+  formatearFechaCumpleaniosTabla,
+  obtenerFechaHoyCdmx,
+} from '../../cumpleanios/fechas';
 import type { OrigenPersonaCumple, RegistroCumpleanios } from '../../cumpleanios/types';
 
 interface Props {
   registros: RegistroCumpleanios[];
+  anioActual?: number;
   esComunicacion: boolean;
   puedeEditarDiseno: boolean;
   onAbrirDiseno: (registro: RegistroCumpleanios) => void;
@@ -23,10 +28,17 @@ const CLASE_ORIGEN: Record<OrigenPersonaCumple, string> = {
 };
 
 function EtiquetaDias({ dias }: { dias: number | null }) {
-  if (dias === null) return <span className="cumple-insignia cumple-insignia-neutra">Sin fecha</span>;
-  if (dias === 0) return <span className="cumple-insignia cumple-insignia-ok"><Sparkles size={12} aria-hidden="true" /> Hoy</span>;
-  if (dias <= 7) return <span className="cumple-insignia cumple-insignia-alerta">En {dias} {dias === 1 ? 'día' : 'días'}</span>;
-  return <span className="text-xs text-[var(--ui-texto-secundario)]">En {dias} días</span>;
+  const { texto, tono } = formatearEtiquetaDiasCumpleanios(dias);
+  if (tono === 'ok') {
+    return <span className="cumple-insignia cumple-insignia-ok"><Sparkles size={12} aria-hidden="true" /> {texto}</span>;
+  }
+  if (tono === 'alerta') {
+    return <span className="cumple-insignia cumple-insignia-alerta">{texto}</span>;
+  }
+  if (tono === 'neutra') {
+    return <span className="cumple-insignia cumple-insignia-neutra">{texto}</span>;
+  }
+  return <span className="text-xs text-[var(--ui-texto-secundario)]">{texto}</span>;
 }
 
 function EstadoEnvioInsignia({ registro }: { registro: RegistroCumpleanios }) {
@@ -53,6 +65,7 @@ function EstadoEnvioInsignia({ registro }: { registro: RegistroCumpleanios }) {
 
 export default function TablaTarjetasCumpleanios({
   registros,
+  anioActual = Number(obtenerFechaHoyCdmx().slice(0, 4)),
   esComunicacion,
   puedeEditarDiseno,
   onAbrirDiseno,
@@ -110,7 +123,9 @@ export default function TablaTarjetasCumpleanios({
                   </div>
                 </td>
                 <td>
-                  <div className="font-medium text-[var(--ui-texto)]">{formatearFechaCortaEs(r.fecha_celebracion)}</div>
+                  <div className="font-medium text-[var(--ui-texto)]">
+                    {formatearFechaCumpleaniosTabla(r.fecha_celebracion, r.anio, anioActual)}
+                  </div>
                   <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
                     <EtiquetaDias dias={r.dias_restantes} />
                     {r.fecha_fuente === 'CURP' && (
@@ -189,7 +204,9 @@ export default function TablaTarjetasCumpleanios({
             </div>
 
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <strong className="text-[var(--ui-texto)]">{formatearFechaCortaEs(r.fecha_celebracion)}</strong>
+              <strong className="text-[var(--ui-texto)]">
+                {formatearFechaCumpleaniosTabla(r.fecha_celebracion, r.anio, anioActual)}
+              </strong>
               <EtiquetaDias dias={r.dias_restantes} />
               {r.fecha_fuente === 'CURP' && (
                 <span className="cumple-insignia cumple-insignia-alerta">Inferida de CURP</span>

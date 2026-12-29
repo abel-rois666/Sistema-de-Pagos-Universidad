@@ -15,6 +15,7 @@ export function crearFiltrosInicialesCumpleanios(): FiltrosCumpleanios {
     busqueda: '',
     solo_sin_diseno: false,
     solo_pendiente_envio: false,
+    ocultar_pasados: false,
   };
 }
 
