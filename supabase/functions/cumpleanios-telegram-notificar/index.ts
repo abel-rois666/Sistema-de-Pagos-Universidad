@@ -22,6 +22,10 @@ const driveTokenKey = entorno('DRIVE_TOKEN_KEY');
 const MAX_TARJETAS_POR_ENVIO = 15;
 const MAX_IMAGEN_BYTES = 6 * 1024 * 1024;
 const URL_MODULO_WEB = 'https://gestion.cuom.edu.mx/#/cumpleanios';
+const MESES_CORTOS = [
+  'ene', 'feb', 'mar', 'abr', 'may', 'jun',
+  'jul', 'ago', 'sep', 'oct', 'nov', 'dic',
+] as const;
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -40,6 +44,13 @@ interface TelegramApiResponse {
     photo?: Array<{ file_id: string }>;
   };
   description?: string;
+}
+
+interface PlantillaServicio {
+  perfil: string;
+  cuerpo_whatsapp: string;
+  predeterminada: boolean;
+  activa: boolean;
 }
 
 interface RegistroServicio {
@@ -71,6 +82,54 @@ function compararSeguro(a: string, b: string): boolean {
 
 function escaparHtml(texto: string): string {
   return texto.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function formatearFechaCortaEs(iso: string | null | undefined): string {
+  if (!iso) return 'Sin fecha';
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso.trim());
+  if (!m) return iso;
+  const dia = Number(m[3]);
+  const mesIdx = Number(m[2]) - 1;
+  if (mesIdx < 0 || mesIdx > 11) return iso;
+  return `${dia} ${MESES_CORTOS[mesIdx]}`;
+}
+
+async function obtenerPlantillasActivas(): Promise<PlantillaServicio[]> {
+  const { data, error } = await admin.from('cumpleanios_plantillas')
+    .select('perfil,cuerpo_whatsapp,predeterminada,activa')
+    .eq('activa', true);
+  if (error || !data) return [];
+  return data as PlantillaServicio[];
+}
+
+function construirMensajeWhatsApp(r: RegistroServicio, plantillas: PlantillaServicio[]): string {
+  const plantilla = plantillas.find(p => p.perfil === r.persona_origen && p.predeterminada && p.activa)
+    || plantillas.find(p => p.perfil === r.persona_origen && p.activa);
+  const base = plantilla?.cuerpo_whatsapp
+    || `¡Feliz cumpleaños, ${r.nombre_completo}! Te deseamos un excelente día de parte del Centro Universitario Oriente de México.`;
+  return base
+    .replace(/\{nombre\}/g, r.nombre_completo || '')
+    .replace(/\{subtitulo\}/g, r.subtitulo || '')
+    .replace(/\{clave\}/g, r.clave || '')
+    .replace(/\{fecha\}/g, formatearFechaCortaEs(r.fecha_celebracion))
+    .trim();
+}
+
+function construirEnlaceWhatsAppTarjeta(r: RegistroServicio, plantillas: PlantillaServicio[]): string | null {
+  const digitos = (r.whatsapp_telefono || '').replace(/\D/g, '');
+  if (digitos.length !== 10) return null;
+  const base = `https://wa.me/52${digitos}`;
+  const original = construirMensajeWhatsApp(r, plantillas);
+  if (!original) return base;
+  let url = `${base}?text=${encodeURIComponent(original)}`;
+  if (url.length <= 1900) return url;
+  const caracteres = Array.from(original);
+  for (let max = 650; max >= 50; max -= 50) {
+    const recortado = caracteres.slice(0, max).join('').trimEnd();
+    url = `${base}?text=${encodeURIComponent(recortado)}`;
+    if (url.length <= 1900) return url;
+  }
+  return base;
 }
 
 function fechaHoyCdmx(): string {
@@ -302,6 +361,7 @@ Deno.serve(async (req: Request) => {
 
     const fechaLocal = fechaHoyCdmx();
     const resultados: Array<{ destino: string; estado: string; mensajes: number; error?: string }> = [];
+    let plantillasCache: PlantillaServicio[] | null = null;
 
     for (const dest of destinos) {
       if (tipo !== 'PRUEBA' && !forzar) {
@@ -353,33 +413,53 @@ Deno.serve(async (req: Request) => {
         }
 
         if (tipo === 'DIARIO' && !esCom && dest.permite_confirmar_envio) {
+          if (plantillasCache === null) {
+            plantillasCache = await obtenerPlantillasActivas();
+          }
           const visibles = filas.slice(0, MAX_TARJETAS_POR_ENVIO);
           const restantes = filas.length - visibles.length;
 
           for (const r of visibles) {
+            const tieneDiseno = Boolean(r.drive_file_id || r.telegram_file_id);
             const disenoTexto = r.entregado_anual || r.drive_file_id ? '🎨 Diseño listo' : '⚠️ Falta diseño';
-            const enlaceWa = r.whatsapp_telefono
-              ? `\n📱 <a href="https://wa.me/52${r.whatsapp_telefono}">Abrir WhatsApp</a>`
-              : '';
             const enlaceDrive = r.enlace_publico_activo && r.drive_enlace_publico
               ? `\n🔗 <a href="${escaparHtml(r.drive_enlace_publico)}">Ver en Drive</a>`
               : '';
             const enviadoBadge = r.envio_estado === 'ENVIADO' ? '\n✅ <i>Ya marcado como enviado</i>' : '';
+            const tipImagen = r.envio_estado !== 'ENVIADO' && tieneDiseno
+              ? '\n<i>Tip: copia la imagen de arriba y pégala en WhatsApp.</i>'
+              : '';
             const caption = [
               `🎂 <b>Cumpleaños de hoy</b>`,
               `<b>${escaparHtml(r.nombre_completo)}</b>`,
               `${escaparHtml(r.persona_origen)} · ${escaparHtml(r.subtitulo)}`,
-              disenoTexto + enlaceDrive + enlaceWa + enviadoBadge,
+              disenoTexto + enlaceDrive + enviadoBadge + tipImagen,
             ].join('\n').slice(0, 1020);
 
-            const markup = r.envio_estado === 'ENVIADO'
-              ? undefined
-              : {
-                  inline_keyboard: [[{
-                    text: '✅ Marcar enviado',
-                    callback_data: `env:${r.persona_origen}:${r.persona_id}:${r.anio}`,
-                  }]],
-                };
+            let markup: { inline_keyboard: Array<Array<Record<string, string>>> } | undefined;
+            if (r.envio_estado !== 'ENVIADO') {
+              const enlaceWa = construirEnlaceWhatsAppTarjeta(r, plantillasCache);
+              const filaPrincipal: Array<Record<string, string>> = enlaceWa
+                ? [
+                    { text: '📱 Abrir WhatsApp', url: enlaceWa },
+                    {
+                      text: '✅ Marcar enviado',
+                      callback_data: `env:${r.persona_origen}:${r.persona_id}:${r.anio}`,
+                    },
+                  ]
+                : [
+                    {
+                      text: '✅ Marcar enviado',
+                      callback_data: `env:${r.persona_origen}:${r.persona_id}:${r.anio}`,
+                    },
+                  ];
+              markup = {
+                inline_keyboard: [
+                  filaPrincipal,
+                  [{ text: '🌐 Copiar y enviar en Gestión Web', url: URL_MODULO_WEB }],
+                ],
+              };
+            }
             const msgId = await sendPhotoCacheada(dest.chat_id, r, caption, markup);
             if (msgId) {
               messageIds.push(msgId);
