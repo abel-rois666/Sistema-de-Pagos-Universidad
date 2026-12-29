@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { CheckCircle2, ExternalLink, Link2, Link2Off, Loader2, Upload, X } from 'lucide-react';
-import DrivePicker from '../DrivePicker';
+import { CheckCircle2, ExternalLink, Link2, Link2Off, Loader2, Trash2, Upload, X } from 'lucide-react';
 import { CampoConAyuda } from '../ui/AyudaContextual';
+import ModalConfirmacion from '../ui/ModalConfirmacion';
 import { useProteccionCaptura } from '../../app/ProteccionCaptura';
 import { cumpleaniosService } from '../../services/cumpleaniosService';
 import { tieneVistaPreviaDiseno } from '../../cumpleanios/telegram';
@@ -28,10 +28,10 @@ export default function ModalDisenoCumpleanios({ registro, puedeEditar, onCerrar
   const [urlPreview, setUrlPreview] = useState<string | null>(null);
   const [cargandoPreview, setCargandoPreview] = useState(false);
   const [procesando, setProcesando] = useState(false);
+  const [confirmarEliminar, setConfirmarEliminar] = useState(false);
   const [error, setError] = useState('');
   const [entregado, setEntregado] = useState(Boolean(registro.entregado_anual));
   const [notas, setNotas] = useState(registro.diseno?.notas || '');
-  const [urlDriveManual, setUrlDriveManual] = useState(registro.diseno?.drive_url_archivo || '');
 
   const sucio = entregado !== Boolean(registro.entregado_anual)
     || notas !== (registro.diseno?.notas || '');
@@ -83,7 +83,7 @@ export default function ModalDisenoCumpleanios({ registro, puedeEditar, onCerrar
         notas,
       });
       if (res.error) throw new Error(res.error);
-      toast.success('Diseño guardado correctamente.');
+      toast.success(registro.diseno ? 'Diseño reemplazado correctamente.' : 'Diseño guardado correctamente.');
       onActualizado();
       onCerrar();
     } catch (err) {
@@ -91,28 +91,6 @@ export default function ModalDisenoCumpleanios({ registro, puedeEditar, onCerrar
     } finally {
       setProcesando(false);
     }
-  };
-
-  const vincularDesdeDrive = async (url: string) => {
-    setProcesando(true);
-    setError('');
-    const res = await cumpleaniosService.invocarDrive({
-      action: 'vincular_drive',
-      persona_origen: registro.persona_origen,
-      persona_id: registro.persona_id,
-      anio: registro.anio,
-      drive_url: url,
-      entregado_anual: true,
-      notas,
-    });
-    setProcesando(false);
-    if (res.error) {
-      setError(res.error);
-      return;
-    }
-    toast.success('Imagen de Drive vinculada.');
-    onActualizado();
-    onCerrar();
   };
 
   const alternarEnlacePublico = async () => {
@@ -132,6 +110,30 @@ export default function ModalDisenoCumpleanios({ registro, puedeEditar, onCerrar
     }
     toast.success(accion === 'habilitar_enlace' ? 'Enlace público habilitado.' : 'Enlace público revocado.');
     onActualizado();
+  };
+
+  const eliminarDiseno = async () => {
+    setProcesando(true);
+    setError('');
+    const res = await cumpleaniosService.invocarDrive<{ ok: boolean; enviado_a_papelera_drive?: boolean }>({
+      action: 'eliminar_diseno',
+      persona_origen: registro.persona_origen,
+      persona_id: registro.persona_id,
+      anio: registro.anio,
+    });
+    setProcesando(false);
+    setConfirmarEliminar(false);
+    if (res.error) {
+      setError(res.error);
+      return;
+    }
+    toast.success(
+      res.data?.enviado_a_papelera_drive
+        ? 'Diseño eliminado y archivo enviado a la papelera de Google Drive.'
+        : 'Diseño desvinculado del registro anual.',
+    );
+    onActualizado();
+    onCerrar();
   };
 
   const guardarCheck = async () => {
@@ -239,7 +241,7 @@ export default function ModalDisenoCumpleanios({ registro, puedeEditar, onCerrar
               <div className="flex flex-col gap-2">
                 <label className="ui-boton ui-boton-primario cursor-pointer justify-center">
                   {procesando ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Upload size={16} aria-hidden="true" />}
-                  Subir imagen (PNG, JPEG o WebP · máx. 6 MB)
+                  {registro.diseno ? 'Reemplazar imagen (PNG, JPEG o WebP · máx. 6 MB)' : 'Subir imagen (PNG, JPEG o WebP · máx. 6 MB)'}
                   <input
                     type="file"
                     accept="image/png,image/jpeg,image/webp"
@@ -250,20 +252,9 @@ export default function ModalDisenoCumpleanios({ registro, puedeEditar, onCerrar
                 </label>
                 <p className="text-xs text-[var(--ui-texto-secundario)]">
                   Se guarda únicamente en Google Drive (Comunidad Universitaria - Cumpleaños / {registro.anio}) sin ocupar Supabase Storage.
+                  {registro.diseno ? ' Al subir una nueva versión, el archivo anterior se envía a la papelera de Drive.' : ''}
                 </p>
               </div>
-
-              <DrivePicker
-                label="O elegir imagen existente en Google Drive"
-                value={urlDriveManual || null}
-                onSelect={url => {
-                  setUrlDriveManual(url);
-                  void vincularDesdeDrive(url);
-                }}
-                disabled={procesando}
-                isEditing={puedeEditar}
-                modo="imagen"
-              />
 
               <label className="cumple-check-label pt-1">
                 <input
@@ -291,28 +282,58 @@ export default function ModalDisenoCumpleanios({ registro, puedeEditar, onCerrar
           )}
         </div>
 
-        <div className="cumple-modal-foot">
-          <button
-            type="button"
-            onClick={() => solicitarSalida(onCerrar)}
-            disabled={procesando}
-            className="ui-boton ui-boton-secundario"
-          >
-            Cerrar
-          </button>
-          {puedeEditar && (
+        <div className="cumple-modal-foot justify-between">
+          <div>
+            {puedeEditar && registro.diseno && (
+              <button
+                type="button"
+                disabled={procesando}
+                onClick={() => setConfirmarEliminar(true)}
+                className="ui-boton ui-boton-secundario text-red-700 dark:text-red-300 border-red-200 dark:border-red-900/60"
+              >
+                <Trash2 size={15} aria-hidden="true" />
+                Eliminar diseño
+              </button>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              onClick={guardarCheck}
+              onClick={() => solicitarSalida(onCerrar)}
               disabled={procesando}
-              className="ui-boton ui-boton-primario"
+              className="ui-boton ui-boton-secundario"
             >
-              {procesando && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
-              Guardar estado
+              Cerrar
             </button>
-          )}
+            {puedeEditar && (
+              <button
+                type="button"
+                onClick={guardarCheck}
+                disabled={procesando}
+                className="ui-boton ui-boton-primario"
+              >
+                {procesando && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
+                Guardar estado
+              </button>
+            )}
+          </div>
         </div>
       </div>
+
+      <ModalConfirmacion
+        isOpen={confirmarEliminar}
+        title="Eliminar diseño anual"
+        message={
+          registro.diseno?.origen_diseno === 'SUBIDA_DIRECTA'
+            ? `Se revocará cualquier enlace público y el archivo de ${registro.nombre_completo} (${registro.anio}) se enviará a la papelera de Google Drive (recuperable por 30 días). El estado anual quedará como pendiente.`
+            : `Se desvinculará este archivo del registro anual de ${registro.nombre_completo} (${registro.anio}) y el estado quedará como pendiente. El archivo original en Drive no se eliminará.`
+        }
+        confirmText="Eliminar diseño"
+        type="danger"
+        busy={procesando}
+        onCancel={() => setConfirmarEliminar(false)}
+        onConfirm={eliminarDiseno}
+      />
     </div>
   );
 }

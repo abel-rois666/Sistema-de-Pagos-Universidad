@@ -7,6 +7,7 @@ import { Save, Image as ImageIcon, Type, ArrowLeft, Upload, Trash2, UserCheck, D
 import ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
 import ModalSincronizacionAcademica from './modals/ModalSincronizacionAcademica';
+import PanelDriveInstitucional from './configuracion/PanelDriveInstitucional';
 
 const ESTADOS_MEXICO = [
   { id: '01', nombre: 'Aguascalientes' }, { id: '02', nombre: 'Baja California' }, { id: '03', nombre: 'Baja California Sur' },
@@ -342,6 +343,9 @@ export const AppConfigSettings: React.FC<Props> = ({ onBack }) => {
               />
             </div>
           </div>
+
+          {/* Cuenta institucional compartida de Google Drive */}
+          <PanelDriveInstitucional />
 
           {/* Sección Sincronizaciones */}
           <div className="pt-6 border-t border-gray-200 dark:border-gray-800">

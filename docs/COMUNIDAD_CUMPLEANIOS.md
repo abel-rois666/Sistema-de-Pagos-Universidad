@@ -140,5 +140,10 @@ Las tres funciones (`cumpleanios-drive`, `cumpleanios-telegram-notificar`, `cump
     - `/sin_diseno`: disponible en **cualquier grupo autorizado**; lista los próximos cumpleaños sin diseño cargado (sin teléfonos ni botones).
     - `/semana`: listado compacto en bloques sin botones.
 
-## 8. Nota sobre vínculo posterior de `persona_id`
+## 8. Gestión centralizada de Drive, reemplazo limpio y eliminación (28/12/2026)
+- **Retiro de `DrivePicker` en Cumpleaños:** `ModalDisenoCumpleanios.tsx` deja **Subir imagen** / **Reemplazar imagen** como único flujo de carga, eliminando la mezcla entre cuenta personal de Google y cuenta operativa institucional. `src/components/DrivePicker.tsx` se conserva intacto para otras fichas del sistema.
+- **Reemplazo limpio y botón «Eliminar diseño»:** `cumpleanios-drive` incorpora `estado_drive` y `eliminar_diseno` (además de soporte opcional para orígenes separados por coma en `DRIVE_APP_ADDITIONAL_ORIGIN` y `DRIVE_DEV_ORIGIN`). Al reemplazar un diseño `SUBIDA_DIRECTA`, el archivo anterior se envía a la papelera de Google Drive; al eliminar un diseño (confirmado con `ModalConfirmacion`), los archivos `SUBIDA_DIRECTA` se revocan y envían a la papelera de Drive (recuperables por 30 días), los registros legados `DRIVE_PICKER` solo se desvinculan sin borrar el original, y se registra auditoría `ELIMINAR_DISENO`.
+- **Cuenta operativa centralizada:** se agregó `PanelDriveInstitucional.tsx` en **Configuración → Generales** (`AppConfigSettings.tsx`), reutilizando `estadoDrive` e `iniciarConexionDrive` de `comunicados/driveService.ts`, aclarando que la cuenta sirve a *Comunicados* y *Cumpleaños*. `CumpleaniosModule.tsx` muestra el correo operativo cuando está conectado y un aviso diferenciado por rol si falta conexión (`ADMINISTRADOR` recibe enlace a `/configuracion-app`; `STAFF COMUNICACION` recibe indicación para solicitar la reconexión a Administración).
+
+## 9. Nota sobre vínculo posterior de `persona_id`
 Si un docente o empleado sin `persona_id` recibe un diseño o envío y posteriormente se vincula a `personal_personas`, su clave canónica pasa de `docentes.id` / `empleados.id` a `personal_personas.id`. Se recomienda consolidar el enlace en Personal antes de iniciar la campaña anual.

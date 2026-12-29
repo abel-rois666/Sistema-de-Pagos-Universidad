@@ -1,6 +1,8 @@
-import { useMemo, useState } from 'react';
-import { Bell, Cake, FileText, RefreshCw } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { AlertTriangle, Bell, Cake, Cloud, FileText, RefreshCw } from 'lucide-react';
 import { useAppStore } from '../../store/useAppStore';
+import { cumpleaniosService } from '../../services/cumpleaniosService';
 import Buscador from '../ui/Buscador';
 import EstadoError from '../ui/EstadoError';
 import { CampoConAyuda } from '../ui/AyudaContextual';
@@ -28,6 +30,18 @@ export default function CumpleaniosModule() {
   const [filtros, setFiltros] = useState<FiltrosCumpleanios>(() => crearFiltrosInicialesCumpleanios());
   const [registroDiseno, setRegistroDiseno] = useState<RegistroCumpleanios | null>(null);
   const [registroEnvio, setRegistroEnvio] = useState<RegistroCumpleanios | null>(null);
+  const [estadoDriveInfo, setEstadoDriveInfo] = useState<{ conectado: boolean; correo: string | null } | null>(null);
+
+  useEffect(() => {
+    if (!puedeEditarDiseno) return;
+    let vigente = true;
+    void cumpleaniosService.invocarDrive<{ conectado: boolean; correo: string | null }>({
+      action: 'estado_drive',
+    }).then(res => {
+      if (vigente && res.data) setEstadoDriveInfo(res.data);
+    });
+    return () => { vigente = false; };
+  }, [puedeEditarDiseno]);
 
   const { datos, cargando, error, recargar } = useCumpleanios(filtros);
 
@@ -48,12 +62,37 @@ export default function CumpleaniosModule() {
               ? 'Gestión anual de diseños en Drive y control de entregas. Los datos de contacto permanecen ocultos para este perfil.'
               : 'Seguimiento unificado de cumpleaños, diseños anuales en Drive, WhatsApp asistido y alertas de Telegram.'}
           </p>
+          {puedeEditarDiseno && estadoDriveInfo?.conectado && estadoDriveInfo.correo && (
+            <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-[var(--ui-texto-secundario)]">
+              <Cloud size={13} aria-hidden="true" />
+              Drive institucional: <span className="font-mono">{estadoDriveInfo.correo}</span>
+            </p>
+          )}
         </div>
         <button type="button" onClick={recargar} disabled={cargando} className="ui-boton ui-boton-secundario shrink-0">
           <RefreshCw size={16} className={cargando ? 'animate-spin' : ''} aria-hidden="true" />
           Actualizar
         </button>
       </header>
+
+      {puedeEditarDiseno && estadoDriveInfo?.conectado === false && (
+        <div
+          role="status"
+          className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+        >
+          <span className="inline-flex items-center gap-2">
+            <AlertTriangle size={16} className="shrink-0" aria-hidden="true" />
+            {esAdmin
+              ? 'La cuenta institucional de Google Drive no está conectada. Conéctala para subir o eliminar diseños.'
+              : 'La cuenta institucional de Google Drive no está conectada. Solicita a Administración reconectarla en Configuración → Generales.'}
+          </span>
+          {esAdmin && (
+            <Link to="/configuracion-app" className="ui-boton ui-boton-secundario !min-h-[36px] !text-xs shrink-0">
+              Ir a Configuración general
+            </Link>
+          )}
+        </div>
+      )}
 
       <div className="cumple-tabs" role="tablist" aria-label="Secciones de cumpleaños">
         <button type="button" role="tab" aria-selected={pestania === 'lista'} className="cumple-tab" onClick={() => setPestania('lista')}>
