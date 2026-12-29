@@ -45,6 +45,24 @@ export default function CumpleaniosModule() {
 
   const { datos, cargando, error, recargar } = useCumpleanios(filtros);
 
+  const registroDisenoActual = useMemo(() => {
+    if (!registroDiseno) return null;
+    return datos?.registros.find(
+      r => r.persona_origen === registroDiseno.persona_origen
+        && r.persona_id === registroDiseno.persona_id
+        && r.anio === registroDiseno.anio,
+    ) ?? registroDiseno;
+  }, [datos?.registros, registroDiseno]);
+
+  const registroEnvioActual = useMemo(() => {
+    if (!registroEnvio) return null;
+    return datos?.registros.find(
+      r => r.persona_origen === registroEnvio.persona_origen
+        && r.persona_id === registroEnvio.persona_id
+        && r.anio === registroEnvio.anio,
+    ) ?? registroEnvio;
+  }, [datos?.registros, registroEnvio]);
+
   const actualizarFiltro = <K extends keyof FiltrosCumpleanios>(campo: K, valor: FiltrosCumpleanios[K]) => {
     setFiltros(prev => ({ ...prev, [campo]: valor }));
   };
@@ -258,18 +276,18 @@ export default function CumpleaniosModule() {
             />
           )}
 
-          {registroDiseno && (
+          {registroDisenoActual && (
             <ModalDisenoCumpleanios
-              registro={registroDiseno}
+              registro={registroDisenoActual}
               puedeEditar={puedeEditarDiseno}
               onCerrar={() => setRegistroDiseno(null)}
               onActualizado={recargar}
             />
           )}
 
-          {registroEnvio && !esComunicacion && (
+          {registroEnvioActual && !esComunicacion && (
             <ModalEnvioWhatsApp
-              registro={registroEnvio}
+              registro={registroEnvioActual}
               plantillas={datos.plantillas}
               onCerrar={() => setRegistroEnvio(null)}
               onActualizado={recargar}

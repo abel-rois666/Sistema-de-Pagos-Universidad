@@ -50,7 +50,13 @@ export default function ModalEnvioWhatsApp({ registro, plantillas, onCerrar, onA
       if (vigente && res.data?.url) setUrlPreview(res.data.url);
     });
     return () => { vigente = false; };
-  }, [registro]);
+  }, [
+    registro.persona_origen,
+    registro.persona_id,
+    registro.anio,
+    registro.diseno?.drive_file_id,
+    registro.diseno?.storage_path,
+  ]);
 
   const enlaceWa = construirEnlaceWhatsApp(registro.whatsapp_telefono || registro.telefono, mensaje);
 
