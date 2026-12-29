@@ -247,10 +247,21 @@ export default function CumpleaniosModule() {
                     <span>Solo pendientes de envío</span>
                   </label>
                 )}
+                {(filtros.horizonte === 'MES' || filtros.horizonte === 'TODOS') && (
+                  <label className="cumple-check-label">
+                    <input
+                      type="checkbox"
+                      checked={filtros.ocultar_pasados}
+                      onChange={e => actualizarFiltro('ocultar_pasados', e.target.checked)}
+                    />
+                    <span>Ocultar fechas pasadas</span>
+                  </label>
+                )}
               </div>
 
               <TablaTarjetasCumpleanios
                 registros={datos.registros}
+                anioActual={Number(datos.fecha_hoy.slice(0, 4))}
                 esComunicacion={esComunicacion}
                 puedeEditarDiseno={puedeEditarDiseno}
                 onAbrirDiseno={setRegistroDiseno}

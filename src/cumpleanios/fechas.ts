@@ -105,6 +105,36 @@ export function formatearFechaCortaEs(iso: string | null | undefined): string {
   return `${dia} ${MESES_CORTOS[mesIdx]}`;
 }
 
+export function formatearFechaCumpleaniosTabla(
+  iso: string | null | undefined,
+  anioRegistro?: number | null,
+  anioReferencia?: number | null,
+): string {
+  if (!iso) return 'Sin fecha';
+  const corta = formatearFechaCortaEs(iso);
+  if (
+    typeof anioRegistro === 'number'
+    && typeof anioReferencia === 'number'
+    && anioRegistro !== anioReferencia
+  ) {
+    return `${corta} ${anioRegistro}`;
+  }
+  return corta;
+}
+
+export function formatearEtiquetaDiasCumpleanios(
+  dias: number | null,
+): { texto: string; tono: 'neutra' | 'ok' | 'alerta' | 'secundario' } {
+  if (dias === null) return { texto: 'Sin fecha', tono: 'neutra' };
+  if (dias === 0) return { texto: 'Hoy', tono: 'ok' };
+  if (dias > 0 && dias <= 7) {
+    return { texto: dias === 1 ? 'En 1 día' : `En ${dias} días`, tono: 'alerta' };
+  }
+  if (dias > 7) return { texto: `En ${dias} días`, tono: 'secundario' };
+  if (dias === -1) return { texto: 'Ayer', tono: 'neutra' };
+  return { texto: `Hace ${Math.abs(dias)} días`, tono: 'secundario' };
+}
+
 export function deduplicarPorPersona<
   T extends { persona_origen: OrigenPersonaCumple; persona_id: string; es_doble_funcion?: boolean },
 >(registros: T[]): T[] {
@@ -136,7 +166,7 @@ export function origenesPermitidosPorRol(rol: string): OrigenPersonaCumple[] {
     case 'COORDINADOR CONTROL ESCOLAR':
       return ['ALUMNO'];
     case 'COORDINADOR ACADEMICO':
-      return ['DOCENTE', 'ALUMNO'];
+      return ['DOCENTE'];
     default:
       return [];
   }
