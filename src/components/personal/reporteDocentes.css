@@ -1,0 +1,87 @@
+.reporte-docentes-fondo {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  padding: clamp(8px, 3vw, 28px);
+  background: rgb(10 17 31 / 65%);
+}
+
+.reporte-docentes {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 1080px);
+  max-height: 100%;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ui-texto);
+  background: var(--ui-elevado);
+  border: 1px solid var(--ui-borde);
+  border-radius: 16px;
+  box-shadow: var(--shadow-elevated);
+  font-size: var(--ui-etiqueta);
+}
+
+.reporte-docentes-cabecera,
+.reporte-docentes-pie {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px clamp(12px, 3vw, 24px);
+}
+
+.reporte-docentes-cabecera { border-bottom: 1px solid var(--ui-borde); }
+.reporte-docentes-pie { border-top: 1px solid var(--ui-borde); color: var(--ui-secundario); }
+.reporte-docentes-cabecera .ui-boton { padding-inline: 10px; }
+
+.reporte-docentes-cuerpo {
+  display: grid;
+  gap: 14px;
+  padding: 16px clamp(12px, 3vw, 24px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.reporte-docentes-filtros {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 12px 24px;
+  padding-bottom: 4px;
+}
+
+.reporte-docentes-filtros fieldset { min-width: 0; }
+.reporte-docentes-filtros legend { margin-bottom: 5px; font-weight: 650; }
+.reporte-docentes-filtros p { color: var(--ui-secundario); font-size: var(--ui-ayuda); }
+.reporte-docentes-opciones { display: flex; flex-wrap: wrap; gap: 0 14px; }
+.reporte-docentes-opciones label { display: flex; align-items: center; gap: 7px; min-height: 42px; cursor: pointer; }
+.reporte-docentes-opciones input { flex: none; width: 16px; height: 16px; accent-color: var(--ui-accion); }
+.reporte-docentes :is(input, [tabindex="0"]):focus-visible { outline: 2px solid var(--ui-foco); outline-offset: 2px; }
+
+.reporte-docentes-tabla {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--ui-borde);
+  border-radius: 10px;
+}
+
+.reporte-docentes-tabla table { width: 100%; border-collapse: collapse; text-align: start; }
+.reporte-docentes-tabla :is(th, td) { padding: 9px 12px; text-align: start; }
+.reporte-docentes-tabla tbody tr { border-top: 1px solid var(--ui-borde); }
+.reporte-docentes-tabla tbody tr:nth-child(even) { background: var(--ui-pagina); }
+.reporte-docentes-tabla tbody th { font-weight: 600; overflow-wrap: anywhere; }
+.reporte-docentes-tabla tbody td { overflow-wrap: anywhere; }
+.reporte-docentes-tabla thead th + th { min-width: 100px; }
+.reporte-docentes-tabla th:has(.ui-tabla-orden) { min-width: 168px; }
+.reporte-docentes-tabla thead th[data-columna="formacion"] { min-width: 158px; }
+.reporte-docentes-cuerpo .ui-paginacion { border-top: 0; padding: 0; justify-content: flex-end; }
+.reporte-docentes-vacio { padding: 20px 12px; border: 1px dashed var(--ui-borde-control); border-radius: 10px; text-align: center; color: var(--ui-secundario); }
+
+@media (max-width: 620px) {
+  .reporte-docentes-filtros { grid-template-columns: minmax(0, 1fr); }
+}

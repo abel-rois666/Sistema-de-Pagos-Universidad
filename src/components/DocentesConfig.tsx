@@ -11,8 +11,10 @@ import AltaPersonal from './personal/AltaPersonal';
 import FichaPersonal from './personal/FichaPersonal';
 import type { OrigenPersonal } from '../personal/types';
 import RevisionNombresDocentes from './personal/RevisionNombresDocentes';
+import ModalReporteDocentes from './personal/ModalReporteDocentes';
 import { useAppStore } from '../store/useAppStore';
-import { Plus, Trash2, X } from 'lucide-react';
+import { puedeAccederRuta } from '../app/capacidades';
+import { List, Plus, Trash2, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import ModalConfirmacion, { ModalConfirmacionProps } from './ui/ModalConfirmacion';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -20,7 +22,9 @@ import { toTitleCase } from '../utils';
 
 export default function DocentesConfig() {
   const rol=useAppStore(s=>s.currentUser?.rol);
+  const puedeGenerarReporte = puedeAccederRuta(rol, '/docentes');
   const [revisarNombres,setRevisarNombres]=useState(false);
+  const [reporteAbierto, setReporteAbierto] = useState(false);
   const [altaPersonal,setAltaPersonal]=useState(false),[personaExistente,setPersonaExistente]=useState<OrigenPersonal|null>(null);
   const [docentes, setDocentes] = useState<DocenteDirectorio[]>([]);
   const [loading, setLoading] = useState(true);
@@ -215,6 +219,11 @@ export default function DocentesConfig() {
           <div><h1>Docentes</h1><p>Consulta sus fichas, habilitación y configuración académica.</p></div>
           <div className="directorio-cabecera-acciones">
             <MenuDirectorio nombre="Directorio docente" etiqueta="Herramientas" acciones={['ADMINISTRADOR','COORDINADOR ACADEMICO'].includes(rol || '') ? [{ texto: 'Revisar nombres', ejecutar: () => setRevisarNombres(true) }] : []}/>
+            {puedeGenerarReporte && <div>
+              <button type="button" className="ui-boton ui-boton-secundario" disabled={loading || !!errorConsulta} onClick={() => setReporteAbierto(true)}>
+                <List size={17} aria-hidden="true" /> Generar reporte
+              </button>
+            </div>}
             <button type="button" onClick={() => { if (rol === 'ADMINISTRADOR') setAltaPersonal(true); else { setSelectedDocente(null); setReadOnlyMode(false); setIsModalDocenteOpen(true); } }}><Plus size={17}/>Registrar docente</button>
           </div>
         </header>
@@ -234,6 +243,9 @@ export default function DocentesConfig() {
       {altaPersonal&&<AltaPersonal destino="DOCENTE" onClose={()=>setAltaPersonal(false)} onCrear={()=>{setAltaPersonal(false);setSelectedDocente(null);setReadOnlyMode(false);setIsModalDocenteOpen(true);}} onAbrir={o=>{setAltaPersonal(false);setPersonaExistente(o);}}/>}
       {personaExistente&&<FichaPersonal origen={personaExistente} seccionInicial="funciones" onClose={()=>setPersonaExistente(null)} onSaved={fetchDocentes}/>}
       {revisarNombres&&<RevisionNombresDocentes onClose={()=>setRevisarNombres(false)} onSaved={fetchDocentes}/>}
+      {reporteAbierto && !loading && !errorConsulta && puedeGenerarReporte && (
+        <ModalReporteDocentes key={rol} docentes={docentes} onClose={() => setReporteAbierto(false)} />
+      )}
       <ModalDocente
         isOpen={isModalDocenteOpen}
         onClose={() => {
